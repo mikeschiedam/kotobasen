@@ -396,7 +396,7 @@ export function renderStadskaart(s, { groot = false, focus = null, stationId = n
       h('span', { class: 'sk-leg-nog' }, klaar ? '終点' : `nog ${nog}`));
   }));
 
-  // Geen kop, geen uitleg en geen knop voor een grote kaart: de kaart spreekt voor zich (uitleg staat in de rondleiding).
+  // Geen kop, geen uitleg en geen knop voor een grote kaart: de kaart spreekt voor zich (een tip legt hem één keer uit).
   const sectie = h('section', { class: 'stadskaart bord' + (groot ? ' is-groot' : '') + (focus ? ' heeft-focus' : ''), 'aria-label': 'Netkaart' },
     viewport, legenda);
 

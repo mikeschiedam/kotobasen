@@ -1,9 +1,9 @@
-// Vandaag: in één oogopslag wat er nog moet, wat er nog kan en waar je bent. Daaronder het vertrekbord.
+// Vandaag: één grote knop om in te stappen, met in één regel wat je te wachten staat. Opzij: waar je bent en je week.
 import { get, today } from '../store.js';
 import { buildSession, newQuota, dueCards, nextNewItems, item, levelEstimate, streak, topConfusions, knownWordsCount, troubleItems, LINES, stations, isBehaald, stationStatus } from '../engine.js';
 import { h, knop, code, naar } from '../ui.js';
 import { startRit } from './rit.js';
-import { toonRondleiding, rondleidingNodig } from '../rondleiding.js';
+import { tip } from '../tips.js';
 
 export function renderVandaag(root) {
   const s = get();
@@ -26,24 +26,22 @@ export function renderVandaag(root) {
   const dag = s.daily[today()] || { reviews: 0, nieuw: 0, correct: 0, ms: 0 };
   const min = Math.max(1, Math.round((due.length * 8 + nieuw.length * 25 + conf.length * 30) / 60));
 
-  // Drie tegels: moet nog, kan nog, gedaan.
-  const dagStrip = h('section', { class: 'dag-strip', 'aria-label': 'Je dag' },
-    tegel('Te herhalen', due.length ? String(due.length) : 'Klaar', due.length ? `ongeveer ${min} min` : 'tot morgen', due.length ? 'is-moet' : 'is-klaar'),
-    tegel('Nieuw', q.quota > 0 ? String(q.quota) : 'Klaar', q.quota > 0 ? `van ${q.total} vandaag` : 'dagdoel gehaald', q.quota > 0 ? 'is-kan' : 'is-klaar', q.reden),
-    tegel('Gedaan', String(dag.reviews), `${dag.reviews === 1 ? 'antwoord' : 'antwoorden'}, ${Math.round((dag.ms || 0) / 60000)} min`, 'is-gedaan'));
-
-  const bord = h('section', { class: 'vertrekbord', 'aria-labelledby': 'vb-titel' },
+  // Eén ding valt op: de grote knop. Erboven in één regel wat je te wachten staat, eronder de haltes onderweg.
+  const samen = [due.length ? `${due.length} herhalen` : null, nieuw.length ? `${nieuw.length} nieuw` : null, leeg ? null : `ongeveer ${min} min`].filter(Boolean).join(' · ');
+  const extra = () => { const steps = buildSession({ extraNew: 5 }); startRit(root, steps.length ? steps : [], { titel: 'Extra rit' }); };
+  const bord = h('section', { class: 'vertrek' + (leeg ? ' is-leeg' : ''), 'aria-labelledby': 'vb-titel' },
+    h('p', { class: 'vertrek-datum' }, new Date().toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' })),
     h('h1', { id: 'vb-titel' }, leeg ? 'Alles gedaan' : dag.reviews ? 'Nog een rit' : 'Rit van vandaag'),
-    leeg ? slapendeTrein() : h('table', { class: 'vb-tabel' },
-      h('thead', {}, h('tr', {}, h('th', {}, 'Soort'), h('th', {}, 'Wat'), h('th', { style: { textAlign: 'right' } }, 'Aantal'), h('th', { class: 'status' }, 'Status'))),
-      h('tbody', {}, regels.map(([soort, wat, n, status]) => h('tr', {}, h('td', {}, h('span', { class: 'soort' }, soort)), h('td', { class: 'bestemming' }, wat), h('td', { class: 'aantal' }, String(n)), h('td', { class: 'status' }, status))))),
-    h('div', { class: 'vb-acties' },
-      leeg ? null : knop('Instappen', () => startRit(root, buildSession()), 'hoofd'),
-      knop(leeg ? 'Leer 5 nieuwe dingen' : 'Extra nieuwe stof', () => {
-        const steps = buildSession({ extraNew: 5 });
-        startRit(root, steps.length ? steps : [], { titel: 'Extra rit' });
-      }, leeg ? 'hoofd' : ''),
-      knowsEnoughToRead(s) ? knop('Leesverhaal', () => { naar('lezen'); }, 'stil') : null),
+    leeg ? h('p', { class: 'vertrek-samen' }, 'Je herhalingen staan morgen weer klaar.') : h('p', { class: 'vertrek-samen' }, samen),
+    leeg ? slapendeTrein() : null,
+    tip('rit'),
+    leeg ? knop('Leer 5 nieuwe dingen', extra, 'hoofd groot') : knop('Instappen', () => startRit(root, buildSession()), 'hoofd groot'),
+    leeg ? null : h('ol', { class: 'haltes', 'aria-label': 'Onderweg' },
+      regels.map(([soort, wat, n]) => h('li', {}, h('span', { class: 'halte-soort' }, soort), h('span', { class: 'halte-wat' }, wat), h('span', { class: 'halte-n' }, String(n))))),
+    h('div', { class: 'vertrek-extra' },
+      leeg ? null : knop('Extra nieuwe stof', extra, 'stil'),
+      knowsEnoughToRead(s) ? knop('Leesverhaal', () => { naar('lezen'); }, 'stil') : null,
+      q.quota <= 0 && !leeg ? h('span', { class: 'klein-tekst zacht', title: q.reden || null }, 'Dagdoel nieuwe stof gehaald') : null),
   );
 
   // Waar je bent: per lijn het station waar je nu staat.
@@ -56,20 +54,15 @@ export function renderVandaag(root) {
   const st = streak(s);
   const week = h('section', { class: 'bord week-bord' },
     h('div', { class: 'week-kop' }, h('h2', {}, 'Deze week'), h('span', { class: 'week-reeks' }, st ? `${st} ${st === 1 ? 'dag' : 'dagen'} op rij` : 'Nog geen reeks')),
-    weekLijn(s));
+    weekLijn(s),
+    h('p', { class: 'week-vandaag' }, dag.reviews ? `Vandaag ${dag.reviews} ${dag.reviews === 1 ? 'antwoord' : 'antwoorden'} in ${Math.max(1, Math.round((dag.ms || 0) / 60000))} min` : 'Vandaag nog niet gereden'));
 
   const lastig = troubleItems(s).length;
   const zij = h('div', { class: 'zijkolom' }, waar, week,
     lastig ? h('a', { class: 'bord lastig-link', href: '#/lastig' }, h('strong', {}, `${lastig} lastige ${lastig === 1 ? 'punt' : 'punten'}`), h('span', {}, 'Bekijk en oefen gericht')) : null);
 
-  root.append(h('div', { class: 'vandaag' }, h('div', { class: 'hoofdkolom' }, dagStrip, bord), zij));
+  root.append(h('div', { class: 'vandaag' }, h('div', { class: 'hoofdkolom' }, bord), zij));
   root.append(h('p', { class: 'klein-tekst zacht', style: { marginTop: '32px' } }, h('a', { href: '#/methode' }, 'Lees over de methode')));
-  if (rondleidingNodig(s)) setTimeout(() => toonRondleiding(), 300);
-}
-
-function tegel(label, waarde, sub, soort, titel) {
-  return h('div', { class: 'dag-tegel ' + soort, title: titel || null },
-    h('span', { class: 'dag-label' }, label), h('b', { class: 'dag-waarde' }, waarde), h('span', { class: 'dag-sub' }, sub));
 }
 
 function waarRegel(l, s) {

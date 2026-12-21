@@ -2,6 +2,7 @@
 import { get, today } from '../store.js';
 import { LINES, stations, isBehaald, isIntroduced, knownWordsCount, troubleItems, streak, KANA_BY_ID, VOCAB_BY_ID } from '../engine.js';
 import { h, code } from '../ui.js';
+import { tip } from '../tips.js';
 
 let bereik = 30; // dagen in de grafieken
 
@@ -17,6 +18,7 @@ export function renderVoortgang(root) {
   const geredenDagen = dagen.filter((d) => d.reviews > 0).length;
 
   root.append(h('h1', { class: 'pagina-kop' }, 'Voortgang'));
+  { const t = tip('voortgang'); if (t) root.append(t); }
 
   root.append(h('section', { class: 'kpi-rij', 'aria-label': 'Totalen' },
     kpi(String(woorden), 'woorden geleerd', `van ${Object.keys(VOCAB_BY_ID).length}`, 'var(--lijn-woord)'),

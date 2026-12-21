@@ -141,7 +141,7 @@ export const hiraBasicDone = (s = get()) => HIRA_BASIC.every((id) => isIntroduce
 
 // ---------- Vaardigheidsmodel (Elo / Rasch) ----------
 // Kans op een goed antwoord = sigmoid(vaardigheid - moeilijkheid item + gemak van de oefenvorm).
-const FMT_EASE = { 'kana-mc': 1.2, 'kana-reverse': 0.7, 'kana-listen': 0.4, 'kana-type': 0, 'vocab-mc': 1.0, 'vocab-rev': 0.7, 'vocab-listen': 0.4, 'vocab-read': 0, 'vocab-prod': -0.8, 'vocab-speak': -0.4, 'gram-kies': 0.6, 'gram-bet': 0.7, 'gram-zin': -0.2, contrast: 0.5, 'kana-bedenk': 0.3, 'kana-hoor': 0.2, 'vocab-bedenk': 0.3, 'vocab-hoor': 0.1, 'gram-typ': 0.1, 'gram-bedenk': 0.4 };
+const FMT_EASE = { 'kana-schrijf': 0.1, 'kana-dictee': 0, 'kana-mc': 1.2, 'kana-reverse': 0.7, 'kana-listen': 0.4, 'kana-type': 0, 'vocab-mc': 1.0, 'vocab-rev': 0.7, 'vocab-listen': 0.4, 'vocab-read': 0, 'vocab-prod': -0.8, 'vocab-speak': -0.4, 'gram-kies': 0.6, 'gram-bet': 0.7, 'gram-zin': -0.2, contrast: 0.5, 'kana-bedenk': 0.3, 'kana-hoor': 0.2, 'vocab-bedenk': 0.3, 'vocab-hoor': 0.1, 'gram-typ': 0.1, 'gram-bedenk': 0.4 };
 const sigmoid = (x) => 1 / (1 + Math.exp(-x));
 function itemB(id, s) {
   if (s.skill.b[id] != null) return s.skill.b[id];
@@ -177,14 +177,43 @@ export function zetGeluid(fn) { geluid = fn; }
 const kanLuisteren = (s) => Boolean(s.settings.tts && geluid());
 
 // ---------- Leertrap ----------
-// Een nieuw item is pas "geleerd in deze rit" als je het in elke richting één keer goed had:
-// zien en de klank kiezen, horen en het teken kiezen, de klank zien en het teken kiezen, en zien en zelf typen.
-// Fout? Dan komt dezelfde trede snel terug. Zonder geluid valt de luistertrede weg.
-export function leertrap(id, { ttsOk = kanLuisteren(get()) } = {}) {
+// Een nieuw item is pas "geleerd in deze rit" als je het in elke richting één keer goed had. Fout? Dan komt dezelfde trede snel terug.
+// Zonder meerkeuze (standaard): zien en de klank typen, de klank zien en het teken schrijven, en horen en het teken schrijven.
+// Met meerkeuze: zien en kiezen, horen en kiezen, de klank zien en het teken kiezen, en zien en typen.
+// Zonder geluid valt de luistertrede weg.
+export function leertrap(id, { ttsOk = kanLuisteren(get()), meerkeuze = Boolean(get().settings.meerkeuze) } = {}) {
   const it = ITEMS[id];
-  if (it.type === 'kana') return ['kana-mc', ...(ttsOk ? ['kana-listen'] : []), 'kana-reverse', 'kana-type'];
-  if (it.type === 'vocab') return ['vocab-mc', ...(ttsOk ? ['vocab-listen'] : []), 'vocab-rev', it.jp !== it.kana ? 'vocab-read' : 'vocab-prod'];
+  const hasKanji = it.type === 'vocab' && it.jp !== it.kana;
+  if (it.type === 'kana') {
+    if (meerkeuze) return ['kana-mc', ...(ttsOk ? ['kana-listen'] : []), 'kana-reverse', 'kana-type'];
+    return ['kana-type', ...(kanSchrijven(it) ? ['kana-schrijf', ...(ttsOk ? ['kana-dictee'] : [])] : [])];
+  }
+  if (it.type === 'vocab') {
+    if (meerkeuze) return ['vocab-mc', ...(ttsOk ? ['vocab-listen'] : []), 'vocab-rev', hasKanji ? 'vocab-read' : 'vocab-prod'];
+    return ['vocab-bedenk', ...(ttsOk ? ['vocab-hoor'] : []), ...(hasKanji ? ['vocab-read'] : []), 'vocab-prod'];
+  }
   return [null, null, null]; // grammatica: drie oefeningen uit de les
+}
+// Kun je dit teken met de hand schrijven in de app? Eén teken met bekende streekvolgorde.
+export const kanSchrijven = (it) => it.type === 'kana' && [...it.kana].length === 1;
+
+// Zonder meerkeuze wordt elke kiesvorm een vorm waarin je het antwoord zelf ophaalt: typen, schrijven of eerst bedenken.
+const ZONDER_GOKKEN = { 'kana-mc': 'kana-type', contrast: 'kana-type', 'kana-reverse': 'kana-schrijf', 'kana-listen': 'kana-dictee', 'vocab-mc': 'vocab-bedenk', 'vocab-rev': 'vocab-prod', 'vocab-listen': 'vocab-hoor' };
+
+// De oefenvorm voor een stap in de rit. Eén plek die alles beslist: vaste vorm (toets, verschil zien),
+// een trede van de leertrap, of de app kiest op basis van hoe goed je het kent.
+export function oefenvorm(id, step = {}, s = get(), { ttsOk = kanLuisteren(s), micOk = false } = {}) {
+  const it = ITEMS[id];
+  const meerkeuze = Boolean(s.settings.meerkeuze);
+  let fmt, exIdx;
+  if (step.forceFmt) fmt = step.forceFmt;
+  else if (step.trap != null) fmt = leertrap(id, { ttsOk, meerkeuze })[step.trap] || null;
+  if (!fmt) ({ fmt, exIdx } = chooseFormat(id, s, { ttsOk, micOk }));
+  if (!meerkeuze) fmt = ZONDER_GOKKEN[fmt] || fmt;
+  // Schrijven kan alleen bij één teken; anders typen. Dictee zonder stem kan niet.
+  if ((fmt === 'kana-schrijf' || fmt === 'kana-dictee') && !kanSchrijven(it)) fmt = 'kana-type';
+  if (fmt === 'kana-dictee' && !ttsOk) fmt = 'kana-schrijf';
+  return { fmt, exIdx };
 }
 
 export function chooseFormat(id, s = get(), opts = {}) {
@@ -267,7 +296,7 @@ export function autoGrade(id, fmt, ok, ms, s = get()) {
   if (!ok) return Rating.Again;
   const med = medianMs(fmt, s);
   if (ms > med * 2.3) return Rating.Hard;
-  const productive = ['kana-type', 'vocab-read', 'vocab-prod', 'vocab-speak', 'gram-zin', 'gram-typ'].includes(fmt);
+  const productive = ['kana-type', 'kana-schrijf', 'kana-dictee', 'vocab-read', 'vocab-prod', 'vocab-speak', 'gram-zin', 'gram-typ'].includes(fmt);
   const c = s.cards[id];
   if (productive && ms < med * 0.55 && c && c.st === State.Review) return Rating.Easy;
   return Rating.Good;

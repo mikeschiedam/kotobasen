@@ -3,6 +3,7 @@ import { get } from '../store.js';
 import { LINES, stations, stationProgress, stationStatus, item, isIntroduced, knownWordsCount, buildSession, vocabReady } from '../engine.js';
 import { currentR } from '../srs.js';
 import { h, knop, code, wordHTML, toast, naar } from '../ui.js';
+import { tip } from '../tips.js';
 import { startRit } from './rit.js';
 import { speak } from '../audio.js';
 import { renderStadskaart } from '../stadskaart.js';
@@ -13,6 +14,7 @@ export function renderLijnen(root, [lijnId = 'hira', stationId] = []) {
   const lijn = LINES.find((l) => l.id === lijnId) || LINES[0];
   root.style.setProperty('--lijn', lijn.kleur);
   root.append(h('h1', { class: 'pagina-kop' }, 'Lijnen'));
+  { const t = tip('lijnen'); if (t) root.append(t); }
   const sts = stations(lijn.id);
   // De netkaart alleen op een groot scherm. Op de telefoon gaat het om: waar ben ik en wat kan ik nu doen.
   if (!matchMedia('(max-width: 720px)').matches) {

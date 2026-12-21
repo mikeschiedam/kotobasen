@@ -17,7 +17,7 @@ export function renderInstellingen(root) {
   const s = get();
   const st = s.settings;
   root.append(h('div', { class: 'kop-rij' }, h('h1', {}, 'Instellingen'),
-    knop('Rondleiding bekijken', () => import('../rondleiding.js').then((m) => m.toonRondleiding()), 'klein')));
+    knop('Tips opnieuw tonen', () => import('../tips.js').then((m) => { m.tipsOpnieuw(); toast('De tips verschijnen weer op hun plek.'); }), 'klein')));
   const wrap = h('div', { class: 'instellingen' });
   root.append(wrap);
 

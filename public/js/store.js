@@ -27,7 +27,7 @@ export function defaultState() {
     stamps: [],        // datums waarop je een stempel kreeg
     notes: {},         // eigen ezelsbruggetjes: id -> { tekst, at }
     behaald: {},       // stations waarvan je de stationstoets foutloos maakte: stationId -> { t }
-    tour: 0,           // welke versie van de rondleiding je zag
+    tips: [],          // tips in context die je al zag
     updatedAt: now,
   };
 }
@@ -145,7 +145,7 @@ export function merge(a, b) {
   for (const [id, n] of Object.entries(b.notes || {})) if (!out.notes[id] || (n.at || 0) > (out.notes[id].at || 0)) out.notes[id] = n;
   out.stamps = [...new Set([...(a.stamps || []), ...(b.stamps || [])])].sort();
   out.behaald = a.behaald || b.behaald ? { ...(b.behaald || {}), ...(a.behaald || {}) } : null;
-  out.tour = Math.max(a.tour || 0, b.tour || 0);
+  out.tips = [...new Set([...(a.tips || []), ...(b.tips || [])])];
   out.updatedAt = Math.max(a.updatedAt || 0, b.updatedAt || 0);
   return out;
 }
