@@ -61,6 +61,74 @@ export function stationOpen(lineId, st, s = get()) {
   return knownWordsCount(s) >= st.minWoorden;
 }
 
+// ---------- Stations behalen (stationstoets) ----------
+// Een station is pas "behaald" als je de stationstoets in één keer foutloos maakt (100%).
+// Pas dan gaat het volgende station op die lijn open. Daarna houdt het herhaalschema (FSRS) de stof vast:
+// een behaald station wordt "stevig" (ster) als de stof ook na weken nog goed zit.
+let _stationVanItem = null;
+export function stationVanItem(id) {
+  if (!_stationVanItem) {
+    _stationVanItem = {};
+    for (const l of LINES) stations(l.id).forEach((st, idx) => { for (const x of st.ids) _stationVanItem[x] ||= { lijnId: l.id, idx, st }; });
+  }
+  return _stationVanItem[id] || null;
+}
+// Voortgang van vóór de stationstoets bestond: alles wat je toen al helemaal had geleerd, telt als behaald.
+function oudeStand(s) {
+  const m = {};
+  for (const l of LINES) for (const st of stations(l.id)) if (st.ids.every((id) => isIntroduced(id, s))) m[st.id] = { t: 0 };
+  return m;
+}
+export const behaaldMap = (s = get()) => s.behaald ?? oudeStand(s);
+export const isBehaald = (stId, s = get()) => Boolean(behaaldMap(s)[stId]);
+// Mag dit item nu nieuw geleerd worden? Alleen als het vorige station op de lijn behaald is (of je al met dit station bezig bent).
+function poortOpen(id, s) {
+  const plek = stationVanItem(id);
+  if (!plek || plek.idx === 0) return true;
+  if (stationProgress(plek.st.ids, s).started > 0) return true;
+  return isBehaald(stations(plek.lijnId)[plek.idx - 1].id, s);
+}
+// Status van een station: dicht, open, leren, toets, behaald of stevig.
+export function stationStatus(lineId, st, s = get()) {
+  const sts = stations(lineId);
+  const i = sts.findIndex((x) => x.id === st.id);
+  const p = stationProgress(st.ids, s);
+  if (isBehaald(st.id, s)) return p.mastery > 0.8 ? 'stevig' : 'behaald';
+  if (p.total && p.started === p.total) return 'toets';
+  if (p.started > 0) return 'leren';
+  const vorigeOk = i <= 0 || isBehaald(sts[i - 1].id, s);
+  return vorigeOk && stationOpen(lineId, st, s) ? 'open' : 'dicht';
+}
+// Stations waarvan je alles hebt geleerd maar de toets nog niet hebt gehaald.
+export function toetsKlaar(s = get()) {
+  const out = [];
+  for (const l of LINES) stations(l.id).forEach((st, idx) => { if (stationStatus(l.id, st, s) === 'toets') out.push({ lijn: l, st, idx }); });
+  return out;
+}
+// De toets zelf: elk item één keer, in een oefenvorm waarbij je niet kunt gokken. Bij grote stations de tien zwakste.
+export function toetsStappen(stId, s = get()) {
+  const lijn = LINES.find((l) => stations(l.id).some((x) => x.id === stId));
+  if (!lijn) return [];
+  const plek = { lijnId: lijn.id, st: stations(lijn.id).find((x) => x.id === stId) };
+  const now = Date.now();
+  let ids = [...plek.st.ids];
+  if (ids.length > 10) ids = ids.map((id) => ({ id, r: s.cards[id] ? currentR(s.cards[id], now) : 0 })).sort((a, b) => a.r - b.r).slice(0, 10).map((x) => x.id);
+  const stappen = [];
+  for (const id of ids) {
+    const it = ITEMS[id];
+    if (it.type === 'kana') stappen.push({ kind: 'ex', id, toets: stId, forceFmt: 'kana-type' });
+    else if (it.type === 'vocab') stappen.push({ kind: 'ex', id, toets: stId, forceFmt: 'vocab-mc' });
+    else for (let n = 0; n < 2; n++) stappen.push({ kind: 'ex', id, toets: stId });
+  }
+  return [{ kind: 'toetsStart', toets: stId, lijnId: plek.lijnId, aantal: stappen.length }, ...shuffle(stappen)];
+}
+export function markeerBehaald(stId) {
+  update((s) => {
+    s.behaald = { ...behaaldMap(s) };
+    s.behaald[stId] ||= { t: Date.now() };
+  }, { silent: true, undo: 'station behaald' });
+}
+
 const HIRA_BASIC = KANA.filter((k) => k.script === 'h' && !k.extra).map((k) => k.id);
 const HIRA_ALL = KANA.filter((k) => k.script === 'h').map((k) => k.id);
 export const hiraBasicDone = (s = get()) => HIRA_BASIC.every((id) => isIntroduced(id, s));
@@ -245,7 +313,7 @@ export function newQuota(s = get()) {
 export function nextNewItems(n, s = get()) {
   if (n <= 0) return [];
   const out = [];
-  const take = (id) => { if (out.length < n && !isIntroduced(id, s) && !out.includes(id)) out.push(id); };
+  const take = (id) => { if (out.length < n && !isIntroduced(id, s) && !out.includes(id) && poortOpen(id, s)) out.push(id); };
   const focus = s.settings.focus;
   const kanaQueue = () => {
     const h = HIRA_ALL.filter((id) => !isIntroduced(id, s));
@@ -256,9 +324,9 @@ export function nextNewItems(n, s = get()) {
     const kb = k.filter((id) => !ITEMS[id].extra), kx = k.filter((id) => ITEMS[id].extra);
     return [...hb, ...(kb.length ? interleave(kb, hx) : hx), ...kx];
   };
-  const vocabQueue = () => VOCAB.filter((v) => !isIntroduced(v.id, s) && vocabReady(v, s)).map((v) => v.id);
+  const vocabQueue = () => VOCAB.filter((v) => !isIntroduced(v.id, s) && vocabReady(v, s) && poortOpen(v.id, s)).map((v) => v.id);
 
-  const kq = kanaQueue();
+  const kq = kanaQueue().filter((id) => poortOpen(id, s));
   if (!hiraBasicDone(s) && focus !== 'woorden') {
     // Kana-fase: hele rijen tegelijk (een station), zoals in een kana-boek.
     for (const id of rowChunk(kq, n)) take(id);
@@ -268,7 +336,7 @@ export function nextNewItems(n, s = get()) {
   // Grammatica: hooguit één nieuwe les per dag, zodra er genoeg woorden zijn.
   const gramToday = s.log.some((e) => e.id.startsWith('g:') && e.t > startOfDay() && s.cards[e.id]?.reps === 1);
   if (!gramToday) {
-    const g = GRAM_ITEMS.find((g) => !isIntroduced(g.id, s) && grammarReady(g, s));
+    const g = GRAM_ITEMS.find((g) => !isIntroduced(g.id, s) && grammarReady(g, s) && poortOpen(g.id, s));
     if (g) take(g.id);
   }
   const vq = vocabQueue();
@@ -322,6 +390,7 @@ export function topConfusions(s = get(), max = 6) {
 export function buildSession(opts = {}, s = get()) {
   const now = Date.now();
   const steps = [];
+  if (opts.toets) return toetsStappen(opts.toets, s);
   if (opts.ids) { // gerichte oefening (station of lastige punten)
     const ids = [...new Set(opts.ids)];
     const intros = ids.filter((id) => !isIntroduced(id, s)).map((id) => ({ kind: 'intro', id }));
@@ -351,6 +420,8 @@ export function buildSession(opts = {}, s = get()) {
   while (gi < groups.length) steps.push(...groupSteps(groups[gi++]));
   // Contrastoefening voor je grootste verwarringen.
   for (const c of topConfusions(s, 2)) if (isIntroduced(c.id, s)) steps.splice(Math.min(steps.length, 4 + Math.floor(Math.random() * 6)), 0, { kind: 'contrast', id: c.id, other: c.kana });
+  // Stations die klaar zijn voor de toets: aan het eind van de rit, als laatste halte.
+  for (const t of toetsKlaar(s).slice(0, 2)) steps.push(...toetsStappen(t.st.id, s));
   return steps;
 }
 function shuffleKeepingFront(ids) { const head = ids.slice(0, 5); return [...head, ...shuffle(ids.slice(5))]; }
@@ -375,6 +446,8 @@ export function applyPlacement(knownIds, path) {
   update((s) => {
     const now = Date.now();
     for (const id of knownIds) if (!s.cards[id]?.reps) s.cards[id] = seedKnown(now, 3 + Math.random() * 4);
+    s.behaald = { ...(s.behaald || {}) };
+    for (const l of LINES) for (const st of stations(l.id)) if (st.ids.every((id) => s.cards[id]?.reps)) s.behaald[st.id] ||= { t: now };
     s.profile.path = path;
     s.profile.onboarded = true;
     s.profile.updatedAt = now;

@@ -1,7 +1,7 @@
 // De stadskaart: een getekende kaart van een Japanse stad (geïnspireerd op Tokio) met jouw vier lijnen.
 // Elke lijn heeft een treintje dat op jouw huidige station staat. Is er sinds je laatste bezoek iets bijgekomen,
 // dan rijdt het treintje er zichtbaar naartoe. De kaart is plat (2D): stratenblokken per wijk, water, parken en bezienswaardigheden.
-import { LINES, stations, stationProgress, domainOf, item } from './engine.js';
+import { LINES, stations, stationProgress, domainOf, item, isBehaald } from './engine.js';
 import { h } from './ui.js';
 
 const W = 1600, HGT = 1000;
@@ -284,7 +284,7 @@ export function lijnStand(s) {
   return LINES.map((l) => {
     const sts = stations(l.id);
     const prog = sts.map((st) => stationProgress(st.ids, s));
-    let idx = prog.findIndex((p) => p.started < p.total);
+    let idx = sts.findIndex((st) => !isBehaald(st.id, s)); // je staat bij het eerste station waarvan je de toets nog niet haalde
     const klaar = idx < 0;
     if (klaar) idx = sts.length - 1;
     const begonnen = prog.some((p) => p.started > 0);
@@ -396,20 +396,9 @@ export function renderStadskaart(s, { groot = false, focus = null, stationId = n
       h('span', { class: 'sk-leg-nog' }, klaar ? '終点' : `nog ${nog}`));
   }));
 
-  const knopGroot = h('button', { type: 'button', class: 'knop klein sk-groot-knop' }, groot ? 'Sluit kaart' : 'Grote kaart');
-  const sectie = h('section', { class: 'stadskaart bord' + (groot ? ' is-groot' : '') + (focus ? ' heeft-focus' : '') },
-    h('div', { class: 'sk-kop' },
-      h('div', {}, h('h2', {}, 'Netkaart'), h('p', { class: 'klein-tekst zacht' }, 'Elke lijn is een leerpad door de stad. Het bordje staat bij de lijn waar je het laatst mee bezig was. Wijs een andere lijn aan om te zien waar je daar bent.')),
-      h('div', { class: 'rij' }, knopGroot)),
+  // Geen kop, geen uitleg en geen knop voor een grote kaart: de kaart spreekt voor zich (uitleg staat in de rondleiding).
+  const sectie = h('section', { class: 'stadskaart bord' + (groot ? ' is-groot' : '') + (focus ? ' heeft-focus' : ''), 'aria-label': 'Netkaart' },
     viewport, legenda);
-
-  knopGroot.addEventListener('click', () => {
-    const aan = sectie.classList.toggle('is-groot');
-    knopGroot.textContent = aan ? 'Sluit kaart' : 'Grote kaart';
-    document.body.classList.toggle('kaart-open', aan);
-    if (aan) knopGroot.focus();
-  });
-  sectie.addEventListener('keydown', (e) => { if (e.key === 'Escape' && sectie.classList.contains('is-groot')) knopGroot.click(); });
 
   // Treintjes neerzetten en, als je verder bent dan vorige keer, laten rijden.
   const nieuw = {};

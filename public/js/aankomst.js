@@ -49,9 +49,9 @@ export function toonAankomst({ lijn, sts, idx, soort = 'bereikt' }) {
     const nog = sts.length - 1 - idx;
     const code = lijn.code + String(idx + 1).padStart(2, '0');
     const titel = soort === 'eind' ? 'Eindstation!' : soort === 'stevig' ? 'Station stevig!' : 'Station bereikt!';
-    const tekst = soort === 'eind' ? `Je hebt de hele ${lijn.naam} gereden. Alles van deze lijn heb je nu geleerd.`
+    const tekst = soort === 'eind' ? `Laatste stationstoets gehaald met 100%. Je hebt de hele ${lijn.naam} gereden.`
       : soort === 'stevig' ? `Alles van ${st.naam} zit nu stevig in je geheugen. Het station krijgt een gouden ster op de kaart.`
-        : `Alles van ${st.naam} heb je nu geleerd. Nog ${nog} ${nog === 1 ? 'station' : 'stations'} tot het eindpunt van de ${lijn.naam}.`;
+        : `Stationstoets van ${st.naam} gehaald met 100%.${volgende ? ` ${volgende.naam} is nu open.` : ''} Nog ${nog} ${nog === 1 ? 'station' : 'stations'} tot het eindpunt.`;
 
     const verder = h('button', { type: 'button', class: 'knop hoofd' }, 'Verder rijden', h('span', { class: 'toets' }, 'Enter'));
     const scherm = h('div', { class: 'aankomst' + (soort === 'eind' ? ' is-eind' : ''), role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'ak-titel', style: { '--kl': kl } },

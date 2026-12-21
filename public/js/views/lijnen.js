@@ -1,6 +1,6 @@
 // Lijnen: de leerpaden als treinlijnen met stations. Je kiest zelf welk station je nu leert of oefent.
 import { get } from '../store.js';
-import { LINES, stations, stationProgress, stationOpen, item, isIntroduced, knownWordsCount, buildSession, vocabReady } from '../engine.js';
+import { LINES, stations, stationProgress, stationStatus, item, isIntroduced, knownWordsCount, buildSession, vocabReady } from '../engine.js';
 import { currentR } from '../srs.js';
 import { h, knop, code, wordHTML, toast, naar } from '../ui.js';
 import { startRit } from './rit.js';
@@ -12,50 +12,67 @@ export function renderLijnen(root, [lijnId = 'hira', stationId] = []) {
   const s = get();
   const lijn = LINES.find((l) => l.id === lijnId) || LINES[0];
   root.style.setProperty('--lijn', lijn.kleur);
-  root.append(h('h1', {}, 'Lijnen'));
-  root.append(h('p', { class: 'klein-tekst' }, 'Elke lijn is een leerpad. De app kiest elke dag zelf wat er nieuw bijkomt, maar je kunt hier ook zelf een station kiezen.'));
-  // De netkaart bovenaan, met de gekozen lijn uitgelicht.
-  const sts0 = stations(lijn.id);
-  const kaart = renderStadskaart(s, { focus: lijn.id, stationId: (sts0.find((x) => x.id === stationId) || {}).id });
-  kaart.classList.add('lijnen-kaart');
-  kaart.addEventListener('click', (e) => { if (e.target.closest('.sk-halte')) naarDetail = true; });
-  root.append(kaart);
-  root.append(h('div', { class: 'tabs', role: 'tablist' }, LINES.map((l) =>
-    h('button', { class: 'tab', role: 'tab', 'aria-selected': String(l.id === lijn.id), style: { '--lijn': l.kleur }, onclick: () => { naar('lijnen/' + l.id); } }, code(l.code, stations(l.id).length, l.kleur), l.naam))));
-
+  root.append(h('h1', { class: 'pagina-kop' }, 'Lijnen'));
   const sts = stations(lijn.id);
-  const gekozen = sts.find((x) => x.id === stationId) || sts.find((x) => stationProgress(x.ids, s).started < x.ids.length && stationOpen(lijn.id, x, s)) || sts[0];
+  // De netkaart alleen op een groot scherm. Op de telefoon gaat het om: waar ben ik en wat kan ik nu doen.
+  if (!matchMedia('(max-width: 720px)').matches) {
+    const kaart = renderStadskaart(s, { focus: lijn.id, stationId: (sts.find((x) => x.id === stationId) || {}).id });
+    kaart.classList.add('lijnen-kaart');
+    kaart.addEventListener('click', (e) => { if (e.target.closest('.sk-halte')) naarDetail = true; });
+    root.append(kaart);
+  }
+  root.append(h('div', { class: 'tabs', role: 'tablist' }, LINES.map((l) =>
+    h('button', { class: 'tab', role: 'tab', 'aria-selected': String(l.id === lijn.id), style: { '--lijn': l.kleur }, onclick: () => { naar('lijnen/' + l.id); } },
+      code(l.code, stations(l.id).length, l.kleur), h('span', { class: 'tab-lang' }, l.naam), h('span', { class: 'tab-kort' }, l.naam.replace('-lijn', ''))))));
+
+  const status = sts.map((st) => stationStatus(lijn.id, st, s));
+  // Standaard: het station waar je nu bent (eerste dat nog niet behaald is).
+  const nu = Math.max(0, status.findIndex((x) => x !== 'behaald' && x !== 'stevig'));
+  const gekozen = sts.find((x) => x.id === stationId) || sts[nu];
 
   const lijst = h('ol', { class: 'stationslijst' }, sts.map((st, i) => {
     const p = stationProgress(st.ids, s);
-    const open = stationOpen(lijn.id, st, s);
-    const info = !open ? slotReden(lijn.id, st, s) : p.started === 0 ? 'Nog niet begonnen' : p.started < p.total ? `${p.started} van ${p.total} geleerd` : p.mastery > 0.8 ? 'Stevig in je geheugen' : 'Alles geleerd, nog aan het vastzetten';
-    return h('li', {}, h('button', { type: 'button', class: 'station-knop' + (open ? '' : ' dicht'), 'aria-current': String(st === gekozen), onclick: () => { if (matchMedia('(max-width: 900px)').matches) naarDetail = true; naar(`lijnen/${lijn.id}/${encodeURIComponent(st.id)}`); } },
+    const info = statusTekst(status[i], p, lijn, st, i, sts, s);
+    return h('li', {}, h('button', { type: 'button', class: 'station-knop is-' + status[i], 'aria-current': String(st === gekozen), onclick: () => { if (matchMedia('(max-width: 900px)').matches) naarDetail = true; naar(`lijnen/${lijn.id}/${encodeURIComponent(st.id)}`); } },
       code(lijn.code, i + 1, lijn.kleur),
       h('span', {}, h('span', { class: 'station-naam', lang: lijn.id === 'gram' ? 'ja' : null }, st.naam), h('span', { class: 'station-info' }, info))));
   }));
 
-  const detail = stationDetail(root, lijn, gekozen, sts.indexOf(gekozen), sts, s);
+  const detail = stationDetail(root, lijn, gekozen, sts.indexOf(gekozen), sts, s, status[sts.indexOf(gekozen)]);
   root.append(h('div', { class: 'lijn-layout' }, lijst, detail));
-  // Kwam je hier via een klik op de kaart? Dan meteen naar de uitleg van dat station.
   if (naarDetail) { naarDetail = false; requestAnimationFrame(() => detail.scrollIntoView({ behavior: 'smooth', block: 'start' })); }
 }
 
-function slotReden(lijnId, st, s) {
+const STATUS_LABEL = { dicht: 'Dicht', open: 'Open', leren: 'Bezig', toets: 'Toets klaar', behaald: 'Behaald', stevig: 'Stevig' };
+function statusTekst(st, p, lijn, station, i, sts, s) {
+  if (st === 'stevig') return 'Behaald en stevig in je geheugen';
+  if (st === 'behaald') return 'Behaald, wordt nog herhaald';
+  if (st === 'toets') return 'Alles geleerd, doe de toets';
+  if (st === 'leren') return `${p.started} van ${p.total} geleerd`;
+  if (st === 'open') return 'Klaar om te leren';
+  // Alleen het eerste dichte station krijgt de reden; de rest is gewoon dicht.
+  if (i > 0 && STATUS_DICHT(sts[i - 1], lijn, s)) return 'Nog dicht';
+  return slotReden(lijn.id, station, s, sts[i - 1]);
+}
+
+const STATUS_DICHT = (st, lijn, s) => stationStatus(lijn.id, st, s) === 'dicht';
+
+function slotReden(lijnId, st, s, vorige) {
+  if (vorige && stationStatus(lijnId, vorige, s) !== 'behaald' && stationStatus(lijnId, vorige, s) !== 'stevig') return `Haal eerst de toets van ${vorige.naam}`;
   if (lijnId === 'kata') return 'Opent na de basis-hiragana';
   if (lijnId === 'woord') return 'Opent als je de kana in deze woorden kent';
   if (lijnId === 'gram') return `Opent bij ${st.minWoorden} woorden (nu ${knownWordsCount(s)})`;
   return '';
 }
 
-function stationDetail(root, lijn, st, idx, sts, s) {
+function stationDetail(root, lijn, st, idx, sts, s, status) {
   const p = stationProgress(st.ids, s);
-  const open = stationOpen(lijn.id, st, s);
   const vorige = sts[idx - 1], volgende = sts[idx + 1];
   const bord = h('section', { class: 'bord stationsbord', 'aria-live': 'polite' },
     h('div', { class: 'stationsbord-kop' },
       h('div', { class: 'jp', lang: 'ja' }, st.naam),
-      h('div', { class: 'nl' }, `${lijn.naam}, station ${idx + 1}${st.sub ? ': ' + st.sub : ''}`)),
+      h('div', { class: 'nl' }, `${lijn.code}${String(idx + 1).padStart(2, '0')}${st.sub ? ' · ' + st.sub : ''}`),
+      h('span', { class: 'status-pil is-' + status }, STATUS_LABEL[status])),
     h('div', { class: 'streep' }),
     h('div', { class: 'stationsbord-buren' }, h('span', {}, vorige ? `← ${vorige.naam}` : ''), h('span', {}, volgende ? `${volgende.naam} →` : 'Eindstation')),
   );
@@ -64,7 +81,7 @@ function stationDetail(root, lijn, st, idx, sts, s) {
 
   const nieuw = st.ids.filter((id) => !isIntroduced(id, s));
   const bekend = st.ids.filter((id) => isIntroduced(id, s));
-  if (!open) inhoud.append(h('p', { class: 'melding' }, slotReden(lijn.id, st, s) + '. Je kunt het toch alvast leren als je wilt.'));
+  if (status === 'dicht') inhoud.append(h('p', { class: 'melding' }, slotReden(lijn.id, st, s, sts[idx - 1]) + '.'));
 
   // Inhoud van het station
   if (lijn.id === 'hira' || lijn.id === 'kata') {
@@ -87,20 +104,26 @@ function stationDetail(root, lijn, st, idx, sts, s) {
     inhoud.append(h('p', {}, g.uitleg[0].replace(/<\/?b>/g, '').replace(/\[[^\]]+\]/g, '')));
   }
 
-  inhoud.append(h('p', { class: 'klein-tekst zacht' }, `${p.started} van ${p.total} geleerd. Stevigheid: ${Math.round(p.mastery * 100)}%.`));
+  inhoud.append(h('div', { class: 'station-meter', title: 'Geleerd en stevigheid' }, h('span', { class: 'geleerd', style: { width: (p.started / p.total) * 100 + '%' } }), h('span', { class: 'stevig', style: { width: p.mastery * 100 + '%' } })),
+    h('p', { class: 'klein-tekst zacht' }, `${p.started}/${p.total} geleerd · ${Math.round(p.mastery * 100)}% stevig`));
 
   const acties = h('div', { class: 'rij' });
-  if (lijn.id === 'gram') {
-    acties.append(knop('Les lezen', () => { naar('les/' + st.ids[0].slice(2)); }, nieuw.length ? '' : 'hoofd'));
-    if (nieuw.length) acties.append(knop('Leren en oefenen', () => startRit(root, buildSession({ ids: st.ids }), { titel: st.naam, terug: 'lijnen/gram' }), 'hoofd'));
-    else acties.append(knop('Oefenen', () => startRit(root, buildSession({ ids: st.ids }), { titel: st.naam, terug: 'lijnen/gram' })));
-  } else {
-    if (nieuw.length) acties.append(knop(`Leer ${nieuw.length === st.ids.length ? 'dit station' : `de ${nieuw.length} nieuwe`} nu`, () => {
+  const terug = 'lijnen/' + lijn.id;
+  const toets = () => startRit(root, buildSession({ toets: st.id }), { titel: 'Toets ' + st.naam, terug });
+  if (lijn.id === 'gram') acties.append(knop('Les lezen', () => { naar('les/' + st.ids[0].slice(2)); }, status === 'open' ? 'hoofd' : ''));
+  if (status === 'dicht') {
+    if (sts[idx - 1]) acties.append(knop(`Naar ${sts[idx - 1].naam}`, () => naar(`lijnen/${lijn.id}/${encodeURIComponent(sts[idx - 1].id)}`), 'hoofd'));
+  } else if (status === 'toets') {
+    acties.append(knop('Doe de stationstoets', toets, 'hoofd'), knop('Eerst nog oefenen', () => startRit(root, buildSession({ ids: bekend }), { titel: st.naam, terug })));
+  } else if (status === 'open' || status === 'leren') {
+    acties.append(knop(lijn.id === 'gram' ? 'Leren en oefenen' : `Leer ${nieuw.length === st.ids.length ? 'dit station' : `de ${nieuw.length} nieuwe`}`, () => {
       const ids = lijn.id === 'woord' ? nieuw.filter((id) => vocabReady(item(id), s)) : nieuw;
       if (!ids.length) { toast('Leer eerst de kana die in deze woorden voorkomen.'); return; }
-      startRit(root, buildSession({ ids: ids.slice(0, 12) }), { titel: st.naam, terug: 'lijnen/' + lijn.id });
+      startRit(root, buildSession({ ids: ids.slice(0, 12) }), { titel: st.naam, terug });
     }, 'hoofd'));
-    if (bekend.length) acties.append(knop('Oefen wat je al kent', () => startRit(root, buildSession({ ids: bekend }), { titel: st.naam, terug: 'lijnen/' + lijn.id })));
+    if (bekend.length) acties.append(knop('Oefen wat je al kent', () => startRit(root, buildSession({ ids: bekend }), { titel: st.naam, terug })));
+  } else {
+    acties.append(knop('Oefenen', () => startRit(root, buildSession({ ids: st.ids }), { titel: st.naam, terug }), 'hoofd'), knop('Toets nog eens', toets, 'stil'));
   }
   inhoud.append(acties);
   return bord;

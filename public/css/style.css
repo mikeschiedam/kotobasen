@@ -839,3 +839,41 @@ body:has(.rit .kaart) .voet { display: none; }
   .lastig-lijst li { grid-template-columns: 60px 1fr; gap: var(--s2) var(--s3); }
   .lastig-lijst li > :nth-child(n+3) { grid-column: 2; justify-self: start; }
 }
+
+/* ---------- Stationstoets ---------- */
+.toets-start .kaart-kop .soort { background: var(--geleide); }
+.toets-bord {
+  display: inline-block; margin: var(--s2) auto var(--s4); padding: var(--s3) var(--s6); font-family: var(--f-jp); font-weight: 700; font-size: clamp(2rem, 9vw, 3rem);
+  background: #fff; border: var(--rand); border-radius: 12px; box-shadow: 0 10px 0 -2px var(--lijn), 0 10px 0 1px var(--inkt);
+}
+.toets-uitleg { margin: var(--s4) auto; color: var(--inkt-2); font-weight: 600; }
+.uitslag { position: fixed; inset: 0; z-index: 60; display: grid; place-items: center; padding: var(--s4); background: rgba(35, 32, 74, .55); animation: binnen .2s ease-out; }
+.uitslag-kaart { background: var(--bord); border: var(--rand); border-radius: 20px; box-shadow: var(--schaduw); padding: var(--s5); max-width: 420px; text-align: center; }
+.uitslag-kaart p { margin: 0 auto var(--s4); }
+.uitslag-score { font-family: var(--f-fun); font-size: 2.6rem; color: var(--fout); line-height: 1; margin-bottom: var(--s2); }
+@keyframes binnen { from { opacity: 0; } to { opacity: 1; } }
+
+/* ---------- Lijnen: compact ---------- */
+.pagina-kop { margin-bottom: var(--s4); }
+.tab-kort { display: none; }
+@media (max-width: 720px) {
+  .tab-lang { display: none; }
+  .tab-kort { display: inline; }
+  .tabs { margin-bottom: var(--s4); gap: 6px; padding: 2px 2px 8px; }
+  .tab { padding: 6px 10px 6px 6px; font-size: var(--t-s); }
+  .stationsbord-kop { padding: var(--s4) var(--s4) var(--s3); }
+  .stationsbord-kop .jp { font-size: 2rem; }
+}
+.status-pil { display: inline-block; margin-top: 6px; padding: 2px 10px 0; border: 2px solid var(--inkt); border-radius: 99px; font-family: var(--f-fun); font-size: .85rem; letter-spacing: .04em; background: var(--perron); }
+.status-pil.is-toets { background: var(--geleide); }
+.status-pil.is-behaald { background: #d6f5e5; }
+.status-pil.is-stevig { background: #ffe8a3; }
+.status-pil.is-stevig::before { content: '★ '; }
+.status-pil.is-dicht { background: #eeedf5; color: var(--grijs); }
+.station-knop.is-dicht .station-naam { color: var(--grijs); }
+.station-knop.is-dicht .code { --c: var(--lijnkl); }
+.station-knop.is-toets .station-info { color: #8a6400; font-weight: 700; }
+.station-meter { position: relative; height: 12px; border: 2px solid var(--inkt); border-radius: 99px; background: #fff; overflow: hidden; margin: var(--s4) 0 var(--s1); }
+.station-meter span { position: absolute; inset: 0 auto 0 0; border-radius: 99px; }
+.station-meter .geleerd { background: var(--lijnkl); }
+.station-meter .stevig { background: var(--lijn); }

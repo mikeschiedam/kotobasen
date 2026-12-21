@@ -26,6 +26,8 @@ export function defaultState() {
     daily: {},         // 'YYYY-MM-DD' -> { reviews, correct, nieuw, ms }
     stamps: [],        // datums waarop je een stempel kreeg
     notes: {},         // eigen ezelsbruggetjes: id -> { tekst, at }
+    behaald: {},       // stations waarvan je de stationstoets foutloos maakte: stationId -> { t }
+    tour: 0,           // welke versie van de rondleiding je zag
     updatedAt: now,
   };
 }
@@ -58,6 +60,8 @@ function upgrade(s) {
     profile: { ...d.profile, ...(s.profile || {}) },
     settings: { ...d.settings, ...(s.settings || {}) },
     skill: { ...d.skill, ...(s.skill || {}), theta: { ...d.skill.theta, ...(s.skill?.theta || {}) }, n: { ...d.skill.n, ...(s.skill?.n || {}) } },
+    // Oudere opslag zonder stationstoets: null betekent "bereken uit je voortgang" (zie engine.behaaldMap).
+    behaald: 'behaald' in s ? s.behaald : null,
   };
 }
 
@@ -140,6 +144,8 @@ export function merge(a, b) {
   out.notes = { ...(a.notes || {}) };
   for (const [id, n] of Object.entries(b.notes || {})) if (!out.notes[id] || (n.at || 0) > (out.notes[id].at || 0)) out.notes[id] = n;
   out.stamps = [...new Set([...(a.stamps || []), ...(b.stamps || [])])].sort();
+  out.behaald = a.behaald || b.behaald ? { ...(b.behaald || {}), ...(a.behaald || {}) } : null;
+  out.tour = Math.max(a.tour || 0, b.tour || 0);
   out.updatedAt = Math.max(a.updatedAt || 0, b.updatedAt || 0);
   return out;
 }

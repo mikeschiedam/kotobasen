@@ -3,7 +3,7 @@
 import { get, update, undo as storeUndo, today } from '../store.js';
 import {
   item, chooseFormat, kanaDistractors, vocabDistractors, recordAnswer, regrade, shuffle, isIntroduced, LINES, Rating, State, KANA_BY_ID,
-  stations, stationProgress,
+  stations, stationProgress, toetsStappen, markeerBehaald, isBehaald,
 } from '../engine.js';
 import { toonAankomst, blaadjes } from '../aankomst.js';
 import { ezelFor, UITSPRAAK, toKatakana } from '../data/kana.js';
@@ -19,13 +19,59 @@ const lijnKleur = (it) => it.type === 'kana' ? (it.script === 'h' ? 'var(--lijn-
 const soortNaam = { 'kana-mc': 'Lezen', 'kana-type': 'Lezen en typen', 'kana-reverse': 'Herkennen', 'kana-listen': 'Luisteren', 'vocab-mc': 'Betekenis', 'vocab-listen': 'Luisteren', 'vocab-read': 'Lezing typen', 'vocab-prod': 'Zelf zeggen', 'vocab-speak': 'Uitspreken', 'gram-kies': 'Grammatica', 'gram-zin': 'Zin bouwen', 'gram-bet': 'Grammatica', contrast: 'Verschil zien' };
 
 export function startRit(root, steps, { titel = 'Rit van vandaag', terug = 'vandaag' } = {}) {
-  rit = { root, steps: [...steps], i: 0, titel, terug, start: Date.now(), goed: 0, fout: 0, nieuw: 0, herhaal: {}, geschiedenis: [], klaar: false, reeks: 0, besteReeks: 0, wachtrij: [], gevierd: new Set() };
+  rit = { root, steps: [...steps], i: 0, titel, terug, start: Date.now(), goed: 0, fout: 0, nieuw: 0, herhaal: {}, geschiedenis: [], klaar: false, reeks: 0, besteReeks: 0, wachtrij: [], gevierd: new Set(), toetsen: {} };
+  telToetsen();
   if (!steps.length) { rit.klaar = true; renderEinde(); return; }
   document.addEventListener('keydown', toetsen);
   render();
 }
 
 function stop() { document.removeEventListener('keydown', toetsen); if (rit) rit.klaar = true; }
+
+// ---------- Stationstoets ----------
+// Toetsstappen hebben step.toets = stationId. Alles in één keer goed (100%) = station behaald.
+function telToetsen() {
+  for (const st of rit.steps) if (st.kind === 'toetsStart') rit.toetsen[st.toets] ||= { n: 0, fout: 0, totaal: st.aantal };
+}
+function voegToetsToe(stId) {
+  if (rit.toetsen[stId] && rit.toetsen[stId].n < rit.toetsen[stId].totaal) return; // staat al klaar
+  const stappen = toetsStappen(stId);
+  if (!stappen.length) return;
+  rit.steps.push(...stappen);
+  rit.toetsen[stId] = { n: 0, fout: 0, totaal: stappen[0].aantal };
+}
+function renderToetsStart(card, step) {
+  const plek = stationVan(rit.steps.find((x) => x.toets === step.toets && x.id)?.id);
+  const st = plek?.sts[plek.idx];
+  const volgendSt = plek?.sts[plek.idx + 1];
+  card.append(h('div', { class: 'kaart toets-start', style: { '--lijn': plek ? `var(--lijn-${plek.lijn.id})` : null } },
+    h('div', { class: 'kaart-kop' }, h('span', { class: 'soort' }, 'Stationstoets'), h('span', {}, plek ? `${plek.lijn.code}${String(plek.idx + 1).padStart(2, '0')}` : '')),
+    h('div', { class: 'kaart-midden' },
+      h('div', { class: 'toets-bord', lang: 'ja' }, st?.naam || ''),
+      h('p', { class: 'toets-uitleg' }, `${step.aantal} vragen. Alles goed = station behaald${volgendSt ? ` en ${volgendSt.naam} gaat open` : ''}.`),
+      h('div', { class: 'rij', style: { justifyContent: 'center' } }, knop(['Start de toets', h('span', { class: 'toets' }, 'Enter')], volgende_, 'hoofd')))));
+  rit.onEnter = volgende_;
+  function volgende_() { volgende(); }
+}
+// Uitslag als het (nog) geen 100% was: kort, en meteen een keuze.
+function toonUitslag({ stId, fout, totaal, plek }) {
+  return new Promise((klaar) => {
+    const st = plek?.sts[plek.idx];
+    const sluit = (opnieuw) => { scherm.remove(); document.removeEventListener('keydown', toets, true); if (opnieuw) voegToetsToe(stId); klaar(); };
+    const opnieuwKnop = knop(['Toets opnieuw', h('span', { class: 'toets' }, 'Enter')], () => sluit(true), 'hoofd');
+    const scherm = h('div', { class: 'uitslag', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'us-titel' },
+      h('div', { class: 'uitslag-kaart' },
+        h('div', { class: 'uitslag-score' }, `${totaal - fout}/${totaal}`),
+        h('h2', { id: 'us-titel' }, 'Nog geen 100%'),
+        h('p', {}, `Voor ${st?.naam || 'dit station'} moet alles goed zijn. Wat je fout had, oefen je zo nog een keer. Daarna kun je de toets opnieuw doen.`),
+        h('div', { class: 'rij', style: { justifyContent: 'center' } }, opnieuwKnop, knop('Later', () => sluit(false), 'stil'))));
+    function toets(e) { if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); sluit(true); } if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); sluit(false); } }
+    document.addEventListener('keydown', toets, true);
+    document.body.append(scherm);
+    sfx.fout?.();
+    setTimeout(() => opnieuwKnop.focus(), 50);
+  });
+}
 
 // ---------- Toetsenbord ----------
 function toetsen(e) {
@@ -54,14 +100,14 @@ export function ritUndo() {
   const vorige = rit.geschiedenis.pop();
   // Draai de opgeslagen antwoorden terug (één of twee stappen in de opslag)
   for (let n = 0; n < vorige.storeStappen; n++) storeUndo();
-  Object.assign(rit, { i: vorige.i, steps: vorige.steps, goed: vorige.goed, fout: vorige.fout, nieuw: vorige.nieuw, herhaal: vorige.herhaal, reeks: vorige.reeks });
+  Object.assign(rit, { i: vorige.i, steps: vorige.steps, goed: vorige.goed, fout: vorige.fout, nieuw: vorige.nieuw, herhaal: vorige.herhaal, reeks: vorige.reeks, toetsen: vorige.toetsen || {} });
   rit.wachtrij = [];
   sfx.terug();
   toast('Laatste antwoord ongedaan gemaakt. Probeer het opnieuw.');
   render();
 }
 function bewaarGeschiedenis(storeStappen) {
-  rit.geschiedenis.push({ i: rit.i, steps: [...rit.steps], goed: rit.goed, fout: rit.fout, nieuw: rit.nieuw, herhaal: { ...rit.herhaal }, reeks: rit.reeks, storeStappen });
+  rit.geschiedenis.push({ i: rit.i, steps: [...rit.steps], goed: rit.goed, fout: rit.fout, nieuw: rit.nieuw, herhaal: { ...rit.herhaal }, reeks: rit.reeks, toetsen: structuredClone(rit.toetsen), storeStappen });
   if (rit.geschiedenis.length > 30) rit.geschiedenis.shift();
 }
 
@@ -73,7 +119,7 @@ function render() {
   const step = rit.steps[rit.i];
   const it = item(step.id);
   root.innerHTML = '';
-  root.style.setProperty('--lijn', lijnKleur(it));
+  if (it) root.style.setProperty('--lijn', lijnKleur(it));
   const wrap = h('div', { class: 'rit' });
   wrap.append(balk());
   const card = h('div', {});
@@ -82,7 +128,8 @@ function render() {
   root.append(wrap);
   window.scrollTo(0, 0); // elke nieuwe vraag begint bovenaan, ook als je bij de uitleg naar beneden was gescrold
   rit.t0 = performance.now();
-  if (step.kind === 'intro') renderIntro(card, it);
+  if (step.kind === 'toetsStart') renderToetsStart(card, step);
+  else if (step.kind === 'intro') renderIntro(card, it);
   else if (step.kind === 'contrast') renderContrast(card, it, step.other);
   else renderOefening(card, it, step);
 }
@@ -117,7 +164,7 @@ async function volgende() {
   while (rit.wachtrij.length) {
     const ev = rit.wachtrij.shift();
     rit.pauze = true;
-    await toonAankomst(ev);
+    await (ev.soort === 'nietgehaald' ? toonUitslag(ev) : toonAankomst(ev));
     rit.pauze = false;
     if (!rit.root.isConnected) return;
   }
@@ -502,13 +549,26 @@ function beantwoord(ctx, ok, info = {}) {
   const voor = plek ? stationProgress(plek.sts[plek.idx].ids) : null;
   recordAnswer({ id: it.id, fmt, ok, ms, given: info.gegeven, grade: info.weetNiet ? Rating.Again : null });
   ok ? rit.goed++ : rit.fout++;
+  const stap = rit.steps[rit.i];
   if (plek) {
+    const stId = plek.sts[plek.idx].id;
     const na = stationProgress(plek.sts[plek.idx].ids);
     const sleutel = plek.lijn.id + plek.idx;
-    if (voor.started < voor.total && na.started === na.total && !rit.gevierd.has(sleutel)) {
-      rit.gevierd.add(sleutel);
-      rit.wachtrij.push({ ...plek, soort: plek.idx === plek.sts.length - 1 ? 'eind' : 'bereikt' });
-    } else if (voor.mastery <= 0.8 && na.mastery > 0.8 && !rit.gevierd.has(sleutel + 'st')) {
+    if (stap?.toets) {
+      // Toetsvraag: tellen. Laatste vraag van de toets? Dan uitslag.
+      const t = (rit.toetsen[stap.toets] ||= { n: 0, fout: 0, totaal: 1 });
+      t.n++; if (!ok) t.fout++;
+      if (t.n >= t.totaal) {
+        if (t.fout === 0 && !isBehaald(stap.toets)) {
+          markeerBehaald(stap.toets);
+          rit.geschiedenis[rit.geschiedenis.length - 1].storeStappen += 1;
+          rit.wachtrij.push({ ...plek, soort: plek.idx === plek.sts.length - 1 ? 'eind' : 'bereikt' });
+        } else if (t.fout > 0) rit.wachtrij.push({ soort: 'nietgehaald', stId: stap.toets, fout: t.fout, totaal: t.totaal, plek });
+      }
+    } else if (voor.started < voor.total && na.started === na.total && !isBehaald(stId)) {
+      // Alles van dit station voor het eerst gezien: de stationstoets komt als laatste halte van deze rit.
+      voegToetsToe(stId);
+    } else if (voor.mastery <= 0.8 && na.mastery > 0.8 && isBehaald(stId) && !rit.gevierd.has(sleutel + 'st')) {
       rit.gevierd.add(sleutel + 'st');
       rit.wachtrij.push({ ...plek, soort: 'stevig' });
     }
@@ -526,7 +586,7 @@ function beantwoord(ctx, ok, info = {}) {
   // Leerkaarten komen in dezelfde rit nog eens terug (kort na elkaar ophalen helpt bij het vastleggen).
   const c = get().cards[it.id];
   const n = rit.herhaal[it.id] || 0;
-  if (c && c.due - Date.now() < 25 * 60000 && n < 3) {
+  if (c && c.due - Date.now() < 25 * 60000 && n < 3 && !(stap?.toets && ok)) {
     rit.herhaal[it.id] = n + 1;
     const pos = Math.min(rit.steps.length, rit.i + 1 + (ok ? 5 : 3) + Math.floor(Math.random() * 2));
     rit.steps.splice(pos, 0, { kind: 'ex', id: it.id });
@@ -572,7 +632,16 @@ function beantwoord(ctx, ok, info = {}) {
     // Hoort bij dezelfde stap: bij ongedaan maken worden antwoord én aanpassing teruggedraaid.
     rit.geschiedenis[rit.geschiedenis.length - 1].storeStappen += 1;
     regrade(it.id, fmt, okNieuw, ms, grade, ctx.prevCard);
-    if (okNieuw && !ok) { rit.goed++; rit.fout--; }
+    if (okNieuw && !ok) {
+      rit.goed++; rit.fout--;
+      // In een toets telt een tikfout die je zelf goedkeurt als goed.
+      const t = ctx.step?.toets && rit.toetsen[ctx.step.toets];
+      if (t) {
+        t.fout = Math.max(0, t.fout - 1);
+        const i = rit.wachtrij.findIndex((e) => e.soort === 'nietgehaald' && e.stId === ctx.step.toets);
+        if (i >= 0 && t.fout === 0) { rit.wachtrij.splice(i, 1); markeerBehaald(ctx.step.toets); rit.geschiedenis[rit.geschiedenis.length - 1].storeStappen += 1; const pl = stationVan(it.id); rit.wachtrij.push({ ...pl, soort: pl.idx === pl.sts.length - 1 ? 'eind' : 'bereikt' }); }
+      }
+    }
     sfx.tap();
     toast(`Aangepast: ${label}.`, { actie: () => ritUndo() });
     bij.replaceChildren(h('span', {}, `Aangepast: ${label}.`));
