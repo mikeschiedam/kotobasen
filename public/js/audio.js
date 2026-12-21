@@ -63,6 +63,26 @@ export const sfx = {
   },
   // Ongedaan maken: kort geruis dat "terugspoelt".
   terug() { if (!on()) return; const c = ac(); if (!c) return; const t = c.currentTime; noise(t, 0.12, 1200, 0.1, 0.8); bell(660, t + 0.05, 0.2, 0.08); },
+  // Aankomstmelodie op een nieuw station: een eigen, vrolijk deuntje (zoals de melodietjes op Japanse perrons).
+  aankomst() {
+    if (!on()) return; const c = ac(); if (!c) return;
+    const notes = [784, 987.8, 1174.7, 987.8, 1318.5, 1174.7, 1568, 1318.5, 1174.7, 1568];
+    const dur = [0.14, 0.14, 0.14, 0.14, 0.28, 0.14, 0.14, 0.14, 0.14, 0.8];
+    let t = c.currentTime + 0.05;
+    notes.forEach((f, i) => { bell(f, t, dur[i] + 0.45, 0.14); if (i % 2 === 0) bell(f / 2, t, dur[i] + 0.3, 0.06, 'triangle'); t += dur[i]; });
+  },
+  // Remmen en sissende deuren: gefilterd geruis dat wegzakt.
+  rem() {
+    if (!on()) return; const c = ac(); if (!c) return; const t = c.currentTime;
+    const len = Math.floor(c.sampleRate * 1.4); const buf = c.createBuffer(1, len, c.sampleRate); const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.min(1, i / 2000) * (1 - i / len);
+    const src = c.createBufferSource(); src.buffer = buf;
+    const f = c.createBiquadFilter(); f.type = 'bandpass'; f.Q.value = 4; f.frequency.setValueAtTime(3400, t); f.frequency.exponentialRampToValueAtTime(900, t + 1.3);
+    const g = c.createGain(); g.gain.value = 0.1; src.connect(f); f.connect(g); g.connect(master); src.start(t);
+    noise(t + 1.5, 0.5, 5200, 0.07, 0.6); // pssst van de deuren
+  },
+  // Reeks goede antwoorden: drie snelle tonen omhoog.
+  reeks() { if (!on()) return; const c = ac(); if (!c) return; const t = c.currentTime; [1046.5, 1318.5, 1568, 2093].forEach((f, i) => bell(f, t + i * 0.06, 0.4, 0.12)); },
   // Eigen vertrekmelodie (pentatonisch) als je de rit afmaakt.
   vertrek() {
     if (!on()) return; const c = ac(); if (!c) return;

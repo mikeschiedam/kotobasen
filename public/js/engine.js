@@ -106,9 +106,10 @@ export function chooseFormat(id, s = get(), opts = {}) {
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
   let fmt;
   if (it.type === 'kana') {
-    if (learning || st < 1.5) fmt = (c?.step || 0) === 0 ? 'kana-mc' : pick(['kana-mc', 'kana-type']);
-    else if (st < 6) fmt = pick(['kana-type', 'kana-type', 'kana-reverse']);
-    else fmt = pick(['kana-type', 'kana-reverse', ...(tts ? ['kana-listen'] : [])]);
+    // Wisselende oefenvormen: lezen, zelf typen, terugzoeken en luisteren, zodat je het op meer manieren kent.
+    if (learning || st < 1.5) fmt = (c?.step || 0) === 0 ? 'kana-mc' : pick(['kana-mc', 'kana-type', 'kana-reverse']);
+    else if (st < 6) fmt = pick(['kana-type', 'kana-type', 'kana-reverse', 'kana-mc', ...(tts ? ['kana-listen'] : [])]);
+    else fmt = pick(['kana-type', 'kana-type', 'kana-reverse', ...(tts ? ['kana-listen'] : [])]);
   } else if (it.type === 'vocab') {
     const hasKanji = it.jp !== it.kana;
     if (learning && (c?.step || 0) === 0) fmt = 'vocab-mc';

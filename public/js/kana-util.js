@@ -65,6 +65,29 @@ const VARIANT = {
   sha: ['sya'], shu: ['syu'], sho: ['syo'], cha: ['tya', 'cya'], chu: ['tyu', 'cyu'], cho: ['tyo', 'cyo'],
   ja: ['zya', 'jya'], ju: ['zyu', 'jyu'], jo: ['zyo', 'jyo'], ti: ['thi'], di: ['dhi'],
 };
+// Alle romaji die we goed rekenen voor één klank (bv. shi en si).
+export const romajiVarianten = (r) => [r, ...(VARIANT[r] || [])];
+
+// Kana naar romaji (Hepburn), voor het typen van een antwoord bij meerkeuze.
+const REV = (() => {
+  const m = {};
+  for (const [k, v] of Object.entries(T)) if (!(v in m) && /^[a-z]+$/.test(k)) m[v] = k;
+  Object.assign(m, { し: 'shi', ち: 'chi', つ: 'tsu', ふ: 'fu', じ: 'ji', ぢ: 'ji', づ: 'zu', を: 'wo', ん: 'n', ー: '-' });
+  return m;
+})();
+export function kanaToRomaji(s) {
+  const t = toHiragana(String(s || ''));
+  let out = '', dubbel = false;
+  for (let i = 0; i < t.length; i++) {
+    if (t[i] === 'っ') { dubbel = true; continue; }
+    const twee = REV[t.slice(i, i + 2)];
+    const r = twee && t.length > i + 1 ? (i++, twee) : REV[t[i]] ?? t[i];
+    out += (dubbel && /^[a-z]/.test(r) ? (r.startsWith('ch') ? 't' : r[0]) : '') + r;
+    dubbel = false;
+  }
+  return out;
+}
+
 export function romajiMatches(expected, given) {
   const g = String(given || '').trim().toLowerCase().replace(/\s+/g, '');
   if (!g) return false;
