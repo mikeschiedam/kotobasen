@@ -1,0 +1,123 @@
+// Geluid: alle effecten worden live gemaakt met de Web Audio API (geen bestanden, geen auteursrecht).
+// Spraak: Web Speech API van de browser voor voorlezen (Japanse stem) en spraakherkenning.
+import { get } from './store.js';
+
+let ctx = null;
+let master = null;
+function ac() {
+  if (!ctx) {
+    const C = window.AudioContext || window.webkitAudioContext;
+    if (!C) return null;
+    ctx = new C();
+    master = ctx.createGain();
+    master.connect(ctx.destination);
+  }
+  if (ctx.state === 'suspended') ctx.resume();
+  master.gain.value = get()?.settings?.volume ?? 0.6;
+  return ctx;
+}
+const on = () => get()?.settings?.sound !== false;
+
+// Een belachtige toon (sinus + boventoon, snelle aanzet, langzame uitsterving).
+function bell(freq, t0, dur = 0.5, gain = 0.25, type = 'sine') {
+  const c = ac(); if (!c) return;
+  const o = c.createOscillator(), o2 = c.createOscillator(), g = c.createGain();
+  o.type = type; o.frequency.value = freq;
+  o2.type = 'sine'; o2.frequency.value = freq * 2.76; // inharmonische boventoon, klinkt als metaal/hout
+  const g2 = c.createGain(); g2.gain.value = 0.18;
+  o.connect(g); o2.connect(g2); g2.connect(g); g.connect(master);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(gain, t0 + 0.008);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  o.start(t0); o2.start(t0); o.stop(t0 + dur + 0.05); o2.stop(t0 + dur + 0.05);
+}
+function noise(t0, dur, freq = 1800, gain = 0.15, q = 1) {
+  const c = ac(); if (!c) return;
+  const len = Math.floor(c.sampleRate * dur);
+  const buf = c.createBuffer(1, len, c.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len);
+  const src = c.createBufferSource(); src.buffer = buf;
+  const f = c.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = q;
+  const g = c.createGain(); g.gain.value = gain;
+  src.connect(f); f.connect(g); g.connect(master); src.start(t0);
+}
+
+export const sfx = {
+  // Zacht houten tikje bij elke knop, zodat je voelt dat je iets hebt aangeraakt.
+  tap() { if (!on()) return; const c = ac(); if (!c) return; noise(c.currentTime, 0.035, 2600, 0.12, 3); },
+  // Twee heldere tonen omhoog, zoals een poortje dat je doorlaat.
+  goed() { if (!on()) return; const c = ac(); if (!c) return; const t = c.currentTime; bell(1318.5, t, 0.35, 0.2); bell(1760, t + 0.09, 0.55, 0.2); },
+  // Lage, korte dubbeltoon omlaag. Duidelijk, maar niet straffend.
+  fout() { if (!on()) return; const c = ac(); if (!c) return; const t = c.currentTime; bell(392, t, 0.22, 0.16, 'triangle'); bell(311, t + 0.12, 0.35, 0.16, 'triangle'); },
+  // Nieuwe kaart: een enkele zachte marimbatoon.
+  nieuw() { if (!on()) return; const c = ac(); if (!c) return; bell(880, c.currentTime, 0.6, 0.12); },
+  // Stempel: doffe dreun.
+  stempel() {
+    if (!on()) return; const c = ac(); if (!c) return; const t = c.currentTime;
+    const o = c.createOscillator(), g = c.createGain();
+    o.frequency.setValueAtTime(180, t); o.frequency.exponentialRampToValueAtTime(45, t + 0.18);
+    g.gain.setValueAtTime(0.5, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.25);
+    o.connect(g); g.connect(master); o.start(t); o.stop(t + 0.3);
+    noise(t, 0.06, 900, 0.25, 0.7);
+  },
+  // Ongedaan maken: kort geruis dat "terugspoelt".
+  terug() { if (!on()) return; const c = ac(); if (!c) return; const t = c.currentTime; noise(t, 0.12, 1200, 0.1, 0.8); bell(660, t + 0.05, 0.2, 0.08); },
+  // Eigen vertrekmelodie (pentatonisch) als je de rit afmaakt.
+  vertrek() {
+    if (!on()) return; const c = ac(); if (!c) return;
+    const notes = [587.3, 659.3, 784, 880, 784, 987.8, 880, 1174.7];
+    const dur = [0.16, 0.16, 0.16, 0.32, 0.16, 0.16, 0.16, 0.7];
+    let t = c.currentTime + 0.05;
+    notes.forEach((f, i) => { bell(f, t, dur[i] + 0.4, 0.16); t += dur[i]; });
+  },
+};
+
+// ---------- Voorlezen ----------
+let jaVoice = null;
+function pickVoice() {
+  if (!('speechSynthesis' in window)) return null;
+  const vs = speechSynthesis.getVoices().filter((v) => /^ja(-|_|$)/i.test(v.lang));
+  // Voorkeur voor natuurlijk klinkende stemmen als die er zijn.
+  jaVoice = vs.find((v) => /natural|neural|online|google|kyoko|o-ren|nanami/i.test(v.name)) || vs[0] || null;
+  return jaVoice;
+}
+if ('speechSynthesis' in window) {
+  pickVoice();
+  speechSynthesis.addEventListener?.('voiceschanged', pickVoice);
+}
+export const ttsSupported = () => 'speechSynthesis' in window;
+export const hasJapaneseVoice = () => Boolean(jaVoice || pickVoice());
+
+export function speak(text, { rate = 0.9, onend } = {}) {
+  if (!ttsSupported() || get()?.settings?.tts === false) { onend?.(); return false; }
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = 'ja-JP';
+  if (jaVoice || pickVoice()) u.voice = jaVoice;
+  u.rate = rate;
+  u.onend = () => onend?.();
+  u.onerror = () => onend?.();
+  speechSynthesis.speak(u);
+  return true;
+}
+
+// ---------- Spraakherkenning ----------
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+export const micSupported = () => Boolean(SR);
+
+export function listen({ onResult, onError, onEnd } = {}) {
+  if (!SR) { onError?.('Je browser ondersteunt geen spraakherkenning. Chrome en Edge doen dat wel.'); return null; }
+  const r = new SR();
+  r.lang = 'ja-JP';
+  r.interimResults = false;
+  r.maxAlternatives = 5;
+  r.onresult = (e) => {
+    const alts = [...e.results[0]].map((a) => a.transcript);
+    onResult?.(alts);
+  };
+  r.onerror = (e) => onError?.(e.error === 'not-allowed' ? 'Geef de browser toestemming om je microfoon te gebruiken.' : e.error === 'no-speech' ? 'Ik hoorde niets. Probeer het nog eens, iets dichter bij de microfoon.' : 'Spraakherkenning lukte niet (' + e.error + ').');
+  r.onend = () => onEnd?.();
+  r.start();
+  return r;
+}

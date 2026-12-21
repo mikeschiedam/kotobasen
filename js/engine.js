@@ -1,0 +1,408 @@
+// Het "brein" van de app: welke stof is beschikbaar, wat is vandaag nieuw, welke oefenvorm past bij jou,
+// hoe goed ben je (vaardigheidsmodel), en waar heb je moeite mee.
+import { KANA, KANA_ROWS, KANA_BY_ID, KANA_CHAR_TO_ID, VERWARRING, toHiragana } from './data/kana.js';
+import { VOCAB, VOCAB_STATIONS, VOCAB_BY_ID } from './data/vocab.js';
+import { GRAMMAR, GRAMMAR_BY_ID } from './data/grammar.js';
+import { newCard, review, seedKnown, currentR, State, Rating, DAY_MS } from './srs.js';
+import { get, update, today } from './store.js';
+
+// ---------- Catalogus ----------
+const GRAM_ITEMS = GRAMMAR.map((g, i) => ({ id: `g:${g.id}`, type: 'grammar', lesson: g, order: i }));
+export const ITEMS = Object.fromEntries([...KANA, ...VOCAB, ...GRAM_ITEMS].map((x) => [x.id, x]));
+export const item = (id) => ITEMS[id];
+export const domainOf = (id) => (id.startsWith('v:') ? 'vocab' : id.startsWith('g:') ? 'grammar' : 'kana');
+
+export const LINES = [
+  { id: 'hira', naam: 'Hiragana-lijn', code: 'H', kleur: 'var(--lijn-hira)' },
+  { id: 'kata', naam: 'Katakana-lijn', code: 'K', kleur: 'var(--lijn-kata)' },
+  { id: 'woord', naam: 'Woorden-lijn', code: 'W', kleur: 'var(--lijn-woord)' },
+  { id: 'gram', naam: 'Grammatica-lijn', code: 'G', kleur: 'var(--lijn-gram)' },
+];
+
+// Stations per lijn: groepjes stof die je samen leert.
+export function stations(lineId) {
+  if (lineId === 'hira') return KANA_ROWS.filter((r) => r.script === 'h').map((r) => ({ id: r.id, naam: r.naam, ids: r.items.map((i) => i.id) }));
+  if (lineId === 'kata') return KANA_ROWS.filter((r) => r.script === 'k').map((r) => ({ id: r.id, naam: r.naam, ids: r.items.map((i) => i.id) }));
+  if (lineId === 'woord') return VOCAB_STATIONS.map((s) => ({ id: 'w:' + s.id, naam: s.naam, ids: s.items.map((i) => i.id) }));
+  return GRAM_ITEMS.map((g) => ({ id: g.id, naam: g.lesson.titel, sub: g.lesson.kort, ids: [g.id], minWoorden: g.lesson.minWoorden }));
+}
+
+// ---------- Status van items ----------
+export const isIntroduced = (id, s = get()) => Boolean(s.cards[id] && s.cards[id].reps > 0);
+export const knownWordsCount = (s = get()) => VOCAB.reduce((n, v) => n + (isIntroduced(v.id, s) ? 1 : 0), 0);
+
+// Een woord is pas beschikbaar als je alle kana in de lezing hebt geleerd.
+export function vocabReady(v, s = get()) {
+  for (const ch of v.kana) {
+    if ('ゃゅょぁぃぅぇぉっャュョァィゥェォッー'.includes(ch)) continue;
+    let id = KANA_CHAR_TO_ID[ch];
+    if (!id) { const h = toHiragana(ch); id = KANA_CHAR_TO_ID[ch] || KANA_CHAR_TO_ID[h]; }
+    if (!id) continue;
+    if (!isIntroduced(id, s)) return false;
+  }
+  return true;
+}
+export function grammarReady(g, s = get()) { return knownWordsCount(s) >= g.lesson.minWoorden; }
+
+// Mastery van een station: 0 = nog niets, 1 = alles stevig (stabiliteit > 21 dagen telt als stevig).
+export function stationProgress(ids, s = get()) {
+  let started = 0, solid = 0;
+  for (const id of ids) {
+    const c = s.cards[id];
+    if (c && c.reps > 0) { started++; if (c.s >= 21) solid++; else solid += Math.min(c.s / 21, 0.9); }
+  }
+  return { started, total: ids.length, mastery: ids.length ? solid / ids.length : 0 };
+}
+
+export function stationOpen(lineId, st, s = get()) {
+  if (lineId === 'hira') return true;
+  if (lineId === 'kata') return hiraBasicDone(s) || stationProgress(st.ids, s).started > 0 || s.profile.path === 'test';
+  if (lineId === 'woord') return st.ids.some((id) => vocabReady(VOCAB_BY_ID[id], s));
+  return knownWordsCount(s) >= st.minWoorden;
+}
+
+const HIRA_BASIC = KANA.filter((k) => k.script === 'h' && !k.extra).map((k) => k.id);
+const HIRA_ALL = KANA.filter((k) => k.script === 'h').map((k) => k.id);
+export const hiraBasicDone = (s = get()) => HIRA_BASIC.every((id) => isIntroduced(id, s));
+
+// ---------- Vaardigheidsmodel (Elo / Rasch) ----------
+// Kans op een goed antwoord = sigmoid(vaardigheid - moeilijkheid item + gemak van de oefenvorm).
+const FMT_EASE = { 'kana-mc': 1.2, 'kana-reverse': 0.7, 'kana-listen': 0.4, 'kana-type': 0, 'vocab-mc': 1.0, 'vocab-listen': 0.4, 'vocab-read': 0, 'vocab-prod': -0.8, 'vocab-speak': -0.4, 'gram-kies': 0.6, 'gram-bet': 0.7, 'gram-zin': -0.2, contrast: 0.5 };
+const sigmoid = (x) => 1 / (1 + Math.exp(-x));
+function itemB(id, s) {
+  if (s.skill.b[id] != null) return s.skill.b[id];
+  const it = ITEMS[id];
+  if (it?.type === 'vocab') return -0.6 + (it.rank / VOCAB.length) * 1.4 + (it.jp !== it.kana ? 0.3 : 0);
+  if (it?.type === 'kana') return it.extra ? 0.2 : (it.script === 'k' ? 0.15 : -0.1);
+  if (it?.type === 'grammar') return -0.2 + it.order * 0.08;
+  return 0;
+}
+export function pCorrect(id, fmt, s = get()) {
+  const dom = domainOf(id);
+  const c = s.cards[id];
+  const mem = c && c.reps > 0 ? (currentR(c) - 0.85) * 3 : 0; // geheugen telt mee
+  return sigmoid(s.skill.theta[dom] - itemB(id, s) + (FMT_EASE[fmt] ?? 0) + mem);
+}
+function updateSkill(s, id, fmt, ok) {
+  const dom = domainOf(id);
+  const p = pCorrect(id, fmt, s);
+  const n = s.skill.n[dom] || 0;
+  const kT = 0.5 / (1 + n / 40);
+  const kB = 0.25;
+  s.skill.theta[dom] = Math.max(-4, Math.min(4, s.skill.theta[dom] + kT * ((ok ? 1 : 0) - p)));
+  s.skill.b[id] = Math.max(-4, Math.min(4, itemB(id, s) - kB * ((ok ? 1 : 0) - p)));
+  s.skill.n[dom] = n + 1;
+  s.skill.updatedAt = Date.now();
+}
+
+// ---------- Oefenvorm kiezen ----------
+// Hoe beter je iets kent, hoe moeilijker de oefenvorm (wenselijke moeilijkheid: herkennen → zelf ophalen → produceren).
+export function chooseFormat(id, s = get(), opts = {}) {
+  const it = ITEMS[id];
+  const c = s.cards[id];
+  const st = c?.s || 0;
+  const learning = !c || c.st === State.New || c.st === State.Learning || c.st === State.Relearning;
+  const tts = s.settings.tts && opts.ttsOk;
+  const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
+  let fmt;
+  if (it.type === 'kana') {
+    if (learning || st < 1.5) fmt = (c?.step || 0) === 0 ? 'kana-mc' : pick(['kana-mc', 'kana-type']);
+    else if (st < 6) fmt = pick(['kana-type', 'kana-type', 'kana-reverse']);
+    else fmt = pick(['kana-type', 'kana-reverse', ...(tts ? ['kana-listen'] : [])]);
+  } else if (it.type === 'vocab') {
+    const hasKanji = it.jp !== it.kana;
+    if (learning && (c?.step || 0) === 0) fmt = 'vocab-mc';
+    else if (learning || st < 3) fmt = pick(['vocab-mc', ...(tts ? ['vocab-listen'] : []), ...(hasKanji ? ['vocab-read'] : [])]);
+    else if (st < 12) fmt = pick([hasKanji ? 'vocab-read' : 'vocab-prod', 'vocab-prod', ...(tts ? ['vocab-listen'] : [])]);
+    else fmt = pick(['vocab-prod', ...(tts ? ['vocab-listen'] : []), ...(opts.micOk && s.settings.mic ? ['vocab-speak'] : [])]);
+    // Adaptief: als je dit vrijwel zeker goed hebt, maak het moeilijker; bij grote twijfel juist makkelijker.
+    const p = pCorrect(id, fmt, s);
+    if (p > 0.93 && fmt === 'vocab-mc') fmt = hasKanji ? 'vocab-read' : 'vocab-prod';
+    if (p < 0.45 && (fmt === 'vocab-prod' || fmt === 'vocab-speak')) fmt = 'vocab-mc';
+  } else {
+    const ex = it.lesson.oefeningen;
+    const idx = Math.floor(Math.random() * ex.length);
+    fmt = 'gram-' + ex[idx].t;
+    return { fmt, exIdx: idx };
+  }
+  return { fmt };
+}
+
+// ---------- Afleiders voor meerkeuze ----------
+const confusionMap = (() => {
+  const m = {};
+  for (const [a, b] of VERWARRING) { (m[a] ||= new Set()).add(b); (m[b] ||= new Set()).add(a); }
+  return m;
+})();
+const shuffle = (arr) => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+export { shuffle };
+
+export function kanaDistractors(it, n = 3, s = get()) {
+  const pool = new Map();
+  // 1) Persoonlijke verwarringen (wat jij eerder koos)
+  for (const [k, cnt] of Object.entries(s.conf[it.id] || {})) pool.set(k, 10 + cnt);
+  // 2) Bekende lijkende tekens
+  for (const k of confusionMap[it.kana] || []) if (!pool.has(k)) pool.set(k, 5);
+  // 3) Zelfde rij en willekeurig uit wat je al kent
+  const sameScript = KANA.filter((k) => k.script === it.script && k.id !== it.id && k.kana !== it.kana);
+  for (const k of shuffle(sameScript.filter((k) => k.row === it.row))) if (!pool.has(k.kana)) pool.set(k.kana, 2);
+  for (const k of shuffle(sameScript.filter((k) => isIntroduced(k.id, s)))) if (!pool.has(k.kana)) pool.set(k.kana, 1);
+  for (const k of shuffle(sameScript)) if (!pool.has(k.kana)) pool.set(k.kana, 0);
+  const ranked = [...pool.entries()].sort((a, b) => b[1] - a[1] + (Math.random() - 0.5)).map(([k]) => k);
+  return ranked.filter((k) => k !== it.kana).slice(0, n).map((k) => KANA.find((x) => x.kana === k && x.script === it.script) || KANA.find((x) => x.kana === k)).filter(Boolean);
+}
+
+export function vocabDistractors(it, n = 3, s = get()) {
+  const theta = s.skill.theta.vocab;
+  const others = VOCAB.filter((v) => v.id !== it.id && v.nl !== it.nl);
+  const samePos = shuffle(others.filter((v) => v.pos === it.pos));
+  const sameStation = shuffle(others.filter((v) => v.station === it.station));
+  const known = shuffle(others.filter((v) => isIntroduced(v.id, s)));
+  // Sterkere leerders krijgen lastigere (meer gelijkende) afleiders.
+  const order = theta > 0.5 ? [...samePos, ...sameStation, ...known, ...shuffle(others)] : [...known, ...samePos, ...shuffle(others)];
+  const out = [];
+  for (const v of order) { if (!out.find((o) => o.nl === v.nl)) out.push(v); if (out.length >= n) break; }
+  return out;
+}
+
+// ---------- Beoordelen ----------
+function medianMs(fmt, s) {
+  const xs = s.log.filter((e) => e.f === fmt && e.ok).slice(-60).map((e) => e.ms).sort((a, b) => a - b);
+  if (xs.length < 8) return { 'kana-mc': 2500, 'kana-type': 3500, 'kana-reverse': 3000, 'vocab-mc': 4000, 'vocab-read': 6000, 'vocab-prod': 8000 }[fmt] || 5000;
+  return xs[Math.floor(xs.length / 2)];
+}
+// Bepaal automatisch Again/Hard/Good/Easy uit goed/fout en reactietijd.
+export function autoGrade(id, fmt, ok, ms, s = get()) {
+  if (!ok) return Rating.Again;
+  const med = medianMs(fmt, s);
+  if (ms > med * 2.3) return Rating.Hard;
+  const productive = ['kana-type', 'vocab-read', 'vocab-prod', 'vocab-speak', 'gram-zin'].includes(fmt);
+  const c = s.cards[id];
+  if (productive && ms < med * 0.55 && c && c.st === State.Review) return Rating.Easy;
+  return Rating.Good;
+}
+
+// Registreer een antwoord. Geeft het label voor 'ongedaan maken' terug via store.update.
+export function recordAnswer({ id, fmt, ok, ms, grade, given }) {
+  update((s) => {
+    const now = Date.now();
+    const prev = s.cards[id] || newCard();
+    const g = grade || autoGrade(id, fmt, ok, ms, s);
+    const isNew = !prev.reps;
+    s.cards[id] = review(prev, g, now, s.settings.retention);
+    updateSkill(s, id, fmt, ok);
+    if (!ok && given && ITEMS[id]?.type === 'kana') {
+      const m = (s.conf[id] ||= {});
+      m[given] = (m[given] || 0) + 1;
+    }
+    s.log.push({ t: now, id, g, ok: ok ? 1 : 0, ms: Math.round(ms), f: fmt });
+    const d = (s.daily[today()] ||= { reviews: 0, correct: 0, nieuw: 0, ms: 0 });
+    d.reviews++; if (ok) d.correct++; if (isNew) d.nieuw++; d.ms += Math.min(ms, 60000);
+  }, { undo: 'antwoord', silent: true });
+}
+
+// Pas het cijfer van het laatste antwoord aan (bv. "toch goed" na een tikfout).
+export function regrade(id, fmt, ok, ms, grade, prevCard) {
+  update((s) => {
+    const now = Date.now();
+    s.cards[id] = review(prevCard || newCard(), grade, now, s.settings.retention);
+    const last = [...s.log].reverse().find((e) => e.id === id);
+    if (last) { last.g = grade; if (ok && !last.ok) { last.ok = 1; const d = s.daily[today()]; if (d) d.correct++; } }
+  }, { undo: 'beoordeling', silent: true });
+}
+
+// ---------- Hoeveel nieuw vandaag (adaptief) ----------
+export function recentAccuracy(s = get(), days = 7) {
+  const since = Date.now() - days * DAY_MS;
+  const xs = s.log.filter((e) => e.t > since);
+  if (xs.length < 20) return null;
+  return xs.reduce((n, e) => n + e.ok, 0) / xs.length;
+}
+export function dueCards(s = get(), now = Date.now()) {
+  return Object.entries(s.cards).filter(([id, c]) => c.reps > 0 && c.due <= now && ITEMS[id]).map(([id, c]) => ({ id, c }));
+}
+export function newQuota(s = get()) {
+  const base = s.settings.newPerDay;
+  const kanaPhase = !hiraBasicDone(s);
+  let q = kanaPhase ? Math.max(base, 10) : base;
+  const acc = recentAccuracy(s);
+  let reden = 'Je normale tempo.';
+  if (acc != null) {
+    if (acc < 0.75) { q *= 0.5; reden = 'Je scoorde de laatste week onder de 75%, dus er komt minder nieuwe stof bij.'; }
+    else if (acc < 0.85) { q *= 0.75; reden = 'Iets minder nieuw, zodat de stof van deze week eerst beklijft.'; }
+    else if (acc > 0.93) { q *= 1.25; reden = 'Je scoort boven de 93%, dus het tempo gaat iets omhoog.'; }
+  }
+  const due = dueCards(s).length;
+  if (due > 80) { q = 0; reden = 'Er staan veel herhalingen klaar. Eerst die wegwerken, dan pas nieuwe stof.'; }
+  else if (due > 40) { q *= 0.5; reden = 'Veel herhalingen open, dus vandaag de helft aan nieuwe stof.'; }
+  q = Math.min(Math.round(q), kanaPhase ? 15 : 20);
+  const done = s.daily[today()]?.nieuw || 0;
+  return { quota: Math.max(0, q - done), total: q, reden, accuracy: acc, due };
+}
+
+// ---------- Volgende nieuwe stof ----------
+export function nextNewItems(n, s = get()) {
+  if (n <= 0) return [];
+  const out = [];
+  const take = (id) => { if (out.length < n && !isIntroduced(id, s) && !out.includes(id)) out.push(id); };
+  const focus = s.settings.focus;
+  const kanaQueue = () => {
+    const h = HIRA_ALL.filter((id) => !isIntroduced(id, s));
+    const kataOpen = hiraBasicDone(s) || s.profile.path === 'test';
+    const k = kataOpen ? KANA.filter((x) => x.script === 'k').map((x) => x.id).filter((id) => !isIntroduced(id, s)) : [];
+    // Basis-hiragana eerst, daarna katakana-basis, en de varianten daartussen door.
+    const hb = h.filter((id) => !ITEMS[id].extra), hx = h.filter((id) => ITEMS[id].extra);
+    const kb = k.filter((id) => !ITEMS[id].extra), kx = k.filter((id) => ITEMS[id].extra);
+    return [...hb, ...(kb.length ? interleave(kb, hx) : hx), ...kx];
+  };
+  const vocabQueue = () => VOCAB.filter((v) => !isIntroduced(v.id, s) && vocabReady(v, s)).map((v) => v.id);
+
+  const kq = kanaQueue();
+  if (!hiraBasicDone(s) && focus !== 'woorden') {
+    // Kana-fase: hele rijen tegelijk (een station), zoals in een kana-boek.
+    for (const id of rowChunk(kq, n)) take(id);
+    for (const id of vocabQueue()) take(id); // eventueel aanvullen met woorden die al leesbaar zijn
+    return out;
+  }
+  // Grammatica: hooguit één nieuwe les per dag, zodra er genoeg woorden zijn.
+  const gramToday = s.log.some((e) => e.id.startsWith('g:') && e.t > startOfDay() && s.cards[e.id]?.reps === 1);
+  if (!gramToday) {
+    const g = GRAM_ITEMS.find((g) => !isIntroduced(g.id, s) && grammarReady(g, s));
+    if (g) take(g.id);
+  }
+  const vq = vocabQueue();
+  const kanaShare = focus === 'kana' ? 0.7 : focus === 'woorden' ? 0.2 : 0.45;
+  const kanaN = kq.length ? Math.max(1, Math.round((n - out.length) * (vq.length ? kanaShare : 1))) : 0;
+  for (const id of rowChunk(kq, kanaN)) take(id);
+  for (const id of vq) take(id);
+  for (const id of kq) take(id);
+  return out;
+}
+function interleave(a, b) { const out = []; const m = Math.max(a.length, b.length); for (let i = 0; i < m; i++) { if (a[i]) out.push(a[i]); if (b[i]) out.push(b[i]); } return out; }
+// Neem kana per rij, zodat je een hele rij samen leert.
+function rowChunk(ids, n) {
+  const out = [];
+  let i = 0;
+  while (i < ids.length && out.length < n) {
+    const row = ITEMS[ids[i]].row, script = ITEMS[ids[i]].script;
+    const rowIds = ids.filter((id) => ITEMS[id].row === row && ITEMS[id].script === script && !out.includes(id));
+    if (out.length && out.length + rowIds.length > n + 2) break;
+    out.push(...rowIds);
+    i = ids.findIndex((id) => !out.includes(id));
+    if (i < 0) break;
+  }
+  return out;
+}
+const startOfDay = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
+
+// ---------- Lastige punten ----------
+export function troubleItems(s = get()) {
+  const stats = {};
+  for (const e of s.log) { const x = (stats[e.id] ||= { n: 0, ok: 0 }); x.n++; x.ok += e.ok; }
+  const out = [];
+  for (const [id, c] of Object.entries(s.cards)) {
+    if (!ITEMS[id] || !c.reps) continue;
+    const st = stats[id] || { n: 0, ok: 0 };
+    const acc = st.n ? st.ok / st.n : 1;
+    const conf = Object.values(s.conf[id] || {}).reduce((a, b) => a + b, 0);
+    const score = c.lapses * 2 + (st.n >= 4 ? (1 - acc) * 6 : 0) + conf + (c.d > 8 ? 1 : 0);
+    if (c.lapses >= 3 || (st.n >= 4 && acc < 0.65) || conf >= 2) out.push({ id, c, acc, n: st.n, conf, score, leech: c.lapses >= 4 });
+  }
+  return out.sort((a, b) => b.score - a.score);
+}
+export function topConfusions(s = get(), max = 6) {
+  const pairs = [];
+  for (const [id, m] of Object.entries(s.conf)) for (const [k, n] of Object.entries(m)) if (n >= 2) pairs.push({ id, kana: k, n });
+  return pairs.sort((a, b) => b.n - a.n).slice(0, max);
+}
+
+// ---------- Rit (sessie) samenstellen ----------
+// Stappen: { kind: 'intro', id } | { kind: 'ex', id } | { kind: 'contrast', id, other }
+export function buildSession(opts = {}, s = get()) {
+  const now = Date.now();
+  const steps = [];
+  if (opts.ids) { // gerichte oefening (station of lastige punten)
+    const ids = [...new Set(opts.ids)];
+    const intros = ids.filter((id) => !isIntroduced(id, s)).map((id) => ({ kind: 'intro', id }));
+    const ex = [];
+    for (const id of ids) for (let n = 0; n < (ITEMS[id].type === 'grammar' ? 3 : 1); n++) ex.push({ kind: 'ex', id });
+    steps.push(...intros, ...shuffle(ex));
+    for (const c of topConfusions(s, 2)) if (opts.ids.includes(c.id)) steps.push({ kind: 'contrast', id: c.id, other: c.kana });
+    return steps;
+  }
+  // Herhalingen: wat het meest wegzakt eerst.
+  const due = dueCards(s, now)
+    .map(({ id, c }) => ({ id, r: currentR(c, now) }))
+    .sort((a, b) => a.r - b.r)
+    .slice(0, s.settings.maxReviews)
+    .map((x) => x.id);
+  const { quota } = newQuota(s);
+  const fresh = opts.extraNew ? nextNewItems(opts.extraNew, s) : nextNewItems(quota, s);
+  const reviews = shuffleKeepingFront(due);
+  // Nieuwe stof in blokjes tussen de herhalingen, zodat het afgewisseld wordt (interleaving).
+  const groups = groupNew(fresh);
+  const every = groups.length ? Math.max(3, Math.floor(reviews.length / (groups.length + 1))) : Infinity;
+  let gi = 0;
+  reviews.forEach((id, i) => {
+    if (i > 0 && i % every === 0 && gi < groups.length) steps.push(...groupSteps(groups[gi++]));
+    steps.push({ kind: 'ex', id });
+  });
+  while (gi < groups.length) steps.push(...groupSteps(groups[gi++]));
+  // Contrastoefening voor je grootste verwarringen.
+  for (const c of topConfusions(s, 2)) if (isIntroduced(c.id, s)) steps.splice(Math.min(steps.length, 4 + Math.floor(Math.random() * 6)), 0, { kind: 'contrast', id: c.id, other: c.kana });
+  return steps;
+}
+function shuffleKeepingFront(ids) { const head = ids.slice(0, 5); return [...head, ...shuffle(ids.slice(5))]; }
+function groupNew(ids) {
+  const groups = [];
+  for (const id of ids) {
+    const it = ITEMS[id];
+    const key = it.type === 'kana' ? it.script + it.row : it.type === 'vocab' ? 'v' + Math.floor(groups.length) : id;
+    const g = groups.find((g) => g.key === key && g.ids.length < 6);
+    if (g) g.ids.push(id); else groups.push({ key, ids: [id] });
+  }
+  return groups;
+}
+function groupSteps(g) {
+  // Eerst kennismaken met het hele groepje, daarna door elkaar oefenen.
+  return [...g.ids.map((id) => ({ kind: 'intro', id })), ...shuffle(g.ids).map((id) => ({ kind: 'ex', id }))];
+}
+
+// ---------- Plaatsingstoets ----------
+// Resultaat: lijst id's die je kende. We zetten ze als "bekend" met een korte eerste herhaling ter controle.
+export function applyPlacement(knownIds, path) {
+  update((s) => {
+    const now = Date.now();
+    for (const id of knownIds) if (!s.cards[id]?.reps) s.cards[id] = seedKnown(now, 3 + Math.random() * 4);
+    s.profile.path = path;
+    s.profile.onboarded = true;
+    s.profile.updatedAt = now;
+  }, { undo: 'plaatsingstoets' });
+}
+
+// ---------- Niveau-inschatting ----------
+export function levelEstimate(s = get()) {
+  const now = Date.now();
+  let kanaKnown = 0, words = 0;
+  for (const k of KANA) if (s.cards[k.id]?.reps) kanaKnown += currentR(s.cards[k.id], now) > 0.7 ? 1 : 0.5;
+  for (const v of VOCAB) if (s.cards[v.id]?.reps) words += currentR(s.cards[v.id], now);
+  const gram = GRAM_ITEMS.filter((g) => s.cards[g.id]?.reps).length;
+  let label = 'Nog niet vertrokken';
+  if (kanaKnown >= 5) label = 'Onderweg met kana';
+  if (kanaKnown >= 70) label = 'Kan hiragana lezen';
+  if (kanaKnown >= 160 && words >= 30) label = 'Leest kana, eerste woorden';
+  if (kanaKnown >= 160 && words >= 120) label = 'Flinke woordenschat, nu zinsbouw';
+  if (words >= 120 && gram >= 6) label = 'Basiszinnen';
+  if (words >= 250 && gram >= 12) label = 'Op weg naar N5';
+  return { kanaKnown: Math.round(kanaKnown), kanaTotal: KANA.length, words: Math.round(words), wordsTotal: VOCAB.length, gram, gramTotal: GRAM_ITEMS.length, label, theta: s.skill.theta };
+}
+
+export function streak(s = get()) {
+  let n = 0;
+  const d = new Date();
+  if (!(s.daily[today(d)]?.reviews)) d.setDate(d.getDate() - 1);
+  while (s.daily[today(d)]?.reviews) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+
+export { KANA_BY_ID, VOCAB_BY_ID, GRAMMAR_BY_ID, Rating, State };

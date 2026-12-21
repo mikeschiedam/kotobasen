@@ -1,1 +1,134 @@
-# kotobasen
+# Kotobasen (ことば線)
+
+Een webapp om elke dag een stukje Japans te leren: kana, je eerste 315 woorden en de basis van de grammatica. De app past zich aan jou aan. Hij plant herhalingen op het moment dat je iets bijna vergeet (FSRS), houdt bij welke tekens je door elkaar haalt en laat die naast elkaar zien, en maakt vragen moeilijker naarmate je beter wordt.
+
+Het ontwerp volgt een Japans spoorwegnet: elk leerpad is een lijn, elke les een station, en een dag oefenen is een rit met een stempel aan het eind.
+
+- Geen build-stap: gewone HTML, CSS en JavaScript.
+- Werkt meteen in je browser. Je voortgang staat dan in die browser.
+- Met Supabase (gratis) kun je inloggen en op meerdere apparaten leren.
+- Met een Claude API-sleutel krijg je AI-hulp: voorbeeldzinnen, uitleg bij fouten, ezelsbruggetjes en leesverhalen op jouw niveau.
+
+Waarom de app zo werkt, lees je in [ONDERZOEK.md](ONDERZOEK.md).
+
+---
+
+## Zo zet je hem online (stap voor stap)
+
+Je hebt drie gratis accounts nodig: **GitHub**, **Cloudflare** en **Supabase**. Voor de AI-hulp ook een account bij **Anthropic** (betaald per gebruik, met Haiku kost het heel weinig).
+
+Reken op een half uur als je dit voor het eerst doet.
+
+### Stap 1. Eerst lokaal bekijken (mag je overslaan)
+
+Open een terminal in deze map en start een simpele webserver:
+
+```bash
+python3 -m http.server 8000
+```
+
+Ga dan naar http://localhost:8000. Alles werkt, behalve inloggen en de AI-hulp. Dubbelklikken op `index.html` werkt niet: browsers laden dan geen JavaScript-modules.
+
+### Stap 2. Zet de code op GitHub
+
+1. Maak op [github.com](https://github.com) een nieuwe repository, bijvoorbeeld `kotobasen`. Privé mag.
+2. Upload alle bestanden uit deze map. Via de website kan dat met **Add file → Upload files**: sleep de hele inhoud van de map erin, inclusief de mappen `js`, `css`, `functions`, `assets` en `supabase`.
+3. Klik op **Commit changes**.
+
+Waarom GitHub en niet slepen naar Cloudflare? Bij slepen in het Cloudflare-dashboard doen "Functions" niet mee, en de AI-hulp is zo'n Function. Via GitHub werkt het wel, en elke wijziging die je later uploadt, staat dan vanzelf online.
+
+### Stap 3. Maak de database in Supabase
+
+1. Ga naar [supabase.com](https://supabase.com), log in en klik op **New project**. Kies een naam, een databasewachtwoord (bewaar dat ergens) en een regio in Europa.
+2. Wacht tot het project klaar is (een minuut of twee).
+3. Open links **SQL Editor**, klik **New query**, plak de inhoud van [`supabase/schema.sql`](supabase/schema.sql) erin en klik **Run**. Je ziet "Success". Dit maakt de tabel voor de voortgang, en zorgt dat iedereen alleen zijn eigen gegevens kan zien.
+4. Open **Project Settings → API** (in nieuwere versies: **Project Settings → API Keys**). Kopieer:
+   - de **Project URL** (iets als `https://abcdefgh.supabase.co`)
+   - de **anon public** sleutel (in nieuwere projecten heet die **publishable key** en begint met `sb_publishable_`)
+5. Open in je GitHub-repository het bestand `js/config.js`, klik op het potlood en vul ze in:
+
+   ```js
+   export const CONFIG = {
+     supabaseUrl: 'https://abcdefgh.supabase.co',
+     supabaseAnonKey: 'de-sleutel-die-je-kopieerde',
+     aiEndpoint: '/api/claude',
+   };
+   ```
+
+   Deze sleutel mag gewoon in de website staan: hij geeft alleen toegang tot wat de beveiliging (Row Level Security) toestaat. Gebruik hier **nooit** de `service_role`- of `secret`-sleutel.
+
+### Stap 4. Zet de site op Cloudflare Pages
+
+1. Ga naar [dash.cloudflare.com](https://dash.cloudflare.com) en open **Workers & Pages**.
+2. Klik **Create** en kies het tabblad **Pages**, dan **Connect to Git**. Geef Cloudflare toegang tot je GitHub en kies de repository `kotobasen`.
+3. Bij de build-instellingen:
+   - **Framework preset**: None
+   - **Build command**: leeg laten
+   - **Build output directory**: `/`
+4. Klik **Save and Deploy**. Na een minuut staat je site op een adres als `https://kotobasen.pages.dev`.
+
+Terug naar Supabase, zodat de bevestigingsmails op de goede plek uitkomen:
+
+5. Open in Supabase **Authentication → URL Configuration** en vul bij **Site URL** het adres van je site in (`https://kotobasen.pages.dev`).
+
+Nu kun je in de app bij **Instellingen** een account maken. Je krijgt een mail om je adres te bevestigen. Wat je al geoefend had voordat je inlogde, wordt samengevoegd met je account.
+
+### Stap 5. Zet de AI-hulp aan (Claude)
+
+De app roept Claude aan via een klein stukje servercode (`functions/api/claude.js`). De API-sleutel staat alleen bij Cloudflare, nooit in de code van de website.
+
+1. Maak een API-sleutel op [console.anthropic.com](https://console.anthropic.com) onder **API Keys**. Zet daar ook meteen een maandlimiet bij **Limits**, bijvoorbeeld 5 dollar.
+2. Open in Cloudflare je Pages-project, ga naar **Settings → Variables and Secrets** en klik **Add**:
+   - Type **Secret**, naam `ANTHROPIC_API_KEY`, waarde: je sleutel.
+3. Voeg nog twee variabelen toe (type **Text**), met dezelfde waarden als in `js/config.js`:
+   - `SUPABASE_URL`
+   - `SUPABASE_ANON_KEY`
+
+   Dan mag alleen iemand die in jouw app is ingelogd de AI-hulp gebruiken. Laat je deze twee weg, dan kan iedereen die je site-adres kent de AI-hulp aanroepen op jouw kosten. Doe het dus wel.
+4. Ga naar **Deployments** en klik bij de bovenste op **⋯ → Retry deployment**. Variabelen tellen pas mee na een nieuwe deployment.
+
+Testen: open in de app een nieuw woord en klik **Laat een voorbeeldzin zien**.
+
+De app gebruikt het model Claude Haiku 5.5, het goedkoopste model. Een voorbeeldzin of uitleg kost een fractie van een cent.
+
+### Later iets aanpassen
+
+Wijzig een bestand op GitHub (potloodje, dan **Commit changes**). Cloudflare zet de nieuwe versie binnen een minuut online.
+
+Liever vanaf je eigen computer, zonder GitHub? Dat kan met Cloudflare's eigen programma (Node.js nodig). Run dit in deze map:
+
+```bash
+npx wrangler pages deploy . --project-name=kotobasen
+```
+
+---
+
+## Wat zit waar
+
+| Map of bestand | Inhoud |
+|---|---|
+| `index.html` | De pagina zelf |
+| `css/style.css` | Alle vormgeving |
+| `js/config.js` | Jouw Supabase-gegevens |
+| `js/data/` | Kana met ezelsbruggetjes, woordenlijst, grammaticalessen |
+| `js/srs.js` | Het herhaalschema (FSRS-6) |
+| `js/engine.js` | Het adaptieve deel: niveau, moeilijkheid, wat er vandaag komt |
+| `js/store.js` | Opslaan in de browser en synchroniseren met Supabase, ongedaan maken |
+| `js/audio.js` | Geluidseffecten (zelf gemaakt met Web Audio) en Japanse spraak |
+| `js/views/` | De schermen |
+| `functions/api/claude.js` | Servercode voor de AI-hulp |
+| `supabase/schema.sql` | De databasetabel met beveiliging |
+
+## Goed om te weten
+
+- **Voorlezen** gebruikt de Japanse stem van je eigen apparaat. Heb je die niet, installeer dan Japans als spraaktaal in de instellingen van Windows, macOS, Android of iOS.
+- **Uitspreekoefeningen** (microfoon) werken in Chrome en Edge. Ze staan standaard uit; zet ze aan bij Instellingen.
+- **Ongedaan maken**: bijna alles kan terug, met de knop in de melding onderin of met Ctrl+Z (Cmd+Z op een Mac).
+- **Back-up**: bij Instellingen kun je je voortgang downloaden als bestand en weer terugzetten.
+
+## Licenties
+
+- [supabase-js](https://github.com/supabase/supabase-js) (MIT) staat in `js/vendor/supabase.js`.
+- De FSRS-formules en standaardgewichten komen uit [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) (MIT).
+- Lettertypen via Google Fonts (SIL Open Font License): BIZ UDPGothic, Overpass, Klee One, DotGothic16.
+- Geluiden, iconen, ezelsbruggetjes en lesteksten zijn voor deze app gemaakt.
