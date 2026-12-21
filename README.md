@@ -6,6 +6,8 @@ Het ontwerp volgt een Japans spoorwegnet: elk leerpad is een lijn, elke les een 
 
 Op de pagina Lijnen staat een getekende stadskaart (plat, 2D) met je vier lijnen. Een treintje laat zien waar je bent en hoeveel stations je nog hebt. Het bordje "Je bent hier" staat bij de lijn waar je het laatst mee bezig was. Wijs je een andere lijn aan (op de kaart of eronder), dan verhuist het bordje even naar die lijn. Bereik je een nieuw station, dan rijdt er een trein het perron op. Bij meerkeuzevragen mag je het antwoord ook typen (bv. `ki`), naast kiezen met 1 tot 4.
 
+Details: de kaart heeft gebouwen per blok, sportvelden en plantsoenen, bruggen waar wegen het water kruisen, bomen langs rivier en kanaal, parkpaden en vijvers, een haven met een veerboot die heen en weer vaart (stopt bij verminderde beweging), een kompas en een titelbordje. De hele site heeft een skyline met spoor onderaan, haltepuntjes bij de kaartkoppen, geleidetegels (tenji) langs het vertrekbord en een slapende trein als er niets meer klaarstaat.
+
 - Geen build-stap: gewone HTML, CSS en JavaScript.
 - Werkt meteen in je browser. Je voortgang staat dan in die browser.
 - Met Supabase (gratis) kun je inloggen en op meerdere apparaten leren.

@@ -72,6 +72,12 @@ const PARKEN = [
   { x: 1500, y: 875, rx: 82, ry: 46, eiland: true },  // eiland in de baai
 ];
 
+const PONDEN = [
+  { x: 548, y: 470, rx: 15, ry: 9 },   // vijver bij het kasteel
+  { x: 268, y: 312, rx: 19, ry: 11 },  // vijver bij het schrijn
+  { x: 1295, y: 232, rx: 17, ry: 10 }, // vijver in de tempeltuin
+];
+
 function inPoly(x, y, poly) {
   let inside = false;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
@@ -82,6 +88,56 @@ function inPoly(x, y, poly) {
 }
 // Vaste willekeur, zodat de stad er elke keer hetzelfde uitziet.
 function rng(seed) { return () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; }; }
+
+// Punten op een rechte lijn of kubische Bézier, voor de hoofdwegen (zodat we kruisingen met water kunnen vinden).
+const rechte = (a, b, n = 400) => Array.from({ length: n + 1 }, (_, i) => [a[0] + ((b[0] - a[0]) * i) / n, a[1] + ((b[1] - a[1]) * i) / n]);
+const kubiek = (a, b, c, d, n = 400) => Array.from({ length: n + 1 }, (_, i) => {
+  const t = i / n, u = 1 - t;
+  return [u * u * u * a[0] + 3 * u * u * t * b[0] + 3 * u * t * t * c[0] + t * t * t * d[0], u * u * u * a[1] + 3 * u * u * t * b[1] + 3 * u * t * t * c[1] + t * t * t * d[1]];
+});
+const WEGEN = [
+  { d: 'M0 470 H1600', pts: rechte([0, 470], [1600, 470]) },
+  { d: 'M0 150 C400 170 800 120 1600 140', pts: kubiek([0, 150], [400, 170], [800, 120], [1600, 140]) },
+  { d: 'M760 0 V1000', pts: rechte([760, 0], [760, 1000]) },
+  { d: 'M0 900 C300 880 500 960 1000 940', pts: kubiek([0, 900], [300, 880], [500, 960], [1000, 940]) },
+  { d: 'M1380 0 C1360 300 1420 520 1380 640', pts: kubiek([1380, 0], [1360, 300], [1420, 520], [1380, 640]) },
+];
+// Kleinste afstand van een punt tot een lijn (langs de stukjes, niet alleen de hoekpunten).
+function afstandTot(pts, x, y) {
+  let m = Infinity;
+  for (let i = 1; i < pts.length; i++) {
+    const [x0, y0] = pts[i - 1], [x1, y1] = pts[i];
+    const dx = x1 - x0, dy = y1 - y0, l2 = dx * dx + dy * dy || 1;
+    const t = Math.max(0, Math.min(1, ((x - x0) * dx + (y - y0) * dy) / l2));
+    m = Math.min(m, Math.hypot(x - (x0 + t * dx), y - (y0 + t * dy)));
+  }
+  return m;
+}
+const naastWeg = (x, y) => Math.min(...WEGEN.map((w) => afstandTot(w.pts, x, y)));
+// Waar een weg het water kruist komt een brug.
+function bruggen() {
+  let out = '';
+  for (const w of WEGEN) {
+    for (const [water, halve] of [[RIVIER, 31], [KANAAL, 20]]) {
+      let start = -1;
+      const sluit = (i0, i1) => {
+        const a = w.pts[i0], b = w.pts[i1];
+        const cx = (a[0] + b[0]) / 2, cy = (a[1] + b[1]) / 2;
+        const hoek = (Math.atan2(b[1] - a[1], b[0] - a[0]) * 180) / Math.PI;
+        const len = Math.hypot(b[0] - a[0], b[1] - a[1]) + 30;
+        if (cx < 0 || cx > W || cy < 0 || cy > HGT) return;
+        out += `<g transform="translate(${cx.toFixed(1)} ${cy.toFixed(1)}) rotate(${hoek.toFixed(1)})"><rect x="${(-len / 2).toFixed(1)}" y="-17" width="${len.toFixed(1)}" height="34" rx="5" fill="#fff" stroke="${INKT}" stroke-width="4"/><path d="M${(-len / 2 + 5).toFixed(1)} 0H${(len / 2 - 5).toFixed(1)}" stroke="#ffe08a" stroke-width="8" stroke-linecap="round"/><path d="M${(-len / 2 + 5).toFixed(1)} -11H${(len / 2 - 5).toFixed(1)}M${(-len / 2 + 5).toFixed(1)} 11H${(len / 2 - 5).toFixed(1)}" stroke="${INKT}" stroke-width="2" stroke-dasharray="3 5" opacity=".5"/></g>`;
+      };
+      w.pts.forEach((pt, i) => {
+        const nabij = afstandTot(water.pts, pt[0], pt[1]) < halve;
+        if (nabij && start < 0) start = i;
+        if (!nabij && start >= 0) { sluit(start, i - 1); start = -1; }
+      });
+      if (start >= 0) sluit(start, w.pts.length - 1);
+    }
+  }
+  return out;
+}
 
 // ---------- Bezienswaardigheden (platte tekeningen) ----------
 const POP = {
@@ -115,9 +171,33 @@ function stadSVG() {
   // Stratenblokken op een vast raster, met wisselende breedtes en hoogtes (dus geen willekeur): zo ontstaat een stadsplattegrond.
   const KOLOMMEN = [84, 54, 100, 66, 90, 58, 74], RIJEN = [62, 88, 54, 76, 94, 58], STRAAT = 14;
   let blokken = '';
+  let nBlok = 0;
+  const INK_LICHT = 'rgba(35,32,74,.07)', INK_RAND = 'rgba(35,32,74,.13)';
+  // Gebouwen in een blok: een net rooster van daken met een nok, geen losse vlekken.
+  const gebouwen = (x, y, w, hh, n) => {
+    const pad = 7, iw = w - 2 * pad, ih = hh - 2 * pad, gap = 5;
+    if (iw < 18 || ih < 18) return '';
+    const cols = iw >= 60 ? 2 : 1, rows = ih >= 50 ? 2 : 1;
+    const bw = (iw - gap * (cols - 1)) / cols, bh = (ih - gap * (rows - 1)) / rows;
+    let o = '';
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      const x0 = x + pad + c * (bw + gap), y0 = y + pad + r * (bh + gap);
+      o += `<rect x="${x0.toFixed(1)}" y="${y0.toFixed(1)}" width="${bw.toFixed(1)}" height="${bh.toFixed(1)}" rx="3" fill="${INK_LICHT}" stroke="${INK_RAND}" stroke-width="1.5"/>`;
+      if ((n + r + c) % 3 !== 0) o += bw >= bh ? `<path d="M${(x0 + 4).toFixed(1)} ${(y0 + bh / 2).toFixed(1)}H${(x0 + bw - 4).toFixed(1)}" stroke="${INK_RAND}" stroke-width="1.5" stroke-linecap="round"/>` : `<path d="M${(x0 + bw / 2).toFixed(1)} ${(y0 + 4).toFixed(1)}V${(y0 + bh - 4).toFixed(1)}" stroke="${INK_RAND}" stroke-width="1.5" stroke-linecap="round"/>`;
+    }
+    return o;
+  };
   const blok = (x, y, w, hh) => {
     if (inPoly(x + w / 2, y + hh / 2, BAAI_POLY)) return;
+    const n = nBlok++;
     blokken += `<rect x="${x}" y="${y}" width="${w}" height="${hh}" rx="7" fill="${wijkKleur(x + w / 2, y + hh / 2)}"/>`;
+    if (w < 40 || hh < 40) return;
+    if (n % 17 === 5) { // sportveld met baan
+      blokken += `<rect x="${x + 6}" y="${y + 6}" width="${w - 12}" height="${hh - 12}" rx="${Math.min(w, hh) / 2 - 6}" fill="${GROEN}" stroke="rgba(35,32,74,.25)" stroke-width="1.5"/><rect x="${x + 14}" y="${y + 14}" width="${w - 28}" height="${hh - 28}" rx="${Math.max(2, Math.min(w, hh) / 2 - 14)}" fill="${GROEN_DONKER}" stroke="#fff" stroke-width="1.5"/>`;
+    } else if (n % 11 === 3) { // plantsoen met bomen
+      const bomen = [[0.3, 0.35], [0.68, 0.45], [0.42, 0.72]];
+      blokken += `<rect x="${x + 5}" y="${y + 5}" width="${w - 10}" height="${hh - 10}" rx="5" fill="${GROEN}"/>` + bomen.map(([u, v], i) => `<circle cx="${(x + w * u).toFixed(1)}" cy="${(y + hh * v).toFixed(1)}" r="${(5 + (i % 2) * 1.5)}" fill="${i === 1 ? '#ffb3cf' : '#7fd18a'}" stroke="${INKT}" stroke-width="2"/>`).join('');
+    } else blokken += gebouwen(x, y, w, hh, n);
   };
   for (let y = 12, ri = 0; y < HGT; ri++) {
     const hh = RIJEN[ri % RIJEN.length];
@@ -129,26 +209,73 @@ function stadSVG() {
     }
     y += hh + STRAAT;
   }
-  // Hoofdwegen: wit met een gele kern
-  const wegen = ['M0 470 H1600', 'M0 150 C400 170 800 120 1600 140', 'M760 0 V1000', 'M0 900 C300 880 500 960 1000 940', 'M1380 0 C1360 300 1420 520 1380 640'];
+  // Hoofdwegen: wit met een gele kern en een gestippelde middenlijn
+  const wegen = WEGEN.map((w) => w.d);
+  // Bomen langs de rivier (sakura en groen) en, kleiner, langs het kanaal
+  const oever = (geo, afstand, stap, r) => {
+    let o = '';
+    for (let L = stap / 2, i = 0; L < geo.total; L += stap, i++) {
+      const p = op(geo, L), rad = (p.hoek * Math.PI) / 180;
+      for (const kant of [-1, 1]) {
+        const x = p.x - Math.sin(rad) * afstand * kant, y = p.y + Math.cos(rad) * afstand * kant;
+        if (x < 8 || x > W - 8 || y < 8 || y > HGT - 8 || inPoly(x, y, BAAI_POLY) || naastWeg(x, y) < 20) continue;
+        const sakura = (i + (kant > 0 ? 1 : 0)) % 3 === 0;
+        o += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}" fill="${sakura ? '#ffb3cf' : '#7fd18a'}" stroke="${INKT}" stroke-width="2.2"/>`;
+      }
+    }
+    return o;
+  };
+  // Parkpaden en vijvers
+  const paden = PARKEN.filter((p) => !p.eiland).map((p) => `<path d="M${p.x - p.rx * 0.85} ${p.y + p.ry * 0.35}Q${p.x} ${p.y - p.ry * 0.8} ${p.x + p.rx * 0.85} ${p.y + p.ry * 0.25}" fill="none" stroke="#f1e4b9" stroke-width="7" stroke-linecap="round"/><path d="M${p.x - p.rx * 0.2} ${p.y - p.ry * 0.62}Q${p.x + p.rx * 0.1} ${p.y} ${p.x - p.rx * 0.1} ${p.y + p.ry * 0.9}" fill="none" stroke="#f1e4b9" stroke-width="5" stroke-linecap="round"/>`).join('');
+  const vijvers = PONDEN.map((v) => `<ellipse cx="${v.x}" cy="${v.y}" rx="${v.rx}" ry="${v.ry}" fill="${WATER}" stroke="${INKT}" stroke-width="2.5"/><ellipse cx="${v.x - v.rx * 0.2}" cy="${v.y - v.ry * 0.2}" rx="${v.rx * 0.5}" ry="${v.ry * 0.35}" fill="${WATER_LICHT}"/>`).join('');
+  // Golfjes in de baai, op een vast raster (zonder het eiland, de spoorbrug en de rand)
+  const golfR = rng(11);
+  let golven = '';
+  for (let gy = 585; gy < 1000; gy += 34) for (let gx = 1040 + ((gy / 34) % 2) * 24; gx < 1600; gx += 48) {
+    const x = gx + (golfR() - 0.5) * 14, y = gy + (golfR() - 0.5) * 8;
+    const water = [[-16, 0], [16, 0], [0, -14], [0, 14]].every(([dx, dy]) => inPoly(x + dx, y + dy, BAAI_POLY));
+    if (!water || y > 975 || x > 1585) continue;
+    if (((x - 1500) / 112) ** 2 + ((y - 875) / 66) ** 2 < 1 || ((x - 1260) / 66) ** 2 + ((y - 960) / 38) ** 2 < 1) continue;
+    if (y > 812 && y < 868 && x > 1230 && x < 1510) continue;
+    if (x > 1480 && x < 1575 && y > 690 && y < 780) continue;
+    golven += `<path d="M${x.toFixed(1)} ${y.toFixed(1)}q5-5 10 0t10 0" fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" opacity=".75"/>`;
+  }
+  // Kade met containers, een steiger en boeien
+  const kleuren = ['#ee4136', '#3a7bff', '#ffd43b', '#ff8a1f', '#12a865'];
+  const containers = [0, 1, 2, 3, 4].map((i) => `<rect x="${1398 + i * 13}" y="722" width="12" height="9" rx="1.5" fill="${kleuren[i]}" stroke="${INKT}" stroke-width="1.8"/>`).join('') + [0, 1, 2, 3].map((i) => `<rect x="${1398 + i * 13}" y="734" width="12" height="9" rx="1.5" fill="${kleuren[(i + 2) % 5]}" stroke="${INKT}" stroke-width="1.8"/>`).join('');
+  const haven = `<rect x="1388" y="716" width="82" height="32" rx="4" fill="#dfe2ee" opacity=".9"/>${containers}
+    <path d="M1482 714L1552 750" stroke="${INKT}" stroke-width="15" stroke-linecap="round"/><path d="M1482 714L1552 750" stroke="#e9c98a" stroke-width="9" stroke-linecap="round"/><path d="M1482 714L1552 750" stroke="#c9a25e" stroke-width="2" stroke-dasharray="3 8"/>
+    <g stroke="${INKT}" stroke-width="2.5">${[[1115, 962], [1335, 918], [1425, 968], [1075, 935]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="7" fill="#ee4136"/><path d="M${x - 7} ${y}h14" stroke="#fff"/>`).join('')}</g>`;
+  const veer = `<g class="sk-veer" stroke="${INKT}" stroke-width="3" stroke-linejoin="round"><path d="M-22-9h40l9 9-9 9h-40z" fill="#fff"/><path d="M-12-5h20v10h-20z" fill="#3a7bff"/><path d="M-4-12h8v-6h-8z" fill="#ee4136"/></g>`;
+  // Kompas en kaartbordje
+  const kompas = `<g transform="translate(1520 96)"><circle r="40" fill="#fff" stroke="${INKT}" stroke-width="4"/><circle r="32" fill="none" stroke="${INKT}" stroke-width="1.5" opacity=".3"/><path d="M-32 0L0-8 32 0 0 8z" fill="#dcd9f2" stroke="${INKT}" stroke-width="2.5" stroke-linejoin="round"/><path d="M0-34L8 0H-8z" fill="#ee4136" stroke="${INKT}" stroke-width="2.5" stroke-linejoin="round"/><path d="M0 34L8 0H-8z" fill="#fff" stroke="${INKT}" stroke-width="2.5" stroke-linejoin="round"/><circle r="3.5" fill="${INKT}"/><text y="-48" text-anchor="middle" font-family="BIZ UDPGothic, sans-serif" font-weight="700" font-size="22" fill="${INKT}">北</text></g>`;
+  const bordje = `<g><rect x="22" y="922" width="316" height="62" rx="14" fill="#fff" stroke="${INKT}" stroke-width="4"/>${['#12a865', '#ff8a1f', '#3a7bff', '#f0457f'].map((k, i) => `<rect x="38" y="${934 + i * 11}" width="58" height="7" rx="3.5" fill="${k}" stroke="${INKT}" stroke-width="1.5"/>`).join('')}<text x="112" y="954" font-family="BIZ UDPGothic, sans-serif" font-weight="700" font-size="26" fill="${INKT}">ことば路線図</text><text x="112" y="974" font-family="Overpass, sans-serif" font-weight="800" font-size="14" fill="${INKT}" opacity=".7">Kotobasen netkaart</text></g>`;
   cacheStad = `
   <defs><clipPath id="sk-baai-clip"><path d="${BAAI}"/></clipPath></defs>
   <rect width="${W}" height="${HGT}" fill="#fafbfd"/>
   <g>${blokken}</g>
-  <g fill="none" stroke-linecap="round">${wegen.map((d) => `<path d="${d}" stroke="#fff" stroke-width="22"/><path d="${d}" stroke="#ffe08a" stroke-width="8"/>`).join('')}</g>
+  <g fill="none" stroke-linecap="round">${wegen.map((d) => `<path d="${d}" stroke="#fff" stroke-width="22"/><path d="${d}" stroke="#ffe08a" stroke-width="8"/><path d="${d}" stroke="#fff" stroke-width="2" stroke-dasharray="9 9" opacity=".9"/>`).join('')}</g>
   ${PARKEN.filter((p) => !p.eiland).map((p) => `${p.gracht ? `<ellipse cx="${p.x}" cy="${p.y}" rx="${p.rx + 20}" ry="${p.ry + 18}" fill="${WATER}" stroke="${INKT}" stroke-width="3"/>` : ''}<ellipse cx="${p.x}" cy="${p.y}" rx="${p.rx}" ry="${p.ry}" fill="${GROEN}" stroke="${INKT}" stroke-width="3"/>`).join('')}
+  ${paden}${vijvers}
   <path d="${KANAAL.d}" fill="none" stroke="${INKT}" stroke-width="30" stroke-linecap="round"/><path d="${KANAAL.d}" fill="none" stroke="${WATER}" stroke-width="23" stroke-linecap="round"/><path d="${KANAAL.d}" fill="none" stroke="${WATER_LICHT}" stroke-width="7" stroke-linecap="round"/>
   <path d="${RIVIER.d}" fill="none" stroke="${INKT}" stroke-width="46" stroke-linecap="round"/><path d="${RIVIER.d}" fill="none" stroke="${WATER}" stroke-width="39" stroke-linecap="round"/><path d="${RIVIER.d}" fill="none" stroke="${WATER_LICHT}" stroke-width="10" stroke-linecap="round"/>
+  <g class="sk-oever">${oever(RIVIER, 35, 58, 7.5)}${oever(KANAAL, 25, 46, 5.5)}</g>
+  <g class="sk-bruggen">${bruggen()}</g>
   <path d="${BAAI}" fill="${WATER}"/>
   <path d="${BAAI}" fill="none" stroke="${WATER_LICHT}" stroke-width="34" clip-path="url(#sk-baai-clip)"/>
   <path d="${BAAI}" fill="none" stroke="${INKT}" stroke-width="4"/>
+  ${golven}
+  <path d="M1552 750C1600 800 1592 905 1556 942C1500 975 1390 972 1312 962" fill="none" stroke="${INKT}" stroke-width="2.5" stroke-dasharray="2 9" stroke-linecap="round" opacity=".55"/>
+  ${haven}
   <ellipse cx="1500" cy="875" rx="82" ry="46" fill="${ZAND}" stroke="${INKT}" stroke-width="4"/><ellipse cx="1500" cy="870" rx="58" ry="28" fill="${GROEN}" stroke="${INKT}" stroke-width="2.5"/>
   <ellipse cx="1260" cy="960" rx="40" ry="20" fill="${ZAND}" stroke="${INKT}" stroke-width="3"/>
+  ${veer}
   <g class="sk-bootjes" stroke="${INKT}" stroke-width="2.5" stroke-linejoin="round"><path d="M1440 980h40l-8 10h-26z" fill="#fff"/><path d="M1455 980v-14l12 12z" fill="#f0457f"/><path d="M1350 900h28l-6 8h-17z" fill="#ffd43b"/><path d="M1560 700h30l-6 8h-19z" fill="#fff"/></g>
   <g font-family="BIZ UDPGothic, sans-serif" fill="${INKT}" text-anchor="middle" class="sk-wijken">
     ${[['港', 'minato · haven', 1440, 690], ['川', 'kawa · rivier', 1290, 600], ['城', 'shiro · kasteel', 600, 545], ['森', 'mori · bos', 320, 440], ['寺', 'tera · tempel', 1340, 350], ['山', 'yama · berg', 100, 180], ['島', 'shima · eiland', 1500, 945], ['海', 'umi · zee', 1250, 1000]]
     .map(([k, nl, x, y]) => `<text x="${x}" y="${y}" font-size="30" font-weight="700" opacity=".75">${k}</text><text x="${x}" y="${y + 20}" font-size="14" font-family="Overpass, sans-serif" font-weight="700" opacity=".6">${nl}</text>`).join('')}
-  </g>`;
+  </g>
+  ${kompas}${bordje}`;
   return cacheStad;
 }
 
@@ -236,7 +363,7 @@ export function renderStadskaart(s, { groot = false, focus = null, stationId = n
     for (let i = 0; i < 7; i++) {
       const a = boomR() * Math.PI * 2, d = 0.45 + boomR() * 0.5;
       const x = p.x + Math.cos(a) * p.rx * d, y = p.y + Math.sin(a) * p.ry * d;
-      if (Math.hypot(x - p.x, y - p.y) < 40) continue;
+      if (Math.hypot(x - p.x, y - p.y) < 40 || PONDEN.some((v) => Math.hypot(x - v.x, y - v.y) < v.rx + 16)) continue;
       pops.push(h('div', { class: 'sk-pop sk-boom', style: { ...pct(x, y), width: '2.1%' }, 'aria-hidden': 'true', html: POP.boom(boomR() < 0.45 ? '#ffb3cf' : '#5cc46a') }));
     }
   }

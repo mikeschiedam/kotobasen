@@ -747,3 +747,60 @@ body.kaart-open { overflow: hidden; }
 .sk-halte.gekozen > circle:first-child { stroke: var(--geleide); stroke-width: 9px; }
 .sk-halte.gekozen .sk-label { opacity: 1; }
 .vb-gedaan { margin: 0 0 var(--s2); color: var(--led); font-weight: 700; font-size: var(--t-s); }
+
+/* ---------- Kaartdetails: de veerboot vaart heen en terug tussen de steiger en het eilandje ---------- */
+.sk-veer {
+  offset-path: path('M1552 750C1600 800 1592 905 1556 942C1500 975 1390 972 1312 962');
+  offset-rotate: auto;
+  animation: veer 70s ease-in-out infinite;
+}
+@keyframes veer {
+  0%   { offset-distance: 0%;   offset-rotate: auto; }
+  45%  { offset-distance: 100%; offset-rotate: auto; }
+  50%  { offset-distance: 100%; offset-rotate: reverse; }
+  95%  { offset-distance: 0%;   offset-rotate: reverse; }
+  100% { offset-distance: 0%;   offset-rotate: auto; }
+}
+
+/* ---------- Details voor de hele site ---------- */
+/* De pagina staat op een perron: de inhoud neemt de ruimte, de skyline blijft onderaan. */
+body { display: flex; flex-direction: column; }
+main { width: 100%; flex: 1 0 auto; }
+.voet { margin-top: var(--s5); flex: none; pointer-events: none; }
+.voet svg { display: block; width: 100%; height: 120px; }
+/* Spoor met dwarsliggers onder de skyline */
+.voet-spoor {
+  height: 20px; border-top: var(--rand); background:
+    repeating-linear-gradient(90deg, #8a86b4 0 6px, transparent 6px 22px) 0 12px / 100% 5px no-repeat,
+    linear-gradient(180deg, #fff 0 5px, var(--inkt) 5px 7px, #fff 7px 12px, var(--inkt) 12px 14px, #fff 14px);
+  background-color: #dcd9f2;
+}
+@media (max-width: 720px) { .voet { margin-bottom: 76px; } .voet svg { height: 84px; } main { padding-bottom: var(--s4); } }
+
+/* Haltepuntje voor elke kaartkop, in de kleuren van de vier lijnen */
+.bord h2::before {
+  content: ''; display: inline-block; width: .62em; height: .62em; margin-right: .45em; vertical-align: .02em;
+  border-radius: 50%; border: 3px solid var(--inkt); background: var(--punt, var(--lijn)); box-shadow: 2px 2px 0 var(--inkt);
+}
+.bord:not(.met-streep):nth-child(4n+2) { --punt: var(--lijn-kata); }
+.bord:not(.met-streep):nth-child(4n+3) { --punt: var(--lijn-woord); }
+.bord:not(.met-streep):nth-child(4n+4) { --punt: var(--lijn-gram); }
+.bord:not(.met-streep):nth-child(4n+1) { --punt: var(--lijn-hira); }
+.stadskaart > .sk-kop h2::before { background: var(--lijn-gram); }
+
+/* Geleidetegels (tenji) op de rand van het vertrekbord, zoals langs elk Japans perron */
+.vertrekbord { overflow: hidden; padding-bottom: calc(var(--s5) + 22px); }
+.vertrekbord::after {
+  content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 18px; border-top: var(--rand);
+  background: radial-gradient(circle at 7px 7px, #c79a00 0 2.6px, transparent 3px) 0 0 / 14px 14px, #ffd43b;
+}
+
+/* Slapende trein in de lege toestand */
+.vb-slaap { position: relative; margin: var(--s4) 0 var(--s2); max-width: 340px; }
+.vb-slaap svg { display: block; width: 100%; height: auto; }
+.vb-zzz { position: absolute; right: 8%; top: -4%; font-family: var(--f-fun); color: var(--led); font-size: 1.4rem; letter-spacing: .08em; animation: zzz 3.4s ease-in-out infinite; }
+.vb-zzz i { font-style: normal; display: inline-block; animation: zzz-b 3.4s ease-in-out infinite; }
+.vb-zzz i:nth-child(2) { animation-delay: .5s; font-size: 1.15em; }
+.vb-zzz i:nth-child(3) { animation-delay: 1s; font-size: 1.3em; }
+@keyframes zzz-b { 0%, 100% { opacity: .25; transform: translateY(4px); } 50% { opacity: 1; transform: translateY(-4px); } }
+@keyframes zzz { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(6px); } }

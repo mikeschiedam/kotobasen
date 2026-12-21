@@ -30,6 +30,7 @@ export function renderVandaag(root) {
     h('h1', { id: 'vb-titel' }, leeg ? `Alles gedaan voor nu${naam}` : alBezig ? `Nog een korte rit voor vandaag${naam}` : `Jouw rit van vandaag${naam}`),
     alBezig ? h('p', { class: 'vb-gedaan' }, `Vandaag al gedaan: ${dag.reviews} ${dag.reviews === 1 ? 'antwoord' : 'antwoorden'}, ${dag.nieuw} nieuw geleerd.${stempelBinnen ? ' Je stempel van vandaag heb je binnen.' : ''}`) : null,
     h('p', { class: 'vb-sub' }, leeg ? 'Er staat niets meer klaar. Je herhalingen komen terug op het moment dat je ze bijna vergeet.' : ritSamenvatting(due.length + nieuw.length + conf.length * 2, Math.max(1, Math.round((due.length * 8 + nieuw.length * 25 + conf.length * 30) / 60)))),
+    leeg ? slapendeTrein() : null,
     h('table', { class: 'vb-tabel' },
       h('thead', {}, h('tr', {}, h('th', {}, 'Soort'), h('th', {}, 'Wat'), h('th', { style: { textAlign: 'right' } }, 'Aantal'), h('th', { class: 'status' }, 'Status'))),
       h('tbody', {}, leeg
@@ -106,3 +107,21 @@ function laatsteDagen(n) {
   return out;
 }
 const knowsEnoughToRead = (s) => knownWordsCount(s) >= 30;
+
+// Lege toestand: de trein slaapt in de remise tot je herhalingen weer klaarstaan.
+function slapendeTrein() {
+  const svg = `<svg viewBox="0 0 340 130" role="img" aria-label="Een trein die slaapt in de remise">
+    <path d="M10 118h320" stroke="#15123a" stroke-width="6" stroke-linecap="round"/><path d="M10 118h320" stroke="#8a86b4" stroke-width="2" stroke-dasharray="3 9"/>
+    <g stroke="#15123a" stroke-width="4" stroke-linejoin="round">
+      <path d="M18 44h200c14 0 22 6 30 20l10 40H18z" fill="#f3f4fa"/>
+      <path d="M18 84h242l6 20H18z" fill="#3a7bff"/>
+      <path d="M32 54h40v22H32zM84 54h40v22H84zM136 54h40v22h-40z" fill="#cdeefa"/>
+      <path d="M190 54h36c8 0 12 4 16 12l4 10h-56z" fill="#cdeefa"/>
+      <circle cx="62" cy="112" r="10" fill="#cfcce6"/><circle cx="150" cy="112" r="10" fill="#cfcce6"/><circle cx="238" cy="112" r="10" fill="#cfcce6"/>
+    </g>
+    <path d="M200 64q6 6 12 0M222 64q6 6 12 0" fill="none" stroke="#15123a" stroke-width="3.5" stroke-linecap="round"/>
+    <path d="M226 76q6 5 12 0" fill="none" stroke="#15123a" stroke-width="3" stroke-linecap="round"/>
+    <path d="M196 92h56" stroke="#ffd43b" stroke-width="5" stroke-linecap="round"/>
+  </svg><span class="vb-zzz" aria-hidden="true"><i>z</i><i>z</i><i>Z</i></span>`;
+  return h('div', { class: 'vb-slaap', html: svg });
+}
