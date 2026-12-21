@@ -767,7 +767,15 @@ body.kaart-open { overflow: hidden; }
 body { display: flex; flex-direction: column; }
 main { width: 100%; flex: 1 0 auto; }
 .voet { margin-top: var(--s5); flex: none; pointer-events: none; }
-.voet svg { display: block; width: 100%; height: 120px; }
+/* De skyline behoudt zijn verhouding (geen bijsnijden, dus de Fuji blijft heel); brede schermen krijgen een zachte heuvelband ernaast. */
+.voet {
+  overflow: hidden; background:
+    radial-gradient(ellipse 520px 50px at 16% 100%, #d9eaf4 0 99%, transparent 100%),
+    radial-gradient(ellipse 680px 40px at 60% 100%, #cfe5f1 0 99%, transparent 100%),
+    radial-gradient(ellipse 480px 46px at 94% 100%, #d9eaf4 0 99%, transparent 100%),
+    linear-gradient(180deg, transparent calc(100% - 22px), #d9eaf4 calc(100% - 22px));
+}
+.voet svg { display: block; width: 100%; max-width: 1200px; height: auto; margin: 0 auto; }
 /* Spoor met dwarsliggers onder de skyline */
 .voet-spoor {
   height: 20px; border-top: var(--rand); background:
@@ -775,7 +783,8 @@ main { width: 100%; flex: 1 0 auto; }
     linear-gradient(180deg, #fff 0 5px, var(--inkt) 5px 7px, #fff 7px 12px, var(--inkt) 12px 14px, #fff 14px);
   background-color: #dcd9f2;
 }
-@media (max-width: 720px) { .voet { margin-bottom: 76px; } .voet svg { height: 84px; } main { padding-bottom: var(--s4); } }
+/* Op een smal scherm tonen we het linkerstuk (met de Fuji) op leesbare grootte. */
+@media (max-width: 720px) { .voet { margin-bottom: 76px; } .voet svg { width: 760px; max-width: none; margin: 0; } main { padding-bottom: var(--s4); } }
 
 /* Haltepuntje voor elke kaartkop, in de kleuren van de vier lijnen */
 .bord h2::before {

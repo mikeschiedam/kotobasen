@@ -95,6 +95,27 @@ Testen: open in de app het tabblad **Praten**, kies een situatie en kijk of de g
 
 De app gebruikt het model Claude Haiku 5.5, het goedkoopste model. Een voorbeeldzin of uitleg kost een fractie van een cent.
 
+### Stap 6. Zet een natuurlijke Japanse stem aan (aanrader)
+
+Zonder deze stap leest de app voor met de stem van je eigen apparaat. Die klinkt per telefoon of computer anders en vaak niet erg natuurlijk. Met een neurale stem van een spraakdienst klinken klanken, toon en tempo veel beter. De app vraagt de stem op via `src/tts.js`. Elke zin wordt maar één keer gemaakt, daarna komt hij uit de cache. Is de stem niet ingesteld of even niet bereikbaar, dan valt de app vanzelf terug op de stem van het apparaat.
+
+Kies **één** dienst (maak daar een account, vaak met een gratis hoeveelheid per maand; kijk bij de dienst wat nu geldt) en zet de sleutel in Cloudflare, onder **Settings → Variables and Secrets**. Zet sleutels altijd als **Secret** en plak ze nooit in de code of in een chat.
+
+**Optie A. Azure AI Speech (stem Nanami)**
+1. Maak in de Azure-portal een resource **Speech** en kopieer de sleutel en de regio (bijvoorbeeld `westeurope`).
+2. Voeg toe: Secret `AZURE_TTS_KEY` (de sleutel) en Text `AZURE_TTS_REGION` (de regio).
+3. Wil je een andere stem, zet dan Text `AZURE_TTS_VOICE`, bijvoorbeeld `ja-JP-KeitaNeural` (man).
+
+**Optie B. Google Cloud Text-to-Speech**
+1. Zet in Google Cloud de API **Cloud Text-to-Speech** aan en maak een API-sleutel (beperk hem tot alleen die API).
+2. Voeg toe: Secret `GOOGLE_TTS_KEY`. Optioneel Text `GOOGLE_TTS_VOICE` (standaard `ja-JP-Neural2-B`).
+
+Zijn beide ingesteld, dan wint Azure. Wil je Google toch, zet dan Text `TTS_PROVIDER` op `google`.
+
+Net als bij de AI-hulp: zet `SUPABASE_URL` en `SUPABASE_ANON_KEY` neer (stap 5), zodat alleen ingelogde gebruikers de stem kunnen gebruiken. De server accepteert verder alleen korte Japanse tekst.
+
+Testen: open **Instellingen → Geluid en spraak**. Daar staat "Je hoort een natuurlijke Japanse stem van de server". Druk op **Test**.
+
 ### Later iets aanpassen
 
 Wijzig een bestand op GitHub (potloodje, dan **Commit changes**). Cloudflare zet de nieuwe versie binnen een minuut online.
@@ -119,9 +140,9 @@ npx wrangler deploy
 | `public/js/srs.js` | Het herhaalschema (FSRS-6) |
 | `public/js/engine.js` | Het adaptieve deel: niveau, moeilijkheid, wat er vandaag komt |
 | `public/js/store.js` | Opslaan in de browser en synchroniseren met Supabase, ongedaan maken |
-| `public/js/audio.js` | Geluidseffecten (zelf gemaakt met Web Audio) en Japanse spraak |
+| `public/js/audio.js` | Geluidseffecten (zelf gemaakt met Web Audio), voorlezen (serverstem met terugval op de browser) en spraakherkenning |
 | `public/js/views/` | De schermen |
-| `src/worker.js`, `src/claude.js` | Servercode voor de AI-hulp |
+| `src/worker.js`, `src/claude.js`, `src/tts.js` | Servercode voor de AI-hulp en de natuurlijke stem |
 | `wrangler.jsonc` | Instellingen voor Cloudflare |
 | `supabase/schema.sql` | De databasetabel met beveiliging |
 

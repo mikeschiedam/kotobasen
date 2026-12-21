@@ -1,7 +1,7 @@
 // Instellingen en account. Elke wijziging is direct zichtbaar en kan ongedaan gemaakt worden.
 import { get, update, replaceAll, defaultState, hasBackend, getSession, signIn, signUp, signOut, resetPassword, getSyncStatus, pushNow } from '../store.js';
 import { h, knop, toast, naar } from '../ui.js';
-import { sfx, speak, ttsSupported, hasJapaneseVoice, micSupported } from '../audio.js';
+import { sfx, speak, ttsSupported, hasJapaneseVoice, stemSoort, stemNaam, micSupported } from '../audio.js';
 
 function zet(key, value, label) {
   const oud = get().settings[key];
@@ -37,7 +37,11 @@ export function renderInstellingen(root) {
   ));
 
   // Geluid en spraak
-  const stem = ttsSupported() ? (hasJapaneseVoice() ? 'Er is een Japanse stem gevonden.' : 'Je apparaat heeft geen Japanse stem. Installeer er een via de taalinstellingen van je systeem.') : 'Je browser kan niet voorlezen.';
+  const soort = stemSoort();
+  const stem = !ttsSupported() ? 'Je browser kan niet voorlezen.'
+    : soort === 'server' ? 'Je hoort een natuurlijke Japanse stem van de server.'
+    : soort === 'browser' ? `Je hoort de stem van je apparaat${stemNaam() ? ' (' + stemNaam() + ')' : ''}. Die klinkt vaak minder natuurlijk. De beheerder van deze website kan een betere stem aanzetten (README, stap 6).`
+    : 'Je apparaat heeft geen Japanse stem. Installeer er een via de taalinstellingen van je systeem.';
   wrap.append(h('section', { class: 'bord' }, h('h2', {}, 'Geluid en spraak'),
     rij('Geluidseffecten', 'Korte tonen bij goed, fout en bij elke knop, zodat je altijd hoort dat er iets gebeurt.', schakel(st.sound, (v) => { zet('sound', v, 'Geluidseffecten'); if (v) sfx.goed(); })),
     rij('Volume', '', bereik(0, 1, 0.1, st.volume, (v) => { zet('volume', v, 'Volume'); sfx.goed(); })),

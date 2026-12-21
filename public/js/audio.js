@@ -1,6 +1,6 @@
 // Geluid: alle effecten worden live gemaakt met de Web Audio API (geen bestanden, geen auteursrecht).
 // Spraak: Web Speech API van de browser voor voorlezen (Japanse stem) en spraakherkenning.
-import { get } from './store.js';
+import { get, accessToken } from './store.js';
 
 let ctx = null;
 let master = null;
@@ -94,23 +94,63 @@ export const sfx = {
 };
 
 // ---------- Voorlezen ----------
+// Voorkeur: een natuurlijke stem van de server (/api/tts, zie README stap 6). Is die er niet, of lukt het niet,
+// dan gebruiken we de stem van de browser. Zo klinkt het overal zo goed als het kan en werkt het altijd.
+let serverStem = null; // null = nog onbekend, true = beschikbaar, false = niet beschikbaar
+const ENDPOINT = '/api/tts';
+fetch(ENDPOINT + '?ping=1').then((r) => { serverStem = r.ok; }).catch(() => { serverStem = false; });
+
 let jaVoice = null;
+// Kies de beste Japanse stem van het apparaat: eerst "natuurlijke" (neural) stemmen, dan verbeterde, dan de rest.
 function pickVoice() {
   if (!('speechSynthesis' in window)) return null;
-  const vs = speechSynthesis.getVoices().filter((v) => /^ja(-|_|$)/i.test(v.lang));
-  // Voorkeur voor natuurlijk klinkende stemmen als die er zijn.
-  jaVoice = vs.find((v) => /natural|neural|online|google|kyoko|o-ren|nanami/i.test(v.name)) || vs[0] || null;
+  const score = (v) => {
+    const n = v.name;
+    let sc = 0;
+    if (/natural|neural|online/i.test(n)) sc += 6;
+    if (/premium|enhanced|verbeterd/i.test(n)) sc += 5;
+    if (/google/i.test(n)) sc += 3;
+    if (/nanami|keita|kyoko|otoya|haruka|ayumi|sayaka|o-ren|hattori/i.test(n)) sc += 2;
+    if (/compact|espeak/i.test(n)) sc -= 4;
+    if (/^ja-JP$/i.test(v.lang)) sc += 1;
+    return sc;
+  };
+  const vs = speechSynthesis.getVoices().filter((v) => /^ja(-|_|$)/i.test(v.lang)).sort((a, b) => score(b) - score(a));
+  jaVoice = vs[0] || null;
   return jaVoice;
 }
 if ('speechSynthesis' in window) {
   pickVoice();
   speechSynthesis.addEventListener?.('voiceschanged', pickVoice);
 }
-export const ttsSupported = () => 'speechSynthesis' in window;
-export const hasJapaneseVoice = () => Boolean(jaVoice || pickVoice());
+export const ttsSupported = () => 'speechSynthesis' in window || serverStem === true;
+export const hasJapaneseVoice = () => serverStem === true || Boolean(jaVoice || pickVoice());
+// Welke stem wordt gebruikt? Voor de uitleg bij de instellingen.
+export const stemSoort = () => (serverStem === true ? 'server' : jaVoice || pickVoice() ? 'browser' : null);
+export const stemNaam = () => (jaVoice || pickVoice())?.name || '';
 
-export function speak(text, { rate = 0.9, onend } = {}) {
-  if (!ttsSupported() || get()?.settings?.tts === false) { onend?.(); return false; }
+const klanken = new Map(); // al opgehaalde geluidjes, per tempo en tekst
+let spelend = null;
+let spreekNr = 0;
+async function haalOp(tekst, tempo) {
+  const sleutel = tempo + '|' + tekst;
+  if (klanken.has(sleutel)) return klanken.get(sleutel);
+  const token = await accessToken().catch(() => null);
+  const res = await fetch(`${ENDPOINT}?t=${encodeURIComponent(tekst)}&r=${tempo}`, { headers: token ? { Authorization: 'Bearer ' + token } : {} });
+  if (!res.ok) { const e = new Error('tts ' + res.status); e.status = res.status; throw e; }
+  const url = URL.createObjectURL(await res.blob());
+  if (klanken.size > 150) { const eerste = klanken.keys().next().value; URL.revokeObjectURL(klanken.get(eerste)); klanken.delete(eerste); }
+  klanken.set(sleutel, url);
+  return url;
+}
+// Haal een geluidje alvast op, zodat het meteen speelt als je op de knop tikt.
+export function voorlaad(tekst, { rate = 0.9 } = {}) {
+  if (serverStem === false || get()?.settings?.tts === false) return;
+  haalOp(tekst, Math.round(rate * 20) / 20).catch(() => {});
+}
+
+function browserStem(text, { rate = 0.9, onend } = {}) {
+  if (!('speechSynthesis' in window)) { onend?.(); return false; }
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
   u.lang = 'ja-JP';
@@ -119,6 +159,29 @@ export function speak(text, { rate = 0.9, onend } = {}) {
   u.onend = () => onend?.();
   u.onerror = () => onend?.();
   speechSynthesis.speak(u);
+  return true;
+}
+
+export function speak(text, { rate = 0.9, onend } = {}) {
+  if (!ttsSupported() || get()?.settings?.tts === false) { onend?.(); return false; }
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  if (spelend) { spelend.pause(); spelend = null; }
+  if (serverStem === false) return browserStem(text, { rate, onend });
+  const nr = ++spreekNr;
+  const tempo = Math.round(rate * 20) / 20;
+  const terug = () => { if (nr === spreekNr) browserStem(text, { rate, onend }); };
+  haalOp(text, tempo).then((url) => {
+    if (nr !== spreekNr) return;
+    const a = new Audio(url);
+    spelend = a;
+    a.onended = () => { if (spelend === a) spelend = null; onend?.(); };
+    a.onerror = terug;
+    a.play().catch(terug);
+  }).catch((e) => {
+    // De server is niet ingesteld of je bent niet ingelogd: dan blijven we bij de stem van de browser.
+    if (e.status === 503 || e.status === 404 || e.status === 401) serverStem = false;
+    terug();
+  });
   return true;
 }
 

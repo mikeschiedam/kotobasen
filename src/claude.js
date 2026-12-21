@@ -83,7 +83,7 @@ const TASKS = {
 
 const json = (data, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' } });
 
-async function isLoggedIn(request, env) {
+export async function isLoggedIn(request, env) {
   if (!env.SUPABASE_URL || !env.SUPABASE_ANON_KEY) return true; // geen accounts ingesteld: open
   const auth = request.headers.get('Authorization') || '';
   if (!auth.startsWith('Bearer ')) return false;

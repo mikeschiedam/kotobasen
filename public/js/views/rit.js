@@ -8,7 +8,7 @@ import {
 import { toonAankomst, blaadjes } from '../aankomst.js';
 import { ezelFor, UITSPRAAK, toKatakana } from '../data/kana.js';
 import { romajiToKana, romajiMatches, kanaMatches, normKana, distance, romajiVarianten, kanaToRomaji } from '../kana-util.js';
-import { sfx, speak, ttsSupported, hasJapaneseVoice, micSupported, listen } from '../audio.js';
+import { sfx, speak, voorlaad, ttsSupported, hasJapaneseVoice, micSupported, listen } from '../audio.js';
 import { h, esc, rubyHTML, plainJP, readingJP, wordHTML, knop, luisterKnop, toast, stempelSVG, formatDuur, naar } from '../ui.js';
 import { askAI } from '../ai.js';
 
@@ -146,6 +146,7 @@ function introKana(card, it) {
   const eigen = s.notes?.[it.id]?.tekst;
   const uitspraak = UITSPRAAK[it.romaji];
   const speel = () => speak(it.kana, { rate: 0.8 });
+  voorlaad(it.kana, { rate: 0.8 });
   rit.speel = speel;
   const vorige = it.prev ? h('span', { class: 'vorige' }, '← ', h('span', { class: 'jp', lang: 'ja' }, it.prev)) : h('span');
   const volgendeK = it.next ? h('span', { class: 'volgende' }, h('span', { class: 'jp', lang: 'ja' }, it.next), ' →') : h('span');
@@ -175,6 +176,7 @@ function introKana(card, it) {
 
 function introWoord(card, it) {
   const speel = () => speak(it.kana);
+  voorlaad(it.kana);
   rit.speel = speel;
   const vb = h('div', { class: 'uitleg-blok' });
   card.append(h('article', { class: 'naambord' },
@@ -270,6 +272,7 @@ function renderOefening(card, it, step) {
         midden.append(h('div', { class: 'vraag' }, `Welke ${it.script === 'h' ? 'hiragana' : 'katakana'} is dit?`), h('div', { class: 'romaji-groot', style: { fontSize: '3rem' } }, it.romaji));
       } else {
         const speel = () => speak(it.kana, { rate: 0.8 });
+        voorlaad(it.kana, { rate: 0.8 });
         rit.speel = speel;
         midden.append(h('div', { class: 'vraag' }, `Welke ${it.script === 'h' ? 'hiragana' : 'katakana'} hoor je?`), luisterKnop(speel, 'Nog een keer'));
         setTimeout(speel, 200);
@@ -285,6 +288,7 @@ function renderOefening(card, it, step) {
       keuzes(ctx, opts.map((v) => ({ label: v.nl, goed: v.id === it.id, sleutels: nlSleutels(v.nl) })));
     } else if (fmt === 'vocab-listen') {
       const speel = () => speak(it.kana);
+      voorlaad(it.kana);
       rit.speel = speel;
       midden.append(h('div', { class: 'vraag' }, 'Wat betekent wat je hoort?'), luisterKnop(speel, 'Nog een keer'));
       setTimeout(speel, 200);
