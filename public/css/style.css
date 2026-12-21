@@ -743,6 +743,7 @@ body.kaart-open { overflow: hidden; }
 .lijnen-kaart { margin: var(--s4) 0 var(--s5); }
 .stationsbord { scroll-margin-top: 96px; }
 .heeft-focus .sk-lijn { transition: opacity .3s; }
-.heeft-focus .sk-lijn:not(.focus) { opacity: .4; }
+.heeft-focus .sk-lijn:not(.focus) { opacity: .35; }
 .sk-halte.gekozen > circle:first-child { stroke: var(--geleide); stroke-width: 9px; }
 .sk-halte.gekozen .sk-label { opacity: 1; }
+.vb-gedaan { margin: 0 0 var(--s2); color: var(--led); font-weight: 700; font-size: var(--t-s); }

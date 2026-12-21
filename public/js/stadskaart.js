@@ -7,7 +7,6 @@ import { h } from './ui.js';
 const W = 1600, HGT = 1000;
 const NS = 'http://www.w3.org/2000/svg';
 const KLEUR = { hira: '#12a865', kata: '#ff8a1f', woord: '#3a7bff', gram: '#f0457f' };
-const TINT = { hira: '#b4ead0', kata: '#ffd9b3', woord: '#c3d6ff', gram: '#fcc4d7' };
 const INKT = '#23204a';
 const OPSLAG = 'kotobasen:kaart';
 
@@ -100,12 +99,12 @@ const POP = {
 // ---------- Opbouw ----------
 // Wijken: elke wijk heeft een eigen zachte kleur voor de stratenblokken. Een blok krijgt de kleur van de dichtstbijzijnde wijk.
 const WIJKEN = [
-  { x: 600, y: 430, kl: '#ebe5d6' },   // kasteelwijk: warm zand
-  { x: 1340, y: 270, kl: '#e6e5f2' },  // tempelwijk: lavendel
-  { x: 880, y: 140, kl: '#e6e5f2' },   // noordwijk: lavendel
-  { x: 230, y: 470, kl: '#e0e8f2' },   // westwijk: lichtblauw
-  { x: 1000, y: 560, kl: '#e0e8f2' },  // centrum: lichtblauw
-  { x: 560, y: 830, kl: '#e0eadd' },   // zuidwijk: saliegroen
+  { x: 600, y: 430, kl: '#eeeadf' },   // kasteelwijk: warm
+  { x: 1340, y: 270, kl: '#ebeaf3' },  // tempelwijk: lavendel
+  { x: 880, y: 140, kl: '#ebeaf3' },   // noordwijk: lavendel
+  { x: 230, y: 470, kl: '#e8eef4' },   // westwijk: lichtblauw
+  { x: 1000, y: 560, kl: '#e8eef4' },  // centrum: lichtblauw
+  { x: 560, y: 830, kl: '#e8eee6' },   // zuidwijk: saliegroen
 ];
 const WATER = '#a6d9f0', WATER_LICHT = '#cdeefa', GROEN = '#bfe3b0', GROEN_DONKER = '#a5d494', ZAND = '#f6e7b0';
 const wijkKleur = (x, y) => WIJKEN.reduce((m, w) => { const d = (w.x - x) ** 2 + (w.y - y) ** 2; return d < m.d ? { d, kl: w.kl } : m; }, { d: Infinity, kl: '#e8ecf4' }).kl;
@@ -198,19 +197,20 @@ export function renderStadskaart(s, { groot = false, focus = null, stationId = n
       const toon = i === idx;
       if (toon) bovenLabels.push(`<g class="sk-label vast" data-lijn="${lijn.id}" transform="translate(${p.x.toFixed(1)} ${(p.y - 28).toFixed(1)})"><text text-anchor="middle" font-size="20" font-weight="800">${esc(lijn.code + String(i + 1).padStart(2, '0'))} ${esc(st.naam)}</text></g>`);
       return `<a href="#/lijnen/${lijn.id}/${encodeURIComponent(st.id)}" class="sk-halte is-${status}${st.id === stationId && focus === lijn.id ? ' gekozen' : ''}" aria-label="${lijn.naam}, station ${i + 1}: ${esc(st.naam)}">
-        <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="15" fill="${status === 'bereikt' ? kl : '#fff'}" stroke="${INKT}" stroke-width="4"/>
-        ${status === 'nu' ? `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="7" fill="${kl}"/>` : ''}
-        ${stevig ? `<path d="M${p.x} ${p.y - 7}l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.6-3.5 5-.7z" fill="#ffd43b" stroke="${INKT}" stroke-width="1.5"/>` : ''}
+        <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${status === 'later' ? 12 : 17}" fill="${status === 'bereikt' ? kl : '#fff'}" stroke="${status === 'later' ? '#7d7aa8' : INKT}" stroke-width="${status === 'later' ? 3.5 : 5}"/>
+        ${status === 'bereikt' && !stevig ? `<path d="M${(p.x - 7).toFixed(1)} ${p.y.toFixed(1)}l5 5 9-10" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>` : ''}
+        ${status === 'nu' ? `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="8" fill="${kl}"/>` : ''}
+        ${stevig ? `<path d="M${p.x.toFixed(1)} ${(p.y - 11).toFixed(1)}l3.2 6.6 7.2 1-5.2 5.1 1.2 7.2-6.4-3.4-6.4 3.4 1.2-7.2-5.2-5.1 7.2-1z" fill="#ffd43b" stroke="${INKT}" stroke-width="2" stroke-linejoin="round"/>` : ''}
         <g class="sk-label" transform="translate(${p.x.toFixed(1)} ${(p.y - 26).toFixed(1)})"><text text-anchor="middle" font-size="19" font-weight="800">${esc(lijn.code + String(i + 1).padStart(2, '0'))} ${esc(st.naam)}</text></g>
       </a>`;
     }).join('');
     return `<g class="sk-lijn${focus === lijn.id ? ' focus' : ''}" data-lijn="${lijn.id}">
       <path d="${g.d}" fill="none" stroke="rgba(0,0,0,0)" stroke-width="44" pointer-events="stroke"/>
-      <path d="${g.d}" fill="none" stroke="${INKT}" stroke-width="20" stroke-linejoin="round" stroke-linecap="round"/>
-      <path d="${g.d}" fill="none" stroke="${TINT[lijn.id]}" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"/>
-      ${g.dicht ? `<path d="${g.d}" fill="none" stroke="${kl}" stroke-width="12" stroke-linejoin="round" stroke-dasharray="${(g.total * Math.min(idx + (klaar ? 1 : 0), sts.length)) / sts.length} ${g.total}"/>`
-        : `<path d="${g.d}" fill="none" stroke="${kl}" stroke-width="12" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="${klaar ? g.total : gereden} ${g.total}"/>`}
-      <path d="${g.d}" fill="none" stroke="#fff" stroke-width="2" stroke-dasharray="6 10" opacity=".7"/>
+      <path d="${g.d}" fill="none" stroke="${INKT}" stroke-width="28" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="${g.d}" fill="none" stroke="#fff" stroke-width="20" stroke-linejoin="round" stroke-linecap="round"/>
+      <path d="${g.d}" fill="none" stroke="${kl}" stroke-width="6" stroke-linejoin="round" stroke-dasharray="3 13" stroke-linecap="round" opacity=".9"/>
+      ${g.dicht ? `<path d="${g.d}" fill="none" stroke="${kl}" stroke-width="20" stroke-linejoin="round" stroke-dasharray="${(g.total * Math.min(idx + (klaar ? 1 : 0), sts.length)) / sts.length} ${g.total}"/>`
+        : `<path d="${g.d}" fill="none" stroke="${kl}" stroke-width="20" stroke-linejoin="round" stroke-linecap="round" stroke-dasharray="${klaar ? g.total : gereden} ${g.total}"/>`}
       ${haltes}
     </g>`;
   }).join('');

@@ -23,8 +23,12 @@ export function renderVandaag(root) {
   if (conf.length) regels.push(['Verschil zien', conf.map((c) => `${item(c.id).kana} en ${c.kana}`).join(', '), conf.length, 'Onderweg ingevoegd']);
 
   const leeg = !regels.length;
+  const dag = s.daily[today()] || { reviews: 0, nieuw: 0, correct: 0 };
+  const alBezig = dag.reviews > 0;
+  const stempelBinnen = s.stamps.includes(today());
   const bord = h('section', { class: 'vertrekbord', 'aria-labelledby': 'vb-titel' },
-    h('h1', { id: 'vb-titel' }, leeg ? `Alles gedaan voor nu${naam}` : `Jouw rit van vandaag${naam}`),
+    h('h1', { id: 'vb-titel' }, leeg ? `Alles gedaan voor nu${naam}` : alBezig ? `Nog een korte rit voor vandaag${naam}` : `Jouw rit van vandaag${naam}`),
+    alBezig ? h('p', { class: 'vb-gedaan' }, `Vandaag al gedaan: ${dag.reviews} ${dag.reviews === 1 ? 'antwoord' : 'antwoorden'}, ${dag.nieuw} nieuw geleerd.${stempelBinnen ? ' Je stempel van vandaag heb je binnen.' : ''}`) : null,
     h('p', { class: 'vb-sub' }, leeg ? 'Er staat niets meer klaar. Je herhalingen komen terug op het moment dat je ze bijna vergeet.' : ritSamenvatting(due.length + nieuw.length + conf.length * 2, Math.max(1, Math.round((due.length * 8 + nieuw.length * 25 + conf.length * 30) / 60)))),
     h('table', { class: 'vb-tabel' },
       h('thead', {}, h('tr', {}, h('th', {}, 'Soort'), h('th', {}, 'Wat'), h('th', { style: { textAlign: 'right' } }, 'Aantal'), h('th', { class: 'status' }, 'Status'))),
@@ -38,7 +42,7 @@ export function renderVandaag(root) {
         startRit(root, steps.length ? steps : [], { titel: 'Extra rit' });
       }, leeg ? 'hoofd' : ''),
       knowsEnoughToRead(s) ? knop('Leesverhaal op jouw niveau', () => { naar('lezen'); }, 'stil') : null),
-    h('p', { class: 'vb-reden' }, `Nieuw vandaag: ${q.total}. ${q.reden}`),
+    h('p', { class: 'vb-reden' }, nieuwTekst(q, dag, due.length)),
   );
 
   // Zijkolom: niveau en stempelboek
@@ -66,6 +70,15 @@ export function renderVandaag(root) {
   root.append(h('p', { class: 'klein-tekst zacht', style: { marginTop: '32px' } }, 'Waarom werkt de app zo? ', h('a', { href: '#/methode' }, 'Lees over de methode'), '.'));
 }
 
+// Uitleg waarom de rit zo groot of klein is: het dagdoel voor nieuwe stof, hoeveel je al deed en wat er nog bij komt.
+function nieuwTekst(q, dag, nHerhalingen) {
+  const gedaan = dag.nieuw || 0;
+  if (q.quota <= 0 && gedaan > 0) {
+    return `Genoeg nieuwe stof voor vandaag: je hebt er ${gedaan} geleerd. ${nHerhalingen ? `Er staan nog ${nHerhalingen} ${nHerhalingen === 1 ? 'herhaling' : 'herhalingen'} klaar. ` : ''}Wil je meer, kies dan "Extra nieuwe stof".`;
+  }
+  if (gedaan > 0) return `Nieuwe stof vandaag: ${gedaan} van ${q.total} gedaan. ${q.reden}`;
+  return `Nieuwe stof vandaag: ${q.total}. ${q.reden}`;
+}
 function ritSamenvatting(n, min) {
   return `${n} ${n === 1 ? 'kaart' : 'kaarten'}, ongeveer ${min} ${min === 1 ? 'minuut' : 'minuten'}.`;
 }
