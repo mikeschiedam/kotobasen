@@ -12,6 +12,8 @@ Het ontwerp volgt een Japans spoorwegnet: elk leerpad is een lijn, elke les een 
 4. **Herhalen over dagen en weken.** Alles wat je leerde, komt terug vlak voordat je het vergeet (FSRS): eerst na een dag, dan na een paar dagen, dan na weken. Elke rit begint met die herhalingen; nieuwe stof komt er in kleine porties tussendoor.
 5. **Stevig.** Weet je een station na weken nog, dan krijgt het de status Stevig.
 
+De ezelsbruggetjes bij hiragana en katakana volgen de beelden uit de boeken *Learn Hiragana* en *Learn Katakana* van Tofugu, in het Nederlands. Leunt een beeld op een Engels woord, dan staat dat woord erbij (bv. key → ki). Ook de streepjes en het rondje (か→が, は→ぱ) hebben er een.
+
 Hoeveel nieuwe stof je per dag krijgt, past zich aan: minder als je veel fout doet of veel herhalingen open hebt staan, meer als het goed gaat.
 
 Bij de eerste keer krijg je een korte rondleiding (later terug te zien via Instellingen). Op de telefoon past een oefenvraag op één scherm: niets om te scrollen, en de terugkoppeling schuift van onderen omhoog. Onder **Voortgang** staan grafieken: totaal geleerd, nieuw per dag, antwoorden per dag en tijd per dag.
