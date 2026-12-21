@@ -133,4 +133,5 @@ npx wrangler deploy
 - [supabase-js](https://github.com/supabase/supabase-js) (MIT) staat in `public/js/vendor/supabase.js`.
 - De FSRS-formules en standaardgewichten komen uit [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) (MIT).
 - Lettertypen via Google Fonts (SIL Open Font License): BIZ UDPGothic, Overpass, Klee One, DotGothic16.
+- Luckiest Guy (Astigmatic, Apache License 2.0), meegeleverd in `public/fonts/` met de licentietekst erbij.
 - Geluiden, iconen, ezelsbruggetjes en lesteksten zijn voor deze app gemaakt.
