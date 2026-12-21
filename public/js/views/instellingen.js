@@ -33,6 +33,8 @@ export function renderInstellingen(root) {
       segment([['gebalanceerd', 'Gemengd'], ['kana', 'Kana eerst'], ['woorden', 'Woorden eerst']], st.focus, (v) => zet('focus', v, 'Voorkeur'))),
     rij('Furigana boven kanji', '',
       segment([['altijd', 'Altijd'], ['hover', 'Aanwijzen'], ['nooit', 'Nooit']], st.furigana, (v) => zet('furigana', v, 'Furigana'))),
+    rij('Antwoordkeuzes tonen', 'Uit (aanbevolen): je bedenkt het antwoord eerst zelf, dus gokken kan niet. Aan: je kiest uit vier.',
+      schakel(Boolean(st.meerkeuze), (v) => zet('meerkeuze', v, 'Antwoordkeuzes'))),
     rij('Kana in handschrift', 'Zo herken je ook geschreven さ, き en り.',
       schakel(st.handschrift, (v) => zet('handschrift', v, 'Handschrift'))),
   ));

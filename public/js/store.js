@@ -17,7 +17,7 @@ export function defaultState() {
     profile: { name: '', onboarded: false, path: null, createdAt: now, updatedAt: now },
     settings: {
       newPerDay: 10, retention: 0.9, sound: true, volume: 0.6, tts: true, mic: false,
-      furigana: 'altijd', handschrift: false, focus: 'gebalanceerd', maxReviews: 120, updatedAt: now,
+      furigana: 'altijd', handschrift: false, focus: 'gebalanceerd', maxReviews: 120, meerkeuze: false, updatedAt: now,
     },
     cards: {},         // id -> FSRS-kaart
     skill: { theta: { kana: 0, vocab: 0, grammar: 0 }, n: { kana: 0, vocab: 0, grammar: 0 }, b: {}, updatedAt: now },
