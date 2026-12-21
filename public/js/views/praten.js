@@ -27,8 +27,7 @@ export function renderPraten(root) {
 function toonKeuze(root) {
   root.replaceChildren(
     h('h1', {}, 'Praten'),
-    h('p', {}, 'Oefen een gesprek met een gesprekspartner die Japans met jou spreekt, op jouw niveau. Hij gebruikt vooral woorden die je kent en laat je weten als iets niet klopt. Je mag fouten maken: dat is hier de bedoeling.'),
-    h('p', { class: 'klein-tekst zacht' }, 'Je typt in romaji (de app zet het om in kana) of spreekt in met de microfoon. Het gesprek wordt niet bewaard.'),
+    h('p', { class: 'klein-tekst' }, 'Een gesprek op jouw niveau. Typ in romaji of spreek in. Fouten mogen.'),
     h('h2', { style: { margin: '24px 0 12px' } }, 'Waar stap je in?'),
     h('div', { class: 'kaartjes kaartjes-vier' }, SITUATIES.map((sit) => h('button', {
       type: 'button', class: 'kaartje', style: { '--lijn': sit.kleur },

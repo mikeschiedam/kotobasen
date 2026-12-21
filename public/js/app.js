@@ -11,6 +11,7 @@ import { renderStart } from './views/start.js';
 import { renderLes } from './views/les.js';
 import { renderLezen, renderMethode } from './views/lezen.js';
 import { renderPraten } from './views/praten.js';
+import { renderVoortgang } from './views/voortgang.js';
 import { isRitActief, ritUndo } from './views/rit.js';
 
 const view = document.getElementById('view');
@@ -24,6 +25,7 @@ const routes = {
   les: renderLes,
   lezen: renderLezen,
   praten: renderPraten,
+  voortgang: renderVoortgang,
   methode: renderMethode,
 };
 
@@ -34,7 +36,8 @@ function route() {
   const s = get();
   let target = routes[name] ? name : 'vandaag';
   if (!s.profile.onboarded && target !== 'instellingen' && target !== 'methode') target = 'start';
-  document.querySelectorAll('[data-nav]').forEach((a) => { if (a.dataset.nav === target) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
+  const navNaam = target === 'lastig' ? 'voortgang' : target;
+  document.querySelectorAll('[data-nav]').forEach((a) => { if (a.dataset.nav === navNaam) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   view.innerHTML = '';
   view.removeAttribute('style');
   view.className = 'view-' + target;
@@ -60,11 +63,11 @@ function updateLED() {
   const s = get();
   const next = nextNewItems(1, s)[0];
   let jp, nl;
-  if (!s.profile.onboarded) { jp = 'まもなく 発車します'; nl = 'Kies hieronder waar je instapt'; }
+  if (!s.profile.onboarded) { jp = 'まもなく 発車します'; nl = matchMedia('(max-width: 720px)').matches ? 'Kies je start' : 'Kies hieronder waar je instapt'; }
   else if (next) {
     const it = item(next);
     const naam = it.type === 'kana' ? it.rowName : it.type === 'vocab' ? it.stationName : it.lesson.titel;
-    jp = `次は ${naam}`; nl = `Volgende halte: ${naam}`;
+    jp = `次は ${naam}`; nl = `${matchMedia('(max-width: 720px)').matches ? 'Volgende' : 'Volgende halte'}: ${naam}`;
   } else { jp = '終点です'; nl = 'Eindstation: alles geïntroduceerd'; }
   const frames = [jp, nl];
   let i = 0;

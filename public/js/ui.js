@@ -81,19 +81,29 @@ export function toast(msg, { actie, label = 'Ongedaan maken', ms = 6000, fout = 
   return t;
 }
 
-// ---------- Stationsstempel (eki-stempel) ----------
-export function stempelSVG(datum, kleur = 'var(--lijn-hira)', titel = 'ことば線') {
+// Treinkaartje als beloning na een rit: datum, wat je reed, en een stempel "済" (gedaan) op het strookje.
+export function kaartjeSVG(datum, { titel = 'Rit van vandaag', regel = '', kleur = 'var(--lijn-hira)' } = {}) {
   const [y, m, d] = datum.split('-');
-  return `<svg viewBox="0 0 120 120" role="img" aria-label="Stempel van ${d}-${m}-${y}">
-  <g fill="none" stroke="${kleur}" stroke-width="3" opacity=".9">
-    <circle cx="60" cy="60" r="54"/><circle cx="60" cy="60" r="47" stroke-width="1.5"/>
-    <path d="M22 70h76M22 76h76" stroke-width="2"/>
+  const e = (t) => String(t).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  return `<svg viewBox="0 0 340 160" role="img" aria-label="Kaartje van ${d}-${m}-${y}: ${e(titel)}">
+  <defs><clipPath id="kj-vorm"><path d="M14 4h212a12 12 0 0 0 24 0h76a10 10 0 0 1 10 10v132a10 10 0 0 1-10 10h-76a12 12 0 0 0-24 0H14a10 10 0 0 1-10-10V14A10 10 0 0 1 14 4z"/></clipPath></defs>
+  <g clip-path="url(#kj-vorm)">
+    <rect x="0" y="0" width="340" height="160" fill="#fffaf0"/>
+    <rect x="0" y="0" width="340" height="34" fill="${kleur}"/>
+    <path d="M0 140h340" stroke="${kleur}" stroke-width="10" opacity=".25"/>
   </g>
-  <g fill="${kleur}">
-    <text x="60" y="44" text-anchor="middle" font-family="BIZ UDPGothic, sans-serif" font-weight="700" font-size="17" letter-spacing="2">${titel}</text>
-    <text x="60" y="65" text-anchor="middle" font-family="Overpass, sans-serif" font-weight="800" font-size="15">${d}.${m}.${y.slice(2)}</text>
-    <text x="60" y="94" text-anchor="middle" font-family="BIZ UDPGothic, sans-serif" font-size="11">乗車記念</text>
-    <path d="M44 100h32l-4 6H48z"/>
+  <path d="M14 4h212a12 12 0 0 0 24 0h76a10 10 0 0 1 10 10v132a10 10 0 0 1-10 10h-76a12 12 0 0 0-24 0H14a10 10 0 0 1-10-10V14A10 10 0 0 1 14 4z" fill="none" stroke="var(--inkt)" stroke-width="4"/>
+  <path d="M4 34h332" stroke="var(--inkt)" stroke-width="3"/>
+  <path d="M238 18v126" stroke="var(--inkt)" stroke-width="2.5" stroke-dasharray="5 6"/>
+  <text x="18" y="25" font-family="var(--f-jp)" font-weight="700" font-size="15" fill="#fff" letter-spacing="2">ことば線　乗車券</text>
+  <text x="18" y="76" font-family="var(--f-fun)" font-size="34" fill="var(--inkt)" letter-spacing="1">${d}.${m}.${y.slice(2)}</text>
+  <text x="18" y="102" font-family="var(--f-ui)" font-weight="800" font-size="16" fill="var(--inkt)">${e(titel)}</text>
+  <text x="18" y="124" font-family="var(--f-ui)" font-weight="600" font-size="13" fill="var(--inkt-2)">${e(regel)}</text>
+  <circle class="kj-gat" cx="288" cy="62" r="9" fill="var(--bord)" stroke="var(--inkt)" stroke-width="2.5"/>
+  <g class="kj-stempel" transform="rotate(-14 288 112)">
+    <circle cx="288" cy="112" r="24" fill="none" stroke="var(--fout)" stroke-width="3.5"/>
+    <circle cx="288" cy="112" r="19" fill="none" stroke="var(--fout)" stroke-width="1.2"/>
+    <text x="288" y="121" text-anchor="middle" font-family="var(--f-jp)" font-weight="700" font-size="24" fill="var(--fout)">済</text>
   </g>
 </svg>`;
 }

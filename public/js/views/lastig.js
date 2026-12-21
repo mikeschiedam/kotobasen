@@ -15,11 +15,9 @@ export function renderLastig(root) {
   root.append(h('h1', {}, 'Lastige punten'));
   if (!items.length) {
     root.append(h('div', { class: 'bord' },
-      h('p', {}, 'Nog geen vertragingen. Zodra je iets een paar keer vergeet of twee tekens door elkaar haalt, verschijnt het hier.'),
-      h('p', { class: 'klein-tekst zacht' }, 'De app houdt bij wat je fout doet en hoe lang je nadenkt. Dingen die vaak misgaan krijgen hier extra aandacht.')));
+      h('p', { style: { margin: 0 } }, 'Nog niets. Wat je vaak vergeet of door elkaar haalt, komt hier te staan.')));
     return;
   }
-  root.append(h('p', { class: 'klein-tekst' }, 'Dit zijn de dingen die het vaakst misgaan. Een eigen ezelsbruggetje bedenken helpt vaak beter dan een kant-en-klare: hoe gekker, hoe beter het blijft hangen.'));
   root.append(h('div', { class: 'rij', style: { margin: '16px 0 24px' } },
     knop(`Oefen deze ${items.length} lastige punten`, () => startRit(root, buildSession({ ids: items.map((x) => x.id) }), { titel: 'Lastige punten', terug: 'lastig' }), 'hoofd')));
 

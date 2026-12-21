@@ -2,9 +2,21 @@
 
 Een webapp om elke dag een stukje Japans te leren: kana, je eerste 315 woorden en de basis van de grammatica. De app past zich aan jou aan. Hij plant herhalingen op het moment dat je iets bijna vergeet (FSRS), houdt bij welke tekens je door elkaar haalt en laat die naast elkaar zien, en maakt vragen moeilijker naarmate je beter wordt.
 
-Het ontwerp volgt een Japans spoorwegnet: elk leerpad is een lijn, elke les een station, en een dag oefenen is een rit met een stempel aan het eind.
+Het ontwerp volgt een Japans spoorwegnet: elk leerpad is een lijn, elke les een station, en een dag oefenen is een rit met een treinkaartje aan het eind.
 
-Op de pagina Lijnen staat een getekende stadskaart (plat, 2D) met je vier lijnen. Een treintje laat zien waar je bent en hoeveel stations je nog hebt. Het bordje "Je bent hier" staat bij de lijn waar je het laatst mee bezig was. Wijs je een andere lijn aan (op de kaart of eronder), dan verhuist het bordje even naar die lijn. Bereik je een nieuw station, dan rijdt er een trein het perron op. Bij meerkeuzevragen mag je het antwoord ook typen (bv. `ki`), naast kiezen met 1 tot 4.
+**Zo leer je in de app:**
+
+1. **Leren.** Een nieuw teken, woord of grammaticapunt krijg je eerst te zien (naambord, uitspraak, ezelsbruggetje).
+2. **Meteen ophalen.** In dezelfde rit komt het een paar keer terug, steeds na een paar andere vragen. Fout? Dan sneller terug.
+3. **Stationstoets.** Heb je alles van een station gezien, dan volgt aan het eind van de rit een korte toets in een vorm waarbij je niet kunt gokken. Pas bij 100% is het station behaald: dan rijdt de trein het perron op en gaat het volgende station open. Niet gehaald? Je oefent wat fout ging en doet de toets opnieuw, nu of in een volgende rit.
+4. **Herhalen over dagen en weken.** Alles wat je leerde, komt terug vlak voordat je het vergeet (FSRS): eerst na een dag, dan na een paar dagen, dan na weken. Elke rit begint met die herhalingen; nieuwe stof komt er in kleine porties tussendoor.
+5. **Stevig.** Weet je een station na weken nog, dan krijgt het de status Stevig.
+
+Hoeveel nieuwe stof je per dag krijgt, past zich aan: minder als je veel fout doet of veel herhalingen open hebt staan, meer als het goed gaat.
+
+Bij de eerste keer krijg je een korte rondleiding (later terug te zien via Instellingen). Op de telefoon past een oefenvraag op één scherm: niets om te scrollen, en de terugkoppeling schuift van onderen omhoog. Onder **Voortgang** staan grafieken: totaal geleerd, nieuw per dag, antwoorden per dag en tijd per dag.
+
+Op de pagina Lijnen staat (op een groter scherm) een getekende stadskaart (plat, 2D) met je vier lijnen. Een treintje laat zien waar je bent en hoeveel stations je nog hebt. Het bordje "Je bent hier" staat bij de lijn waar je het laatst mee bezig was. Wijs je een andere lijn aan (op de kaart of eronder), dan verhuist het bordje even naar die lijn. Bereik je een nieuw station, dan rijdt er een trein het perron op. Bij meerkeuzevragen mag je het antwoord ook typen (bv. `ki`), naast kiezen met 1 tot 4.
 
 Details: de kaart heeft gebouwen per blok, sportvelden en plantsoenen, bruggen waar wegen het water kruisen, bomen langs rivier en kanaal, parkpaden en vijvers, een haven met een veerboot die heen en weer vaart (stopt bij verminderde beweging), een kompas en een titelbordje. De hele site heeft een skyline met spoor onderaan, haltepuntjes bij de kaartkoppen, geleidetegels (tenji) langs het vertrekbord en een slapende trein als er niets meer klaarstaat.
 
@@ -141,7 +153,8 @@ npx wrangler deploy
 | `public/js/engine.js` | Het adaptieve deel: niveau, moeilijkheid, wat er vandaag komt |
 | `public/js/store.js` | Opslaan in de browser en synchroniseren met Supabase, ongedaan maken |
 | `public/js/audio.js` | Geluidseffecten (zelf gemaakt met Web Audio), voorlezen (serverstem met terugval op de browser) en spraakherkenning |
-| `public/js/views/` | De schermen |
+| `public/js/views/` | De schermen (Vandaag, Lijnen, Praten, Voortgang, Instellingen, de rit) |
+| `public/js/rondleiding.js` | De rondleiding bij de eerste keer |
 | `src/worker.js`, `src/claude.js`, `src/tts.js` | Servercode voor de AI-hulp en de natuurlijke stem |
 | `wrangler.jsonc` | Instellingen voor Cloudflare |
 | `supabase/schema.sql` | De databasetabel met beveiliging |

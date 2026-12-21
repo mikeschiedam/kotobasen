@@ -1,8 +1,9 @@
-// Vandaag: het vertrekbord met de rit van vandaag, je niveau, stempelboek en routekaart.
+// Vandaag: in één oogopslag wat er nog moet, wat er nog kan en waar je bent. Daaronder het vertrekbord.
 import { get, today } from '../store.js';
-import { buildSession, newQuota, dueCards, nextNewItems, item, levelEstimate, streak, topConfusions, knownWordsCount, troubleItems } from '../engine.js';
-import { h, knop, stempelSVG, naar } from '../ui.js';
+import { buildSession, newQuota, dueCards, nextNewItems, item, levelEstimate, streak, topConfusions, knownWordsCount, troubleItems, LINES, stations, isBehaald, stationStatus } from '../engine.js';
+import { h, knop, code, naar } from '../ui.js';
 import { startRit } from './rit.js';
+import { toonRondleiding, rondleidingNodig } from '../rondleiding.js';
 
 export function renderVandaag(root) {
   const s = get();
@@ -10,7 +11,6 @@ export function renderVandaag(root) {
   const due = dueCards(s);
   const nieuw = nextNewItems(q.quota, s);
   const conf = topConfusions(s, 2);
-  const naam = s.profile.name ? `, ${s.profile.name}` : '';
 
   // Vertrekbord: elke regel is een deel van de rit van vandaag.
   const regels = [];
@@ -23,66 +23,92 @@ export function renderVandaag(root) {
   if (conf.length) regels.push(['Verschil zien', conf.map((c) => `${item(c.id).kana} en ${c.kana}`).join(', '), conf.length, 'Onderweg ingevoegd']);
 
   const leeg = !regels.length;
-  const dag = s.daily[today()] || { reviews: 0, nieuw: 0, correct: 0 };
-  const alBezig = dag.reviews > 0;
-  const stempelBinnen = s.stamps.includes(today());
+  const dag = s.daily[today()] || { reviews: 0, nieuw: 0, correct: 0, ms: 0 };
+  const min = Math.max(1, Math.round((due.length * 8 + nieuw.length * 25 + conf.length * 30) / 60));
+
+  // Drie tegels: moet nog, kan nog, gedaan.
+  const dagStrip = h('section', { class: 'dag-strip', 'aria-label': 'Je dag' },
+    tegel('Te herhalen', due.length ? String(due.length) : 'Klaar', due.length ? `ongeveer ${min} min` : 'tot morgen', due.length ? 'is-moet' : 'is-klaar'),
+    tegel('Nieuw', q.quota > 0 ? String(q.quota) : 'Klaar', q.quota > 0 ? `van ${q.total} vandaag` : 'dagdoel gehaald', q.quota > 0 ? 'is-kan' : 'is-klaar', q.reden),
+    tegel('Gedaan', String(dag.reviews), `${dag.reviews === 1 ? 'antwoord' : 'antwoorden'}, ${Math.round((dag.ms || 0) / 60000)} min`, 'is-gedaan'));
+
   const bord = h('section', { class: 'vertrekbord', 'aria-labelledby': 'vb-titel' },
-    h('h1', { id: 'vb-titel' }, leeg ? `Alles gedaan voor nu${naam}` : alBezig ? `Nog een korte rit voor vandaag${naam}` : `Jouw rit van vandaag${naam}`),
-    alBezig ? h('p', { class: 'vb-gedaan' }, `Vandaag al gedaan: ${dag.reviews} ${dag.reviews === 1 ? 'antwoord' : 'antwoorden'}, ${dag.nieuw} nieuw geleerd.${stempelBinnen ? ' Je stempel van vandaag heb je binnen.' : ''}`) : null,
-    h('p', { class: 'vb-sub' }, leeg ? 'Er staat niets meer klaar. Je herhalingen komen terug op het moment dat je ze bijna vergeet.' : ritSamenvatting(due.length + nieuw.length + conf.length * 2, Math.max(1, Math.round((due.length * 8 + nieuw.length * 25 + conf.length * 30) / 60)))),
-    leeg ? slapendeTrein() : null,
-    h('table', { class: 'vb-tabel' },
+    h('h1', { id: 'vb-titel' }, leeg ? 'Alles gedaan' : dag.reviews ? 'Nog een rit' : 'Rit van vandaag'),
+    leeg ? slapendeTrein() : h('table', { class: 'vb-tabel' },
       h('thead', {}, h('tr', {}, h('th', {}, 'Soort'), h('th', {}, 'Wat'), h('th', { style: { textAlign: 'right' } }, 'Aantal'), h('th', { class: 'status' }, 'Status'))),
-      h('tbody', {}, leeg
-        ? h('tr', { class: 'vb-leeg' }, h('td', { colspan: 4 }, 'Geen vertrekken gepland.'))
-        : regels.map(([soort, wat, n, status]) => h('tr', {}, h('td', {}, h('span', { class: 'soort' }, soort)), h('td', { class: 'bestemming' }, wat), h('td', { class: 'aantal' }, String(n)), h('td', { class: 'status' }, status))))),
+      h('tbody', {}, regels.map(([soort, wat, n, status]) => h('tr', {}, h('td', {}, h('span', { class: 'soort' }, soort)), h('td', { class: 'bestemming' }, wat), h('td', { class: 'aantal' }, String(n)), h('td', { class: 'status' }, status))))),
     h('div', { class: 'vb-acties' },
       leeg ? null : knop('Instappen', () => startRit(root, buildSession()), 'hoofd'),
       knop(leeg ? 'Leer 5 nieuwe dingen' : 'Extra nieuwe stof', () => {
         const steps = buildSession({ extraNew: 5 });
         startRit(root, steps.length ? steps : [], { titel: 'Extra rit' });
       }, leeg ? 'hoofd' : ''),
-      knowsEnoughToRead(s) ? knop('Leesverhaal op jouw niveau', () => { naar('lezen'); }, 'stil') : null),
-    h('p', { class: 'vb-reden' }, nieuwTekst(q, dag, due.length)),
+      knowsEnoughToRead(s) ? knop('Leesverhaal', () => { naar('lezen'); }, 'stil') : null),
   );
 
-  // Zijkolom: niveau en stempelboek
+  // Waar je bent: per lijn het station waar je nu staat.
   const lv = levelEstimate(s);
-  const st = streak(s);
-  const niveau = h('section', { class: 'bord met-streep', style: { '--lijn': 'var(--lijn-woord)' } },
-    h('h2', {}, 'Waar je nu bent'),
+  const waar = h('section', { class: 'bord waar-bord' },
+    h('h2', {}, 'Waar je bent'),
     h('div', { class: 'niveau-label' }, lv.label),
-    meter('Kana', lv.kanaKnown, lv.kanaTotal, 'var(--lijn-hira)'),
-    meter('Woorden', lv.words, lv.wordsTotal, 'var(--lijn-woord)'),
-    meter('Grammatica', lv.gram, lv.gramTotal, 'var(--lijn-gram)'),
-    h('p', { class: 'klein-tekst zacht', style: { marginTop: '12px' } }, 'Woorden tellen mee naar hoe goed je ze nu nog weet, niet alleen of je ze ooit zag.'),
-  );
-  const week = laatsteDagen(7);
-  const stempelboek = h('section', { class: 'bord' },
-    h('h2', {}, 'Stempelboek'),
-    h('p', { class: 'klein-tekst' }, st ? `${st} ${st === 1 ? 'dag' : 'dagen'} op rij gereden.` : (s.stamps.length ? 'Rijd vandaag een rit voor een nieuwe stempel.' : 'Rijd vandaag een rit voor je eerste stempel.')),
-    h('div', { class: 'stempels' }, week.map((d) => h('div', { class: 'stempel-vak' + (d === today() ? ' is-vandaag' : ''), title: d, html: s.stamps.includes(d) ? stempelSVG(d, 'var(--lijn-hira)') : `<span>${['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'][new Date(d).getDay()]}</span>` }))),
-  );
+    h('ul', { class: 'waar-lijst' }, LINES.map((l) => waarRegel(l, s))));
+
+  const st = streak(s);
+  const week = h('section', { class: 'bord week-bord' },
+    h('div', { class: 'week-kop' }, h('h2', {}, 'Deze week'), h('span', { class: 'week-reeks' }, st ? `${st} ${st === 1 ? 'dag' : 'dagen'} op rij` : 'Nog geen reeks')),
+    weekLijn(s));
+
   const lastig = troubleItems(s).length;
-  const zij = h('div', { class: 'zijkolom' }, niveau, stempelboek,
-    lastig ? h('a', { class: 'bord', href: '#/lastig', style: { textDecoration: 'none', color: 'inherit', display: 'block' } }, h('strong', {}, `${lastig} lastige ${lastig === 1 ? 'punt' : 'punten'}`), h('p', { class: 'klein-tekst', style: { margin: 0 } }, 'Bekijk waar je vaak struikelt en oefen gericht.')) : null);
+  const zij = h('div', { class: 'zijkolom' }, waar, week,
+    lastig ? h('a', { class: 'bord lastig-link', href: '#/lastig' }, h('strong', {}, `${lastig} lastige ${lastig === 1 ? 'punt' : 'punten'}`), h('span', {}, 'Bekijk en oefen gericht')) : null);
 
-  root.append(h('div', { class: 'vandaag' }, h('div', { class: 'hoofdkolom' }, bord), zij));
-  root.append(h('p', { class: 'klein-tekst zacht', style: { marginTop: '32px' } }, 'Waarom werkt de app zo? ', h('a', { href: '#/methode' }, 'Lees over de methode'), '.'));
+  root.append(h('div', { class: 'vandaag' }, h('div', { class: 'hoofdkolom' }, dagStrip, bord), zij));
+  root.append(h('p', { class: 'klein-tekst zacht', style: { marginTop: '32px' } }, h('a', { href: '#/methode' }, 'Lees over de methode')));
+  if (rondleidingNodig(s)) setTimeout(() => toonRondleiding(), 300);
 }
 
-// Uitleg waarom de rit zo groot of klein is: het dagdoel voor nieuwe stof, hoeveel je al deed en wat er nog bij komt.
-function nieuwTekst(q, dag, nHerhalingen) {
-  const gedaan = dag.nieuw || 0;
-  if (q.quota <= 0 && gedaan > 0) {
-    return `Genoeg nieuwe stof voor vandaag: je hebt er ${gedaan} geleerd. ${nHerhalingen ? `Er staan nog ${nHerhalingen} ${nHerhalingen === 1 ? 'herhaling' : 'herhalingen'} klaar. ` : ''}Wil je meer, kies dan "Extra nieuwe stof".`;
+function tegel(label, waarde, sub, soort, titel) {
+  return h('div', { class: 'dag-tegel ' + soort, title: titel || null },
+    h('span', { class: 'dag-label' }, label), h('b', { class: 'dag-waarde' }, waarde), h('span', { class: 'dag-sub' }, sub));
+}
+
+function waarRegel(l, s) {
+  const sts = stations(l.id);
+  const behaald = sts.filter((x) => isBehaald(x.id, s)).length;
+  const idx = sts.findIndex((x) => !isBehaald(x.id, s));
+  const eind = idx < 0;
+  const nu = eind ? sts[sts.length - 1] : sts[idx];
+  const status = eind ? 'behaald' : stationStatus(l.id, nu, s);
+  const dicht = status === 'dicht' && behaald === 0;
+  return h('li', {}, h('a', { href: '#/lijnen/' + l.id, class: 'waar-regel' + (dicht ? ' is-dicht' : ''), style: { '--lijn': l.kleur } },
+    code(l.code, (eind ? sts.length : idx + 1), dicht ? 'var(--lijnkl)' : l.kleur),
+    h('span', { class: 'waar-tekst' },
+      h('span', { class: 'waar-naam', lang: l.id === 'gram' ? 'ja' : null }, dicht ? l.naam.replace('-lijn', '') : nu.naam),
+      h('span', { class: 'waar-sub' }, dicht ? 'Nog dicht' : eind ? 'Eindstation gehaald' : `${behaald} van ${sts.length} stations${status === 'toets' ? ', toets klaar' : ''}`)),
+    h('span', { class: 'waar-balk', 'aria-hidden': 'true' }, h('span', { style: { width: (behaald / sts.length) * 100 + '%' } }))));
+}
+
+// De week als stukje spoorlijn: elke dag een halte. Gereden dagen zijn gekleurd, en het spoor ertussen ook.
+function weekLijn(s) {
+  const dagen = laatsteDagen(7);
+  const gereden = dagen.map((d) => (s.daily[d]?.reviews || 0) > 0 || s.stamps.includes(d));
+  const W = 320, x = (i) => 20 + i * ((W - 40) / 6);
+  let svg = `<svg viewBox="0 0 ${W} 70" role="img" aria-label="Gereden dagen deze week: ${gereden.filter(Boolean).length} van 7">`;
+  for (let i = 0; i < 6; i++) {
+    const vol = gereden[i] && gereden[i + 1];
+    svg += `<line x1="${x(i)}" y1="24" x2="${x(i + 1)}" y2="24" stroke="${vol ? 'var(--lijn-hira)' : 'var(--lijnkl)'}" stroke-width="${vol ? 8 : 4}" stroke-linecap="round"${vol ? '' : ' stroke-dasharray="2 8"'}/>`;
   }
-  if (gedaan > 0) return `Nieuwe stof vandaag: ${gedaan} van ${q.total} gedaan. ${q.reden}`;
-  return `Nieuwe stof vandaag: ${q.total}. ${q.reden}`;
+  dagen.forEach((d, i) => {
+    const isNu = d === today();
+    const r = isNu ? 13 : 11;
+    svg += gereden[i]
+      ? `<circle cx="${x(i)}" cy="24" r="${r}" fill="var(--lijn-hira)" stroke="var(--inkt)" stroke-width="3"/><path d="M${x(i) - 5} 24l3.5 3.5 6.5-7" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`
+      : `<circle cx="${x(i)}" cy="24" r="${r}" fill="#fff" stroke="${isNu ? 'var(--inkt)' : 'var(--lijnkl)'}" stroke-width="3"${isNu ? ' stroke-dasharray="4 3"' : ''}/>`;
+    svg += `<text x="${x(i)}" y="60" text-anchor="middle" font-size="12" font-weight="${isNu ? 800 : 600}" fill="${isNu ? 'var(--inkt)' : 'var(--grijs)'}">${isNu ? 'nu' : ['zo', 'ma', 'di', 'wo', 'do', 'vr', 'za'][new Date(d + 'T12:00').getDay()]}</text>`;
+  });
+  return h('div', { class: 'week-lijn', html: svg + '</svg>' });
 }
-function ritSamenvatting(n, min) {
-  return `${n} ${n === 1 ? 'kaart' : 'kaarten'}, ongeveer ${min} ${min === 1 ? 'minuut' : 'minuten'}.`;
-}
+
 function bestemming(delen) { return delen.filter(([n]) => n).map(([n, w]) => `${n} ${w}`).join(', '); }
 function groepeerNieuw(ids) {
   const out = [];
@@ -93,11 +119,6 @@ function groepeerNieuw(ids) {
     if (g) g.n++; else out.push({ naam, n: 1 });
   }
   return out;
-}
-function meter(label, n, total, kleur) {
-  return h('div', { class: 'meter', style: { '--lijn': kleur } },
-    h('div', { class: 'meter-kop' }, h('span', {}, label), h('b', {}, `${n} van ${total}`)),
-    h('div', { class: 'meter-balk' }, h('span', { style: { width: Math.min(100, (n / total) * 100) + '%' } })));
 }
 function laatsteDagen(n) {
   const out = [];

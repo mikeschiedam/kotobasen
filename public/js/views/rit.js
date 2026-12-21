@@ -9,7 +9,7 @@ import { toonAankomst, blaadjes } from '../aankomst.js';
 import { ezelFor, UITSPRAAK, toKatakana } from '../data/kana.js';
 import { romajiToKana, romajiMatches, kanaMatches, normKana, distance, romajiVarianten, kanaToRomaji } from '../kana-util.js';
 import { sfx, speak, voorlaad, ttsSupported, hasJapaneseVoice, micSupported, listen } from '../audio.js';
-import { h, esc, rubyHTML, plainJP, readingJP, wordHTML, knop, luisterKnop, toast, stempelSVG, formatDuur, naar } from '../ui.js';
+import { h, esc, rubyHTML, plainJP, readingJP, wordHTML, knop, luisterKnop, toast, kaartjeSVG, formatDuur, naar } from '../ui.js';
 import { askAI } from '../ai.js';
 
 let rit = null; // actieve sessie
@@ -682,9 +682,10 @@ function renderEinde(vroeg = false) {
   const wrap = h('div', { class: 'rit' }, h('div', { class: 'bord einde' + (foutloos ? ' foutloos' : '') }));
   const box = wrap.firstChild;
   if (verdientStempel) {
-    const st = h('div', { class: 'grote-stempel' + (nieuwStempel ? ' stempelen' : ''), html: stempelSVG(today(), 'var(--lijn-hira)') });
+    const regel = totaal ? `${totaal} antwoorden, ${Math.round((rit.goed / totaal) * 100)}% goed` : '';
+    const st = h('div', { class: 'rit-kaartje' + (nieuwStempel ? ' is-nieuw' : ''), html: kaartjeSVG(today(), { titel: rit.titel || 'Rit van vandaag', regel }) });
     box.append(st);
-    if (nieuwStempel) { setTimeout(() => sfx.stempel(), 300); setTimeout(() => sfx.vertrek(), 700); }
+    if (nieuwStempel) { setTimeout(() => sfx.tap(), 580); setTimeout(() => sfx.stempel(), 850); setTimeout(() => sfx.vertrek(), 1300); }
   }
   if (foutloos) box.append(h('div', { class: 'foutloos-lint' }, 'Alles goed!'));
   box.append(h('h1', {}, totaal === 0 ? 'Er stond niets klaar' : vroeg ? 'Je bent uitgestapt' : foutloos ? 'Foutloos gereden' : 'Rit voltooid'));
