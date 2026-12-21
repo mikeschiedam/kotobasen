@@ -98,7 +98,7 @@ export const sfx = {
 // dan gebruiken we de stem van de browser. Zo klinkt het overal zo goed als het kan en werkt het altijd.
 let serverStem = null; // null = nog onbekend, true = beschikbaar, false = niet beschikbaar
 const ENDPOINT = '/api/tts';
-fetch(ENDPOINT + '?ping=1').then((r) => { serverStem = r.ok; }).catch(() => { serverStem = false; });
+fetch(ENDPOINT + '?ping=1').then((r) => r.json()).then((d) => { serverStem = d?.ok === true; }).catch(() => { serverStem = false; });
 
 let jaVoice = null;
 // Kies de beste Japanse stem van het apparaat: eerst "natuurlijke" (neural) stemmen, dan verbeterde, dan de rest.

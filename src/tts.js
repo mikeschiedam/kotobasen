@@ -55,7 +55,8 @@ async function google(env, tekst, tempo) {
 export async function onRequestGet({ request, env, ctx }) {
   const url = new URL(request.url);
   const dienst = kiesDienst(env);
-  if (url.searchParams.has('ping')) return dienst ? new Response(JSON.stringify({ ok: true, dienst }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } }) : fout('Geen stemdienst ingesteld.', 503);
+  // De controle van de app: altijd 200, zodat er geen foutmelding in de console komt als de stem niet is ingesteld.
+  if (url.searchParams.has('ping')) return new Response(JSON.stringify({ ok: Boolean(dienst), dienst }), { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
   if (!dienst) return fout('De natuurlijke stem is nog niet ingesteld (zie README).', 503);
 
   const tekst = (url.searchParams.get('t') || '').trim();
