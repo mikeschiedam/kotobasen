@@ -877,3 +877,73 @@ body:has(.rit .kaart) .voet { display: none; }
 .station-meter span { position: absolute; inset: 0 auto 0 0; border-radius: 99px; }
 .station-meter .geleerd { background: var(--lijnkl); }
 .station-meter .stevig { background: var(--lijn); }
+
+/* ---------- Oefenen op de telefoon: één vast scherm, niets om te scrollen ---------- */
+@media (max-width: 720px) {
+  html:has(.rit-scherm), body:has(.rit-scherm) { overflow: hidden; overscroll-behavior: none; }
+  body:has(.rit-scherm) .top, body:has(.rit-scherm) .hoofdnav, body:has(.rit-scherm) .voet { display: none; }
+  .rit-scherm {
+    position: fixed; inset: 0; z-index: 20; max-width: none; margin: 0;
+    display: flex; flex-direction: column;
+    padding: calc(var(--s3) + env(safe-area-inset-top)) var(--s3) calc(var(--s2) + env(safe-area-inset-bottom));
+    background: #eef7fb;
+  }
+  .rit-scherm .rit-balk { flex: none; margin-bottom: var(--s3); gap: var(--s2); }
+  .rit-scherm .rit-balk strong { font-size: 1rem; }
+  .rit-vak { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+  .rit-vak > .kaart, .rit-vak > .naambord, .rit-vak > .bord { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; box-shadow: 4px 4px 0 var(--inkt); }
+  .rit-vak > .kaart { overflow-y: auto; }
+  .rit-vak > .rij { flex: none; margin-top: var(--s3) !important; }
+  .rit-vak > .rij .knop.hoofd { width: 100%; justify-content: center; }
+  .rit-scherm .rit-voet { flex: none; margin-top: var(--s2); }
+  .rit-scherm .rit-voet .knop { padding-top: 4px; padding-bottom: 4px; min-height: 0; font-size: var(--t-xs); }
+
+  /* De vraag krijgt de vrije ruimte, de antwoorden staan onderaan bij je duim. */
+  .rit-scherm .kaart-kop { padding: 6px var(--s3); flex: none; }
+  .rit-scherm .kaart-midden { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; justify-content: center; align-items: center; padding: var(--s2) var(--s3); }
+  .rit-scherm .kana-groot { font-size: min(24vw, 15dvh); }
+  .rit-scherm .woord-groot { font-size: min(10vw, 7dvh); }
+  .rit-scherm .vraag { font-size: var(--t-m); margin-bottom: var(--s2); }
+  .rit-scherm .keuzes { flex: none; gap: 8px; padding: 0 var(--s3) var(--s3); }
+  .rit-scherm .keuzes.kort { grid-template-columns: 1fr 1fr; }
+  .rit-scherm .keuze { min-height: 46px; padding: 6px var(--s3); text-align: center; font-size: var(--t-s); box-shadow: 0 4px 0 var(--inkt); border-radius: 12px; }
+  .rit-scherm .keuze .nr { display: none; }
+  .rit-scherm .keuze.kana-keuze { font-size: 1.6rem; padding: 2px var(--s2); }
+  .rit-scherm .keuze.weetniet { min-height: 36px; font-size: var(--t-xs); }
+  .rit-scherm .typ-regel.tip { display: none; }
+  .rit-scherm .invoer-blok { flex: none; padding-bottom: var(--s3); }
+
+  /* Nieuw item: het naambord blijft staan, alleen de uitleg eronder schuift. De knop is altijd te zien. */
+  .rit-scherm .naambord-boven { padding: 6px var(--s3); }
+  .rit-scherm .naambord-midden { flex: none; padding: 0 var(--s3) var(--s2); }
+  .rit-scherm .naambord .kana-groot { font-size: min(22vw, 12dvh); }
+  .rit-scherm .naambord-buren { flex: none; padding: 6px var(--s3); }
+  .rit-scherm .naambord-uitleg { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: var(--s3); gap: var(--s3); font-size: var(--t-s); }
+  .rit-scherm .bord.les { overflow-y: auto; padding: var(--s3); }
+
+  /* Na het antwoord: een paneel dat van onderen omhoog schuift. De vraag blijft zichtbaar. */
+  .rit-scherm .terugkoppeling {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; max-height: 60dvh; overflow-y: auto;
+    border: var(--rand); border-bottom: 0; border-radius: 20px 20px 0 0;
+    padding: var(--s3) var(--s4) calc(var(--s3) + env(safe-area-inset-bottom));
+    box-shadow: 0 -4px 0 rgba(35, 32, 74, .15); animation: omhoog .25s var(--veer);
+  }
+  .rit-scherm .oordeel { margin-bottom: var(--s2); gap: var(--s2); }
+  .rit-scherm .oordeel-stempel { width: 38px; height: 38px; font-size: 1.05rem; border-width: 3px; }
+  .rit-scherm .oordeel-tekst { font-size: 1.3rem; }
+  .rit-scherm .juist-antwoord { font-size: var(--t-s); margin-bottom: var(--s2); }
+  .rit-scherm .juist-antwoord .jp { font-size: 1.2rem; }
+  .rit-scherm .ezel-herinnering { font-size: var(--t-xs); padding: var(--s2) var(--s3); margin-bottom: var(--s2); border-left-width: 6px; }
+  .rit-scherm .bijstellen { margin-top: 0; font-size: var(--t-xs); gap: 6px; }
+  .rit-scherm .bijstellen .knop { padding: 3px 10px; min-height: 0; font-size: var(--t-xs); }
+  .rit-scherm .terugkoppeling > .rij { margin-top: var(--s3) !important; }
+  .rit-scherm .terugkoppeling .knop.hoofd { width: 100%; justify-content: center; }
+}
+@keyframes omhoog { from { transform: translateY(100%); } to { transform: none; } }
+@media (max-width: 720px) {
+  .rit-scherm .keuzes.kort .keuze { font-size: var(--t-m); }
+  .rit-scherm .keuzes.kort .keuze.kana-keuze { font-size: 1.6rem; }
+  .rit-scherm .invoer { font-size: 1.25rem; padding: 10px 12px; }
+  .rit-scherm .invoer::placeholder { font-family: var(--f-ui); font-size: var(--t-s); }
+  .rit-scherm .rit-voet .knop, .rit-scherm .rit-voet .knop:disabled { box-shadow: none; background: transparent; border-color: transparent; }
+}

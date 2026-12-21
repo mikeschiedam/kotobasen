@@ -120,9 +120,9 @@ function render() {
   const it = item(step.id);
   root.innerHTML = '';
   if (it) root.style.setProperty('--lijn', lijnKleur(it));
-  const wrap = h('div', { class: 'rit' });
+  const wrap = h('div', { class: 'rit rit-scherm' });
   wrap.append(balk());
-  const card = h('div', {});
+  const card = h('div', { class: 'rit-vak' });
   wrap.append(card);
   wrap.append(voet());
   root.append(wrap);
@@ -363,7 +363,9 @@ function kopInfo(it) {
 
 // Meerkeuze
 function keuzes(ctx, opties, { kana = false, ezel = false } = {}) {
-  const box = h('div', { class: 'keuzes' });
+  // Korte antwoorden (kana, romaji, korte woorden) passen op de telefoon in twee kolommen.
+  const kort = opties.every((o) => String(o.label?.textContent ?? o.label).length <= (kana ? 4 : 11));
+  const box = h('div', { class: 'keuzes' + (kort ? ' kort' : '') });
   const knoppen = opties.map((o, i) => {
     const b = h('button', { type: 'button', class: 'keuze' + (kana ? ' kana-keuze' : ''), lang: kana ? 'ja' : null },
       h('span', { class: 'nr', 'aria-hidden': 'true' }, String(i + 1)), o.label);
