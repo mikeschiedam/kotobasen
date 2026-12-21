@@ -4,7 +4,7 @@ Een webapp om elke dag een stukje Japans te leren: kana, je eerste 315 woorden e
 
 Het ontwerp volgt een Japans spoorwegnet: elk leerpad is een lijn, elke les een station, en een dag oefenen is een rit met een stempel aan het eind.
 
-Op de pagina's Vandaag en Lijnen staat een getekende stadskaart (plat, 2D) met je vier lijnen. Een treintje laat zien waar je bent en hoeveel stations je nog hebt. Het bordje "Je bent hier" staat bij de lijn waar je het laatst mee bezig was. Wijs je een andere lijn aan (op de kaart of eronder), dan verhuist het bordje even naar die lijn. Bereik je een nieuw station, dan rijdt er een trein het perron op. Bij meerkeuzevragen mag je het antwoord ook typen (bv. `ki`), naast kiezen met 1 tot 4.
+Op de pagina Lijnen staat een getekende stadskaart (plat, 2D) met je vier lijnen. Een treintje laat zien waar je bent en hoeveel stations je nog hebt. Het bordje "Je bent hier" staat bij de lijn waar je het laatst mee bezig was. Wijs je een andere lijn aan (op de kaart of eronder), dan verhuist het bordje even naar die lijn. Bereik je een nieuw station, dan rijdt er een trein het perron op. Bij meerkeuzevragen mag je het antwoord ook typen (bv. `ki`), naast kiezen met 1 tot 4.
 
 - Geen build-stap: gewone HTML, CSS en JavaScript.
 - Werkt meteen in je browser. Je voortgang staat dan in die browser.

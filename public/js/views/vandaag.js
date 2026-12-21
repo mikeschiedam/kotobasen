@@ -3,7 +3,6 @@ import { get, today } from '../store.js';
 import { buildSession, newQuota, dueCards, nextNewItems, item, levelEstimate, streak, topConfusions, knownWordsCount, troubleItems } from '../engine.js';
 import { h, knop, stempelSVG, naar } from '../ui.js';
 import { startRit } from './rit.js';
-import { renderStadskaart } from '../stadskaart.js';
 
 export function renderVandaag(root) {
   const s = get();
@@ -64,7 +63,6 @@ export function renderVandaag(root) {
     lastig ? h('a', { class: 'bord', href: '#/lastig', style: { textDecoration: 'none', color: 'inherit', display: 'block' } }, h('strong', {}, `${lastig} lastige ${lastig === 1 ? 'punt' : 'punten'}`), h('p', { class: 'klein-tekst', style: { margin: 0 } }, 'Bekijk waar je vaak struikelt en oefen gericht.')) : null);
 
   root.append(h('div', { class: 'vandaag' }, h('div', { class: 'hoofdkolom' }, bord), zij));
-  root.append(renderStadskaart(s));
   root.append(h('p', { class: 'klein-tekst zacht', style: { marginTop: '32px' } }, 'Waarom werkt de app zo? ', h('a', { href: '#/methode' }, 'Lees over de methode'), '.'));
 }
 
