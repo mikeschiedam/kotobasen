@@ -16,7 +16,10 @@ let rit = null; // actieve sessie
 export const isRitActief = () => Boolean(rit && !rit.klaar);
 
 const lijnKleur = (it) => it.type === 'kana' ? (it.script === 'h' ? 'var(--lijn-hira)' : 'var(--lijn-kata)') : it.type === 'vocab' ? 'var(--lijn-woord)' : 'var(--lijn-gram)';
-const soortNaam = { 'kana-mc': 'Lezen', 'kana-type': 'Lezen en typen', 'kana-reverse': 'Herkennen', 'kana-listen': 'Luisteren', 'vocab-mc': 'Betekenis', 'vocab-listen': 'Luisteren', 'vocab-read': 'Lezing typen', 'vocab-prod': 'Zelf zeggen', 'vocab-speak': 'Uitspreken', 'gram-kies': 'Grammatica', 'gram-zin': 'Zin bouwen', 'gram-bet': 'Grammatica', contrast: 'Verschil zien' };
+const soortNaam = { 'kana-mc': 'Lezen', 'kana-type': 'Lezen en typen', 'kana-reverse': 'Herkennen', 'kana-listen': 'Luisteren', 'vocab-mc': 'Betekenis', 'vocab-listen': 'Luisteren', 'vocab-read': 'Lezing typen', 'vocab-prod': 'Zelf zeggen', 'vocab-speak': 'Uitspreken', 'gram-kies': 'Grammatica', 'gram-zin': 'Zin bouwen', 'gram-bet': 'Grammatica', contrast: 'Verschil zien', 'kana-bedenk': 'Zelf bedenken', 'kana-hoor': 'Luisteren', 'vocab-bedenk': 'Betekenis', 'vocab-hoor': 'Luisteren', 'gram-typ': 'Grammatica', 'gram-bedenk': 'Grammatica' };
+// Zonder gokken (standaard): meerkeuze wordt typen waar dat kan, en anders eerst zelf bedenken en dan de kaart omdraaien.
+// Bij vier knoppen kies je vaak het antwoord dat "er het meest op lijkt" in plaats van het zelf op te halen.
+const ZONDER_GOKKEN = { 'kana-mc': 'kana-type', contrast: 'kana-type', 'kana-reverse': 'kana-bedenk', 'kana-listen': 'kana-hoor', 'vocab-mc': 'vocab-bedenk', 'vocab-listen': 'vocab-hoor' };
 
 export function startRit(root, steps, { titel = 'Rit van vandaag', terug = 'vandaag' } = {}) {
   rit = { root, steps: [...steps], i: 0, titel, terug, start: Date.now(), goed: 0, fout: 0, nieuw: 0, herhaal: {}, geschiedenis: [], klaar: false, reeks: 0, besteReeks: 0, wachtrij: [], gevierd: new Set(), toetsen: {} };
@@ -136,14 +139,56 @@ function render() {
 
 function balk() {
   const done = rit.i, total = rit.steps.length;
-  const pct = total ? (done / total) * 100 : 0;
+  const p = total ? done / total : 0;
+  // Het scherm wordt per vraag opnieuw opgebouwd: zet de trein eerst waar hij stond en laat hem dan naar de nieuwe plek rijden.
+  const van = rit.vorigeP ?? p;
+  rit.vorigeP = p;
+  const spoor = h('div', { class: 'spoor', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': total, 'aria-valuenow': done, 'aria-label': 'Voortgang van de rit', style: { '--p': van } },
+      h('span', { class: 'spoor-bed', 'aria-hidden': 'true' }),
+      h('span', { class: 'gereden', 'aria-hidden': 'true' }),
+      h('span', { class: 'spoor-eind', 'aria-hidden': 'true', html: EINDBORD_SVG }),
+      h('span', { class: 'trein', 'aria-hidden': 'true', html: TREIN_SVG }));
+  if (van !== p) requestAnimationFrame(() => requestAnimationFrame(() => spoor.style.setProperty('--p', p)));
   return h('div', { class: 'rit-balk' },
     h('strong', {}, rit.titel),
-    h('div', { class: 'spoor', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': total, 'aria-valuenow': done, 'aria-label': 'Voortgang van de rit' },
-      h('span', { class: 'gereden', style: { width: pct + '%' } }), h('span', { class: 'trein', style: { left: pct + '%' } })),
+    spoor,
     h('span', { class: 'teller' }, `${done} van ${total}`),
     h('span', { class: 'reeks-plek' }, rit.reeks >= 3 ? reeksPil(rit.reeks, false) : null));
 }
+// Het treintje boven de voortgang: een stuurwagen met schuine neus en een rijtuig erachter, op een spoor met dwarsliggers.
+// Kleuren volgen de lijn van wat je oefent (--lijn).
+const TREIN_SVG = `<svg viewBox="0 0 100 38" focusable="false">
+  <g stroke="var(--inkt)" stroke-linejoin="round" stroke-linecap="round">
+    <path d="M63 9.5 69 3.5 75 9.5" fill="none" stroke-width="1.6"/><path d="M65 3.5h8" stroke-width="1.8"/>
+    <rect x="44" y="18" width="8" height="5" fill="var(--inkt)" stroke-width="1"/>
+    <g class="tr-bak">
+      <rect x="2" y="9" width="44" height="23" rx="4" fill="#fff" stroke-width="2"/>
+      <path d="M3 22.5h42v4.5H3z" fill="var(--lijn)" stroke="none"/>
+      <path d="M3 13.5h42" stroke="var(--lijn)" stroke-width="1.2" opacity=".5"/>
+      <g fill="#cdeefa" stroke-width="1.4"><rect x="6" y="13" width="6" height="6" rx="1.2"/><rect x="15" y="13" width="6" height="6" rx="1.2"/><rect x="27" y="13" width="6" height="6" rx="1.2"/><rect x="36" y="13" width="6" height="6" rx="1.2"/></g>
+      <path d="M22.5 12.5v15.5h3.5V12.5z" fill="#eef1fb" stroke-width="1.2"/>
+    </g>
+    <g class="tr-kop">
+      <path d="M50 9h26c9 0 15 5 19.5 12.5l2 4c1.4 3-.4 6.5-4 6.5H50z" fill="#fff" stroke-width="2"/>
+      <path d="M51 22.5h45.6l1 2.4c.3.7.4 1.4.3 2.1H51z" fill="var(--lijn)" stroke="none"/>
+      <g fill="#cdeefa" stroke-width="1.4"><rect x="54" y="13" width="6" height="6" rx="1.2"/><rect x="63" y="13" width="6" height="6" rx="1.2"/>
+        <path d="M78 12.5h1.5c5.5 0 9.6 2.8 12.6 7.5H78z"/></g>
+      <path d="M71.5 12.5v15.5H75V12.5z" fill="#eef1fb" stroke-width="1.2"/>
+      <path d="M80.5 14l3 4.5" stroke="#fff" stroke-width="1.4" opacity=".9"/>
+      <circle cx="94.6" cy="28.4" r="1.7" fill="var(--geleide)" stroke-width="1"/>
+    </g>
+    <path d="M4 32h92" stroke-width="2.4"/>
+    <g fill="var(--inkt)" stroke="none"><circle cx="10" cy="34.5" r="3.4"/><circle cx="18" cy="34.5" r="3.4"/><circle cx="30" cy="34.5" r="3.4"/><circle cx="38" cy="34.5" r="3.4"/>
+      <circle cx="57" cy="34.5" r="3.4"/><circle cx="65" cy="34.5" r="3.4"/><circle cx="80" cy="34.5" r="3.4"/><circle cx="88" cy="34.5" r="3.4"/></g>
+    <g fill="#cfcce6" stroke="none"><circle cx="10" cy="34.5" r="1.2"/><circle cx="18" cy="34.5" r="1.2"/><circle cx="30" cy="34.5" r="1.2"/><circle cx="38" cy="34.5" r="1.2"/>
+      <circle cx="57" cy="34.5" r="1.2"/><circle cx="65" cy="34.5" r="1.2"/><circle cx="80" cy="34.5" r="1.2"/><circle cx="88" cy="34.5" r="1.2"/></g>
+  </g>
+</svg>`;
+// Eindhalte aan het eind van het spoor: een paaltje met een stationsbordje.
+const EINDBORD_SVG = `<svg viewBox="0 0 22 40" focusable="false"><g stroke="var(--inkt)" stroke-linejoin="round">
+  <path d="M11 14v24" stroke-width="2.4"/><rect x="1.5" y="3" width="19" height="12" rx="2.5" fill="#fff" stroke-width="2"/>
+  <path d="M2.5 11h17" stroke="var(--lijn)" stroke-width="3"/><circle cx="11" cy="7.4" r="2" fill="var(--inkt)" stroke="none"/></g></svg>`;
+
 function reeksPil(n, nieuw = true) {
   const el = h('span', { class: 'reeks' + (n >= 10 ? ' groot' : ''), title: 'Goede antwoorden op rij' }, `${n} op rij`);
   if (!nieuw) el.style.animation = 'none';
@@ -298,14 +343,15 @@ function renderOefening(card, it, step) {
   const s = get();
   const ttsOk = ttsSupported() && hasJapaneseVoice();
   const keuze = step.forceFmt ? { fmt: step.forceFmt } : chooseFormat(it.id, s, { ttsOk, micOk: micSupported() });
-  const fmt = keuze.fmt;
+  const zonderGokken = !s.settings.meerkeuze;
+  const fmt = zonderGokken ? (ZONDER_GOKKEN[keuze.fmt] || keuze.fmt) : keuze.fmt;
   const kaart = h('div', { class: 'kaart' });
   const kop = h('div', { class: 'kaart-kop' }, h('span', { class: 'soort' }, soortNaam[fmt] || 'Oefening'), h('span', {}, kopInfo(it)));
   const midden = h('div', { class: 'kaart-midden' });
   const onder = h('div', {});
   kaart.append(kop, midden, onder);
   card.append(kaart);
-  const ctx = { it, fmt, card, kaart, midden, onder, step, prevCard: s.cards[it.id] ? { ...s.cards[it.id] } : null };
+  const ctx = { it, fmt, card, kaart, midden, onder, step, zonderGokken, prevCard: s.cards[it.id] ? { ...s.cards[it.id] } : null };
 
   if (it.type === 'kana') {
     if (fmt === 'kana-mc' || fmt === 'contrast') {
@@ -315,6 +361,17 @@ function renderOefening(card, it, step) {
     } else if (fmt === 'kana-type') {
       midden.append(h('div', { class: 'kana-groot', lang: 'ja' }, it.kana));
       typen(ctx, { placeholder: 'Typ de klank in romaji', check: (v) => romajiMatches(it.romaji, v), juist: it.romaji, kana: false });
+    } else if (fmt === 'kana-bedenk') {
+      const naam = it.script === 'h' ? 'hiragana' : 'katakana';
+      midden.append(h('div', { class: 'vraag' }, `Hoe schrijf je dit in ${naam}?`), h('div', { class: 'romaji-groot', style: { fontSize: '3rem' } }, it.romaji));
+      bedenken(ctx, { hint: 'Bedenk het teken. Schrijf het met je vinger of op papier, en draai dan de kaart om.', antwoord: () => [h('div', { class: 'kana-groot', lang: 'ja' }, it.kana)] });
+    } else if (fmt === 'kana-hoor') {
+      const speel = () => speak(it.kana, { rate: 0.8 });
+      voorlaad(it.kana, { rate: 0.8 });
+      rit.speel = speel;
+      midden.append(h('div', { class: 'vraag' }, `Welke ${it.script === 'h' ? 'hiragana' : 'katakana'} hoor je?`), luisterKnop(speel, 'Nog een keer'));
+      setTimeout(speel, 200);
+      bedenken(ctx, { hint: 'Bedenk hoe het teken eruitziet, en draai dan de kaart om.', antwoord: () => [h('div', { class: 'kana-groot', lang: 'ja' }, it.kana), h('div', { class: 'romaji-groot' }, it.romaji)] });
     } else if (fmt === 'kana-reverse' || fmt === 'kana-listen') {
       if (fmt === 'kana-reverse') {
         midden.append(h('div', { class: 'vraag' }, `Welke ${it.script === 'h' ? 'hiragana' : 'katakana'} is dit?`), h('div', { class: 'romaji-groot', style: { fontSize: '3rem' } }, it.romaji));
@@ -334,6 +391,16 @@ function renderOefening(card, it, step) {
       midden.append(h('div', { class: 'woord-groot', lang: 'ja', html: wordHTML(it) }));
       const opts = shuffle([it, ...vocabDistractors(it, 3, s)]);
       keuzes(ctx, opts.map((v) => ({ label: v.nl, goed: v.id === it.id, sleutels: nlSleutels(v.nl) })));
+    } else if (fmt === 'vocab-bedenk') {
+      midden.append(h('div', { class: 'woord-groot', lang: 'ja', html: wordHTML(it) }));
+      bedenken(ctx, { hint: 'Wat betekent dit? Zeg het hardop of in je hoofd, en draai dan de kaart om.', antwoord: () => [h('div', { class: 'betekenis-groot' }, it.nl)], bijOmdraaien: () => speak(it.kana) });
+    } else if (fmt === 'vocab-hoor') {
+      const speel = () => speak(it.kana);
+      voorlaad(it.kana);
+      rit.speel = speel;
+      midden.append(h('div', { class: 'vraag' }, 'Wat betekent wat je hoort?'), luisterKnop(speel, 'Nog een keer'));
+      setTimeout(speel, 200);
+      bedenken(ctx, { hint: 'Bedenk wat het betekent, en draai dan de kaart om.', antwoord: () => [h('div', { class: 'woord-groot', lang: 'ja', html: wordHTML(it) }), h('div', { class: 'betekenis-groot' }, it.nl)] });
     } else if (fmt === 'vocab-listen') {
       const speel = () => speak(it.kana);
       voorlaad(it.kana);
@@ -441,6 +508,41 @@ function nlSleutels(nl) {
   return [...out];
 }
 
+// Eerst zelf bedenken, dan de kaart omdraaien en eerlijk zeggen of je het wist (zoals bij een flitskaart).
+// Zo haal je het antwoord echt uit je geheugen, in plaats van het te herkennen tussen vier keuzes.
+function bedenken(ctx, { hint, antwoord, bijOmdraaien }) {
+  const blok = h('div', { class: 'invoer-blok bedenk-blok' });
+  const omdraaien = () => {
+    if (rit.beantwoord || ctx.omgedraaid) return;
+    ctx.omgedraaid = true;
+    const ms = performance.now() - rit.t0; // denktijd tot het omdraaien
+    sfx.tap();
+    const opties = [
+      ['Wist ik niet', false, Rating.Again, 'is-nee'],
+      ['Met moeite', true, Rating.Hard, 'is-moeite'],
+      ['Wist ik', true, null, 'is-ja'],
+    ];
+    const knoppen = opties.map(([label, ok, grade, cls], i) => h('button', { type: 'button', class: 'keuze oordeel-knop ' + cls, onclick: (e) => {
+      if (rit.beantwoord) return;
+      knoppen.forEach((k) => { k.disabled = true; if (k !== e.currentTarget) k.classList.add('weg'); });
+      beantwoord(ctx, ok, { zelf: true, grade, ms, weetNiet: !ok, ezel: ctx.it.type === 'kana' });
+    } }, h('span', { class: 'nr', 'aria-hidden': 'true' }, String(i + 1)), label));
+    blok.replaceChildren(
+      h('div', { class: 'bedenk-antwoord', 'aria-live': 'polite' }, ...antwoord()),
+      h('p', { class: 'bedenk-vraag' }, 'Wist je het?'),
+      h('div', { class: 'keuzes bedenk-keuzes' }, ...knoppen));
+    rit.keuzeKnoppen = knoppen;
+    rit.onEnter = null;
+    bijOmdraaien?.();
+    setTimeout(() => knoppen[2].focus({ preventScroll: true }), 30);
+  };
+  const draaiKnop = knop(['Toon antwoord', h('span', { class: 'toets' }, 'Enter')], omdraaien, 'hoofd');
+  blok.append(h('p', { class: 'bedenk-hint' }, hint), h('div', { class: 'rij', style: { justifyContent: 'center' } }, draaiKnop));
+  ctx.kaart.insertBefore(blok, ctx.onder);
+  rit.onEnter = omdraaien;
+  setTimeout(() => draaiKnop.focus({ preventScroll: true }), 30);
+}
+
 // Typen (romaji of kana met live omzetting)
 function typen(ctx, { placeholder, check, juist, kana }) {
   const blok = h('div', { class: 'invoer-blok' });
@@ -502,13 +604,34 @@ function grammaticaOefening(ctx, idx) {
   if (ex.t === 'kies') {
     const zin = h('div', { class: 'zin-groot', lang: 'ja', html: rubyHTML(ex.q).replace('＿', '<span class="gat">　</span>') });
     midden.append(zin, h('div', { class: 'vraag-sub', style: { marginTop: '8px' } }, ex.nl));
-    const opts = shuffle(ex.opties.map((o, i) => ({ label: o, goed: i === ex.a })));
-    keuzes(ctx, opts.map((o) => ({ ...o, sleutels: jpSleutels(o.label), label: h('span', { lang: 'ja', class: 'jp', html: rubyHTML(o.label) }) })));
     ctx.naAntwoord = () => { const gat = zin.querySelector('.gat'); gat.innerHTML = ex.opties[ex.a] === '(niets)' ? '　' : rubyHTML(ex.opties[ex.a]); gat.classList.add('gevuld'); };
     ctx.juistTekst = ex.opties[ex.a];
+    ctx.ex = ex;
+    if (ctx.zonderGokken) {
+      const juist = plainJP(ex.opties[ex.a]);
+      if (ex.opties[ex.a] !== '(niets)' && jpSleutels(juist).length) {
+        // Zelf typen wat er op de lege plek hoort. は mag je als "wa" typen, を als "o" en へ als "e".
+        ctx.fmt = 'gram-typ';
+        const klank = { を: 'お', へ: 'え' };
+        typen(ctx, { placeholder: 'Typ wat er mist', check: (v) => kanaMatches(juist, v) || klank[juist] === normKana(v), juist, kana: true });
+      } else {
+        ctx.fmt = 'gram-bedenk';
+        bedenken(ctx, { hint: 'Bedenk wat er op de lege plek hoort, en draai dan de kaart om.', antwoord: () => [h('div', { class: 'zin-groot', lang: 'ja', html: ex.opties[ex.a] === '(niets)' ? 'Niets: de plek blijft leeg.' : rubyHTML(ex.opties[ex.a]) })], bijOmdraaien: ctx.naAntwoord });
+      }
+      return;
+    }
+    const opts = shuffle(ex.opties.map((o, i) => ({ label: o, goed: i === ex.a })));
+    keuzes(ctx, opts.map((o) => ({ ...o, sleutels: jpSleutels(o.label), label: h('span', { lang: 'ja', class: 'jp', html: rubyHTML(o.label) }) })));
   } else if (ex.t === 'bet') {
     midden.append(h('div', { class: 'zin-groot', lang: 'ja', html: rubyHTML(ex.jp) }));
     if (ttsSupported()) { const sp = () => speak(readingJP(ex.jp)); rit.speel = sp; midden.append(luisterKnop(sp)); }
+    if (ctx.zonderGokken) {
+      ctx.fmt = 'gram-bedenk';
+      ctx.juistTekst = ex.opties[ex.a];
+      ctx.ex = ex;
+      bedenken(ctx, { hint: 'Wat betekent deze zin? Zeg het in je eigen woorden, en draai dan de kaart om.', antwoord: () => [h('div', { class: 'betekenis-groot', style: { fontSize: '1.4rem' } }, ex.opties[ex.a])] });
+      return;
+    }
     keuzes(ctx, shuffle(ex.opties.map((o, i) => ({ label: o, goed: i === ex.a, sleutels: nlSleutels(o) }))));
     ctx.juistTekst = ex.opties[ex.a];
   } else if (ex.t === 'zin') {
@@ -543,13 +666,13 @@ function grammaticaOefening(ctx, idx) {
 function beantwoord(ctx, ok, info = {}) {
   if (rit.beantwoord) return;
   rit.beantwoord = true;
-  const ms = performance.now() - rit.t0;
+  const ms = info.ms ?? (performance.now() - rit.t0);
   const { it, fmt, onder } = ctx;
   ok ? sfx.goed() : sfx.fout();
   bewaarGeschiedenis(1);
   const plek = stationVan(it.id);
   const voor = plek ? stationProgress(plek.sts[plek.idx].ids) : null;
-  recordAnswer({ id: it.id, fmt, ok, ms, given: info.gegeven, grade: info.weetNiet ? Rating.Again : null });
+  recordAnswer({ id: it.id, fmt, ok, ms, given: info.gegeven, grade: info.grade ?? (info.weetNiet ? Rating.Again : null) });
   ok ? rit.goed++ : rit.fout++;
   const stap = rit.steps[rit.i];
   if (plek) {
@@ -593,11 +716,18 @@ function beantwoord(ctx, ok, info = {}) {
     const pos = Math.min(rit.steps.length, rit.i + 1 + (ok ? 5 : 3) + Math.floor(Math.random() * 2));
     rit.steps.splice(pos, 0, { kind: 'ex', id: it.id });
   }
+  // Zelf beoordeeld en je wist het: het antwoord staat er al, dus meteen door naar de volgende vraag.
+  if (info.zelf && ok) {
+    rit.onEnter = null;
+    const undoBtn = rit.root.querySelector('.rit-voet .rij button'); if (undoBtn) undoBtn.disabled = false;
+    setTimeout(() => { if (rit && !rit.klaar && rit.root.isConnected && rit.beantwoord) volgende(); }, 380);
+    return;
+  }
 
   const fb = h('div', { class: 'terugkoppeling' + (ok ? '' : ' fout'), role: 'status' });
   fb.append(h('div', { class: 'oordeel' },
     h('span', { class: 'oordeel-stempel', 'aria-hidden': 'true' }, ok ? '正' : '誤'),
-    h('span', { class: 'oordeel-tekst' }, ok ? goedTekst(ms) : info.weetNiet ? 'Geen probleem, zo leer je het' : info.bijna ? 'Bijna goed' : 'Nog niet goed')));
+    h('span', { class: 'oordeel-tekst' }, ok ? goedTekst(ms) : info.zelf ? 'Goed dat je het eerlijk zegt, zo leer je het' : info.weetNiet ? 'Geen probleem, zo leer je het' : info.bijna ? 'Bijna goed' : 'Nog niet goed')));
 
   // Het juiste antwoord, altijd zichtbaar bij fout, en bij woorden ook bij goed.
   if (it.type === 'kana') {

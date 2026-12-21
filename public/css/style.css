@@ -102,13 +102,18 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .merk-nl { font-family: var(--f-fun); font-size: 1.35rem; letter-spacing: .03em; padding-top: 3px; }
 .merk-jp { font-family: var(--f-jp); font-weight: 700; font-size: .8rem; letter-spacing: .3em; color: var(--lijn-gram); margin-top: 1px; }
 .led {
+  display: flex; align-items: center; gap: 10px; cursor: pointer; text-align: left; line-height: 1.4;
   justify-self: start; min-width: 0; max-width: 420px; width: 100%;
   background: var(--paneel); color: var(--led); border-radius: 12px; border: var(--rand);
   font-family: var(--f-led); font-size: 1.05rem; padding: 5px 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
   box-shadow: inset 0 0 18px rgba(255, 212, 59, .14);
   text-shadow: 0 0 6px rgba(255, 212, 59, .6);
 }
-.led-tekst { display: inline-block; transition: opacity .4s; }
+.led-tekst { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: opacity .4s; }
+.led-pijl { flex: none; font-size: .7em; opacity: .75; transition: transform .2s var(--veer); }
+.led:hover .led-pijl, .led:focus-visible .led-pijl { transform: translateX(3px); opacity: 1; }
+.led:hover { box-shadow: inset 0 0 22px rgba(255, 212, 59, .26); }
+.led:active { transform: translateY(1px); }
 .led-tekst.uit { opacity: 0; }
 .hoofdnav { display: flex; gap: 4px; }
 .hoofdnav a {
@@ -279,10 +284,35 @@ a.bord:hover { transform: translate(-2px, -2px) rotate(-.5deg); box-shadow: 7px 
 .rit { max-width: 760px; margin: 0 auto; }
 .rit-balk { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--s3); margin-bottom: var(--s5); }
 .rit-balk strong { font-family: var(--f-fun); font-weight: 400; font-size: 1.15rem; letter-spacing: .03em; }
-.spoor { position: relative; height: 14px; background: var(--bord); border: 2px solid var(--inkt); border-radius: 99px; }
-.spoor .gereden { position: absolute; inset: 0 auto 0 0; background: var(--lijn); border-radius: 99px; transition: width .45s var(--veer); }
-.spoor .trein { position: absolute; top: 50%; width: 30px; height: 20px; margin-left: -15px; transform: translateY(-50%); background: var(--geleide); border: 2px solid var(--inkt); border-radius: 6px 10px 10px 6px; transition: left .45s var(--veer); }
-.spoor .trein::after { content: ''; position: absolute; right: 4px; top: 3px; width: 7px; height: 6px; background: var(--lijn-woord); border: 1.5px solid var(--inkt); border-radius: 2px; }
+/* Voortgang als spoor: ballast met dwarsliggers, een rail die kleurt waar je al reed, een treintje en een eindhalte. */
+.spoor { --tw: 112px; --eind: 20px; position: relative; height: 52px; }
+.spoor-bed {
+  position: absolute; left: 0; right: 0; bottom: 0; height: 9px; border-radius: 3px;
+  background:
+    repeating-linear-gradient(90deg, #8f7a63 0 4px, transparent 4px 11px) 0 2px / 100% 5px no-repeat,
+    #d9d6ea;
+  border: 2px solid var(--inkt);
+}
+.spoor-bed::before { content: ''; position: absolute; left: 0; right: 0; top: -2px; height: 3px; background: #9b98bd; }
+.spoor .gereden {
+  position: absolute; left: 0; bottom: 6px; height: 5px; border-radius: 3px; background: var(--lijn); border: 1.5px solid var(--inkt);
+  width: calc((100% - var(--tw) - var(--eind)) * var(--p) + var(--tw) * .5);
+  transition: width .6s cubic-bezier(.4, 0, .2, 1);
+}
+.spoor-eind { position: absolute; right: 0; bottom: 6px; width: var(--eind); }
+.spoor-eind svg { display: block; width: 100%; height: auto; }
+.spoor .trein {
+  position: absolute; bottom: 10px; width: var(--tw); left: calc((100% - var(--tw) - var(--eind)) * var(--p));
+  transition: left .6s cubic-bezier(.4, 0, .2, 1); filter: drop-shadow(0 2px 0 rgba(35, 32, 74, .18));
+}
+.spoor .trein svg { display: block; width: 100%; height: auto; overflow: visible; }
+.spoor .trein .tr-bak, .spoor .trein .tr-kop { animation: tr-schommel 1.6s ease-in-out infinite; transform-box: fill-box; transform-origin: 50% 100%; }
+.spoor .trein .tr-bak { animation-delay: -.8s; }
+@keyframes tr-schommel { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-.6px); } }
+@media (prefers-reduced-motion: reduce) {
+  .spoor .trein, .spoor .gereden { transition: none; }
+  .spoor .trein .tr-bak, .spoor .trein .tr-kop { animation: none; }
+}
 .teller { font-variant-numeric: tabular-nums; font-size: var(--t-s); font-weight: 700; color: var(--inkt-2); white-space: nowrap; }
 
 .kaart { background: var(--bord); border-radius: 20px; border: var(--rand); box-shadow: 6px 6px 0 var(--inkt); position: relative; overflow: hidden; }
@@ -713,7 +743,7 @@ body.kaart-open { overflow: hidden; }
 .reeks.groot { background: #ffc2d8; }
 .rit-balk { grid-template-columns: auto 1fr auto auto; }
 .spoor .trein.hup { animation: trein-hup .45s var(--veer); }
-@keyframes trein-hup { 40% { translate: 0 -9px; } }
+@keyframes trein-hup { 40% { translate: 0 -6px; } }
 
 /* Typen bij meerkeuze */
 .typ-regel { grid-column: 1 / -1; display: flex; align-items: center; justify-content: center; gap: var(--s2); min-height: 30px; font-size: var(--t-xs); color: var(--inkt-2); }
@@ -815,7 +845,8 @@ main { width: 100%; flex: 1 0 auto; }
 @keyframes zzz { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(6px); } }
 
 /* ---------- Rit: past op één scherm ---------- */
-.spoor { margin: 0 16px; } /* ruimte voor het treintje aan beide uiteinden, zodat het de titel niet overlapt */
+.spoor { margin: 0 4px; } /* het treintje blijft binnen het spoor, dus het overlapt de titel niet */
+@media (max-width: 720px) { .spoor { --tw: 80px; --eind: 15px; height: 40px; } }
 /* Tijdens een vraag is er niets anders te doen dan de vraag: skyline en onderbalk gaan weg. Uitstappen blijft onderaan de kaart. */
 body:has(.rit .kaart) .voet { display: none; }
 @media (max-width: 720px) {
@@ -987,7 +1018,9 @@ body:has(.rit .kaart) .voet { display: none; }
 .lastig-link span { font-size: var(--t-s); color: var(--inkt-2); }
 
 @media (max-width: 720px) {
-  .led { justify-self: stretch; max-width: none; text-align: center; }
+  /* Op de telefoon alleen het logo: dan krijgt het bord met de volgende halte de ruimte. */
+  .merk-tekst { display: none; }
+  .led { justify-self: stretch; max-width: none; font-size: 1rem; padding: 8px 12px 8px 14px; min-height: 44px; }
   .dag-strip { gap: var(--s2); }
   .dag-tegel { padding: var(--s2) var(--s2) var(--s2) calc(var(--s2) + 8px); box-shadow: 3px 3px 0 var(--inkt); }
   .dag-waarde { font-size: 1.5rem; }
@@ -1085,3 +1118,27 @@ body:has(.rit .kaart) .voet { display: none; }
 @keyframes kj-stempel { from { opacity: 0; transform: rotate(-14deg) scale(1.8); } to { opacity: 1; transform: rotate(-14deg) scale(1); } }
 @media (prefers-reduced-motion: reduce) { .rit-kaartje.is-nieuw, .rit-kaartje.is-nieuw .kj-gat, .rit-kaartje.is-nieuw .kj-stempel { animation: none; } }
 .grafiek h2::before { background: var(--lijn); }
+
+/* ---------- Zelf bedenken: eerst ophalen, dan de kaart omdraaien ---------- */
+.bedenk-blok { text-align: center; }
+.bedenk-hint { margin: 0 auto var(--s4); max-width: 34em; color: var(--inkt-2); font-weight: 600; font-size: var(--t-s); }
+.bedenk-antwoord {
+  margin: 0 auto var(--s3); padding: var(--s3) var(--s4); max-width: 30em;
+  background: #fffbe6; border: 2.5px dashed var(--inkt); border-radius: 14px;
+  animation: omdraai .35s var(--veer) both;
+}
+.bedenk-antwoord .kana-groot { font-size: clamp(3.5rem, 12vw, 5.5rem); }
+@keyframes omdraai { from { transform: perspective(600px) rotateX(-80deg); opacity: 0; } to { transform: none; opacity: 1; } }
+.bedenk-vraag { margin: 0 0 var(--s2); font-weight: 800; }
+.bedenk-keuzes { grid-template-columns: repeat(3, 1fr); padding: 0; }
+.oordeel-knop { text-align: center; padding-left: 40px; }
+.oordeel-knop.is-nee { background: #ffe0dd; }
+.oordeel-knop.is-moeite { background: #fff1c9; }
+.oordeel-knop.is-ja { background: #d6f5e5; }
+@media (max-width: 720px) {
+  .bedenk-keuzes { grid-template-columns: repeat(3, 1fr); gap: var(--s2); }
+  .oordeel-knop { padding: var(--s2) 6px; font-size: var(--t-s); }
+  .oordeel-knop .nr { display: none; }
+  .bedenk-hint { margin-bottom: var(--s3); }
+}
+@media (prefers-reduced-motion: reduce) { .bedenk-antwoord { animation: none; } }

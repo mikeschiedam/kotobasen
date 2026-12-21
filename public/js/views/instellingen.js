@@ -33,6 +33,8 @@ export function renderInstellingen(root) {
       segment([['gebalanceerd', 'Gebalanceerd'], ['kana', 'Kana eerst'], ['woorden', 'Woorden eerst']], st.focus, (v) => zet('focus', v, 'Voorkeur'))),
     rij('Furigana (leeshulp boven kanji)', 'Laat je de leeshulp weg, dan train je het lezen van kanji. "Bij aanwijzen" toont ze pas als je erover beweegt.',
       segment([['altijd', 'Altijd'], ['hover', 'Bij aanwijzen'], ['nooit', 'Nooit']], st.furigana, (v) => zet('furigana', v, 'Furigana'))),
+    rij('Antwoordkeuzes tonen', 'Uit (aanbevolen): je bedenkt eerst zelf het antwoord. Je typt het, of je draait de kaart om en zegt eerlijk of je het wist. Zo kun je niet gokken en leer je het echt. Aan: je kiest uit vier antwoorden, wat makkelijker is maar je minder laat onthouden.',
+      schakel(Boolean(st.meerkeuze), (v) => zet('meerkeuze', v, 'Antwoordkeuzes'))),
     rij('Kana in handschrift', 'Toont kana zoals ze met de hand geschreven worden. Sommige tekens (zoals さ, き, り) zien er dan anders uit, en dat is goed om te herkennen.',
       schakel(st.handschrift, (v) => zet('handschrift', v, 'Handschrift'))),
   ));

@@ -1,6 +1,6 @@
 // Opstarten, navigatie, kopbalk en ongedaan maken.
 import { initBackend, get, subscribe, onSync, getSyncStatus, undo, canUndo, peekUndo, hasBackend, getSession } from './store.js';
-import { nextNewItems, item } from './engine.js';
+import { nextNewItems, item, buildSession } from './engine.js';
 import { sfx } from './audio.js';
 import { toast } from './ui.js';
 import { renderVandaag } from './views/vandaag.js';
@@ -12,7 +12,7 @@ import { renderLes } from './views/les.js';
 import { renderLezen, renderMethode } from './views/lezen.js';
 import { renderPraten } from './views/praten.js';
 import { renderVoortgang } from './views/voortgang.js';
-import { isRitActief, ritUndo } from './views/rit.js';
+import { isRitActief, ritUndo, startRit } from './views/rit.js';
 
 const view = document.getElementById('view');
 
@@ -55,20 +55,23 @@ function applyBodyPrefs() {
   document.body.classList.add('furi-' + st.furigana);
 }
 
-// LED-display: wisselt tussen Japans en Nederlands, zoals op het perron.
+// LED-display: wisselt tussen Japans en Nederlands, zoals op het perron. Tik erop en je rijdt meteen naar die halte.
 let ledTimer = null;
+const haltenaam = (it) => it.type === 'kana' ? it.rowName : it.type === 'vocab' ? it.stationName : it.lesson.titel;
 function updateLED() {
   const el = document.querySelector('.led-tekst');
   if (!el) return;
   const s = get();
   const next = nextNewItems(1, s)[0];
+  const led = document.getElementById('led');
   let jp, nl;
-  if (!s.profile.onboarded) { jp = 'まもなく 発車します'; nl = matchMedia('(max-width: 720px)').matches ? 'Kies je start' : 'Kies hieronder waar je instapt'; }
+  if (!s.profile.onboarded) { jp = 'まもなく 発車します'; nl = matchMedia('(max-width: 720px)').matches ? 'Kies je start' : 'Kies hieronder waar je instapt'; led.title = 'Kies waar je instapt'; }
   else if (next) {
-    const it = item(next);
-    const naam = it.type === 'kana' ? it.rowName : it.type === 'vocab' ? it.stationName : it.lesson.titel;
-    jp = `次は ${naam}`; nl = `${matchMedia('(max-width: 720px)').matches ? 'Volgende' : 'Volgende halte'}: ${naam}`;
-  } else { jp = '終点です'; nl = 'Eindstation: alles geïntroduceerd'; }
+    const naam = haltenaam(item(next));
+    jp = `次は ${naam}`; nl = `Volgende halte: ${naam}`;
+    led.title = `Tik om meteen naar ${naam} te rijden`;
+  } else { jp = '終点です'; nl = 'Eindstation: alles geïntroduceerd'; led.title = 'Bekijk je lijnen'; }
+  led.setAttribute('aria-label', next && s.profile.onboarded ? `${nl}. Meteen beginnen.` : nl);
   const frames = [jp, nl];
   let i = 0;
   el.textContent = frames[0];
@@ -79,6 +82,24 @@ function updateLED() {
     setTimeout(() => { i = 1 - i; el.textContent = frames[i]; el.classList.remove('uit'); }, 400);
   }, 5000);
 }
+
+// Meteen naar de volgende halte: een rit met de nieuwe stof van dat station.
+document.getElementById('led').addEventListener('click', () => {
+  const s = get();
+  if (!s.profile.onboarded) { go('start'); return; }
+  if (isRitActief()) { toast('Je bent al onderweg. Maak deze rit eerst af of stap uit.'); return; }
+  const eerste = nextNewItems(1, s)[0];
+  if (!eerste) { go('lijnen'); return; }
+  const naam = haltenaam(item(eerste));
+  const ids = nextNewItems(40, s).filter((id) => haltenaam(item(id)) === naam).slice(0, 8);
+  sfx.tap();
+  const begin = () => startRit(view, buildSession({ ids }), { titel: naam, terug: 'vandaag' });
+  if (location.hash !== '#/vandaag') {
+    // Eerst naar Vandaag (zodat het menu klopt), daarna instappen.
+    window.addEventListener('hashchange', () => setTimeout(begin), { once: true });
+    location.hash = '#/vandaag';
+  } else { view.innerHTML = ''; begin(); }
+});
 
 function renderSync(st) {
   const b = document.getElementById('sync');

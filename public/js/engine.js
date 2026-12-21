@@ -135,7 +135,7 @@ export const hiraBasicDone = (s = get()) => HIRA_BASIC.every((id) => isIntroduce
 
 // ---------- Vaardigheidsmodel (Elo / Rasch) ----------
 // Kans op een goed antwoord = sigmoid(vaardigheid - moeilijkheid item + gemak van de oefenvorm).
-const FMT_EASE = { 'kana-mc': 1.2, 'kana-reverse': 0.7, 'kana-listen': 0.4, 'kana-type': 0, 'vocab-mc': 1.0, 'vocab-listen': 0.4, 'vocab-read': 0, 'vocab-prod': -0.8, 'vocab-speak': -0.4, 'gram-kies': 0.6, 'gram-bet': 0.7, 'gram-zin': -0.2, contrast: 0.5 };
+const FMT_EASE = { 'kana-mc': 1.2, 'kana-reverse': 0.7, 'kana-listen': 0.4, 'kana-type': 0, 'vocab-mc': 1.0, 'vocab-listen': 0.4, 'vocab-read': 0, 'vocab-prod': -0.8, 'vocab-speak': -0.4, 'gram-kies': 0.6, 'gram-bet': 0.7, 'gram-zin': -0.2, contrast: 0.5, 'kana-bedenk': 0.3, 'kana-hoor': 0.2, 'vocab-bedenk': 0.3, 'vocab-hoor': 0.1, 'gram-typ': 0.1, 'gram-bedenk': 0.4 };
 const sigmoid = (x) => 1 / (1 + Math.exp(-x));
 function itemB(id, s) {
   if (s.skill.b[id] != null) return s.skill.b[id];
@@ -245,7 +245,7 @@ export function autoGrade(id, fmt, ok, ms, s = get()) {
   if (!ok) return Rating.Again;
   const med = medianMs(fmt, s);
   if (ms > med * 2.3) return Rating.Hard;
-  const productive = ['kana-type', 'vocab-read', 'vocab-prod', 'vocab-speak', 'gram-zin'].includes(fmt);
+  const productive = ['kana-type', 'vocab-read', 'vocab-prod', 'vocab-speak', 'gram-zin', 'gram-typ'].includes(fmt);
   const c = s.cards[id];
   if (productive && ms < med * 0.55 && c && c.st === State.Review) return Rating.Easy;
   return Rating.Good;
