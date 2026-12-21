@@ -47,7 +47,7 @@ export function toonAankomst({ lijn, sts, idx, soort = 'bereikt' }) {
     const st = sts[idx];
     const vorige = sts[idx - 1], volgende = sts[idx + 1];
     const nog = sts.length - 1 - idx;
-    const code = lijn.code + String(idx + 1).padStart(2, '0');
+    const code = lijn.code + String(idx + 1);
     const titel = soort === 'eind' ? 'Eindstation!' : soort === 'stevig' ? 'Station stevig!' : 'Station bereikt!';
     const tekst = soort === 'eind' ? `Laatste stationstoets gehaald met 100%. Je hebt de hele ${lijn.naam} gereden.`
       : soort === 'stevig' ? `Alles van ${st.naam} zit nu stevig in je geheugen. Het station krijgt een gouden ster op de kaart.`

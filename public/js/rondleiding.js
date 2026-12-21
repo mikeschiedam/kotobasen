@@ -25,7 +25,7 @@ const DIA = [
   },
   {
     titel: 'Pas verder bij 100%',
-    tekst: 'Heb je alles van een station gezien, dan volgt een korte stationstoets. Alles goed? Dan rijd je het station binnen en gaat het volgende open.',
+    tekst: 'Je oefent alles elke kant op: zien en kiezen, horen en kiezen, zelf typen. Daarna volgt een stationstoets. Alles goed? Dan gaat het volgende station open.',
     beeld: `<svg viewBox="0 0 220 120"><rect x="40" y="16" width="140" height="62" rx="10" fill="#fff" stroke="#23204a" stroke-width="4"/>
       <text x="110" y="54" text-anchor="middle" font-family="var(--f-jp)" font-size="26" fill="#23204a">か-rij</text>
       <rect x="40" y="66" width="140" height="12" fill="var(--lijn-hira)" stroke="#23204a" stroke-width="4"/>

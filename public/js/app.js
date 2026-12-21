@@ -1,7 +1,8 @@
 // Opstarten, navigatie, kopbalk en ongedaan maken.
 import { initBackend, get, subscribe, onSync, getSyncStatus, undo, canUndo, peekUndo, hasBackend, getSession } from './store.js';
-import { nextNewItems, item } from './engine.js';
-import { sfx } from './audio.js';
+import { nextNewItems, item, zetGeluid } from './engine.js';
+import { sfx, ttsSupported, hasJapaneseVoice } from './audio.js';
+zetGeluid(() => ttsSupported() && hasJapaneseVoice());
 import { toast } from './ui.js';
 import { renderVandaag } from './views/vandaag.js';
 import { renderLijnen } from './views/lijnen.js';

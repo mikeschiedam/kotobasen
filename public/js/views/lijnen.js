@@ -35,7 +35,8 @@ export function renderLijnen(root, [lijnId = 'hira', stationId] = []) {
     const info = statusTekst(status[i], p, lijn, st, i, sts, s);
     return h('li', {}, h('button', { type: 'button', class: 'station-knop is-' + status[i], 'aria-current': String(st === gekozen), onclick: () => { if (matchMedia('(max-width: 900px)').matches) naarDetail = true; naar(`lijnen/${lijn.id}/${encodeURIComponent(st.id)}`); } },
       code(lijn.code, i + 1, lijn.kleur),
-      h('span', {}, h('span', { class: 'station-naam', lang: lijn.id === 'gram' ? 'ja' : null }, st.naam), h('span', { class: 'station-info' }, info))));
+      h('span', {}, h('span', { class: 'station-naam', lang: lijn.id === 'gram' ? 'ja' : null }, st.naam), info ? h('span', { class: 'station-info' }, info) : null),
+      status[i] === 'behaald' || status[i] === 'stevig' ? h('span', { class: 'station-vink', title: status[i] === 'stevig' ? 'Behaald en stevig' : 'Behaald', html: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' }) : null));
   }));
 
   const detail = stationDetail(root, lijn, gekozen, sts.indexOf(gekozen), sts, s, status[sts.indexOf(gekozen)]);
@@ -45,9 +46,8 @@ export function renderLijnen(root, [lijnId = 'hira', stationId] = []) {
 
 const STATUS_LABEL = { dicht: 'Dicht', open: 'Open', leren: 'Bezig', toets: 'Toets klaar', behaald: 'Behaald', stevig: 'Stevig' };
 function statusTekst(st, p, lijn, station, i, sts, s) {
-  if (st === 'stevig') return 'Behaald en stevig in je geheugen';
-  if (st === 'behaald') return 'Behaald, wordt nog herhaald';
-  if (st === 'toets') return 'Alles geleerd, doe de toets';
+  if (st === 'stevig' || st === 'behaald') return '';
+  if (st === 'toets') return 'Toets klaar';
   if (st === 'leren') return `${p.started} van ${p.total} geleerd`;
   if (st === 'open') return 'Klaar om te leren';
   // Alleen het eerste dichte station krijgt de reden; de rest is gewoon dicht.
@@ -67,14 +67,12 @@ function slotReden(lijnId, st, s, vorige) {
 
 function stationDetail(root, lijn, st, idx, sts, s, status) {
   const p = stationProgress(st.ids, s);
-  const vorige = sts[idx - 1], volgende = sts[idx + 1];
-  const bord = h('section', { class: 'bord stationsbord', 'aria-live': 'polite' },
-    h('div', { class: 'stationsbord-kop' },
-      h('div', { class: 'jp', lang: 'ja' }, st.naam),
-      h('div', { class: 'nl' }, `${lijn.code}${String(idx + 1).padStart(2, '0')}${st.sub ? ' · ' + st.sub : ''}`),
+  // Compact: code, naam en status op één regel; daaronder de stof en wat je kunt doen.
+  const bord = h('section', { class: 'bord stationsbord is-compact', 'aria-live': 'polite', style: { '--lijn': lijn.kleur } },
+    h('div', { class: 'sb-kop' },
+      code(lijn.code, idx + 1, status === 'dicht' ? 'var(--lijnkl)' : lijn.kleur),
+      h('div', { class: 'sb-titel' }, h('div', { class: 'jp sb-naam', lang: 'ja' }, st.naam), st.sub ? h('div', { class: 'sb-sub' }, st.sub) : null),
       h('span', { class: 'status-pil is-' + status }, STATUS_LABEL[status])),
-    h('div', { class: 'streep' }),
-    h('div', { class: 'stationsbord-buren' }, h('span', {}, vorige ? `← ${vorige.naam}` : ''), h('span', {}, volgende ? `${volgende.naam} →` : 'Eindstation')),
   );
   const inhoud = h('div', { class: 'stationsbord-inhoud' });
   bord.append(inhoud);
@@ -88,7 +86,7 @@ function stationDetail(root, lijn, st, idx, sts, s, status) {
     inhoud.append(h('div', { class: 'kana-raster' }, st.ids.map((id) => {
       const it = item(id); const c = s.cards[id];
       const r = c?.reps ? currentR(c) : 0;
-      return h('button', { type: 'button', class: 'kana-vak', title: c?.reps ? `Kans dat je het nu weet: ${Math.round(r * 100)}%` : 'Nog niet geleerd', onclick: () => speak(it.kana), style: { cursor: 'pointer' } },
+      return h('button', { type: 'button', class: 'kana-vak' + (c?.reps ? ' is-geleerd' : ' is-nieuw'), title: c?.reps ? `Kans dat je het nu weet: ${Math.round(r * 100)}%` : 'Nog niet geleerd', 'aria-label': `${it.kana}, ${it.romaji}${c?.reps ? '' : ', nog niet geleerd'}`, onclick: () => speak(it.kana) },
         h('span', { class: 'k', lang: 'ja' }, it.kana), h('span', { class: 'r' }, it.romaji),
         c?.reps ? h('span', { class: 'sterk', style: { width: Math.round(Math.min(1, c.s / 21) * 100) + '%' } }) : null);
     })));
@@ -96,7 +94,7 @@ function stationDetail(root, lijn, st, idx, sts, s, status) {
     inhoud.append(h('ul', { class: 'woordlijst' }, st.ids.map((id) => {
       const it = item(id); const c = s.cards[id];
       const klaar = vocabReady(it, s);
-      return h('li', {}, h('span', {}, h('span', { class: 'jp', lang: 'ja', html: wordHTML(it) }), ' ', h('span', { class: 'zacht' }, it.nl)),
+      return h('li', { class: c?.reps ? 'is-geleerd' : 'is-nieuw' }, h('span', {}, h('span', { class: 'jp', lang: 'ja', html: wordHTML(it) }), ' ', h('span', { class: 'zacht' }, it.nl)),
         h('span', { class: 'pct' }, c?.reps ? Math.round(currentR(c) * 100) + '%' : klaar ? 'nieuw' : 'kana eerst'));
     })));
   } else {
@@ -104,8 +102,9 @@ function stationDetail(root, lijn, st, idx, sts, s, status) {
     inhoud.append(h('p', {}, g.uitleg[0].replace(/<\/?b>/g, '').replace(/\[[^\]]+\]/g, '')));
   }
 
-  inhoud.append(h('div', { class: 'station-meter', title: 'Geleerd en stevigheid' }, h('span', { class: 'geleerd', style: { width: (p.started / p.total) * 100 + '%' } }), h('span', { class: 'stevig', style: { width: p.mastery * 100 + '%' } })),
-    h('p', { class: 'klein-tekst zacht' }, `${p.started}/${p.total} geleerd · ${Math.round(p.mastery * 100)}% stevig`));
+  if (status !== 'dicht') inhoud.append(h('div', { class: 'sb-meter' },
+    h('div', { class: 'station-meter', 'aria-hidden': 'true' }, h('span', { class: 'geleerd', style: { width: (p.started / p.total) * 100 + '%' } }), h('span', { class: 'stevig', style: { width: p.mastery * 100 + '%' } })),
+    h('span', {}, `${p.started} van ${p.total} geleerd`)));
 
   const acties = h('div', { class: 'rij' });
   const terug = 'lijnen/' + lijn.id;

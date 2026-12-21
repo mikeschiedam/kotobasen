@@ -7,8 +7,8 @@ Het ontwerp volgt een Japans spoorwegnet: elk leerpad is een lijn, elke les een 
 **Zo leer je in de app:**
 
 1. **Leren.** Een nieuw teken, woord of grammaticapunt krijg je eerst te zien (naambord, uitspraak, ezelsbruggetje).
-2. **Meteen ophalen.** In dezelfde rit komt het een paar keer terug, steeds na een paar andere vragen. Fout? Dan sneller terug.
-3. **Stationstoets.** Heb je alles van een station gezien, dan volgt aan het eind van de rit een korte toets in een vorm waarbij je niet kunt gokken. Pas bij 100% is het station behaald: dan rijdt de trein het perron op en gaat het volgende station open. Niet gehaald? Je oefent wat fout ging en doet de toets opnieuw, nu of in een volgende rit.
+2. **De leertrap: elke kant op.** In dezelfde rit moet je elk nieuw item in vier richtingen één keer goed hebben, steeds met een paar andere vragen ertussen: het teken zien en de klank kiezen, de klank horen en het teken kiezen, de klank zien en het teken kiezen, en het teken zien en de klank zelf typen. Bij woorden: Japans naar betekenis, luisteren, betekenis naar het Japanse woord, en zelf typen. Fout? Dan komt dezelfde trede snel terug. Zonder Japanse stem valt de luistertrede weg.
+3. **Stationstoets.** Heb je alles van een station gezien, dan volgt aan het eind van de rit een toets: elk item twee keer, in twee richtingen (bij kana: horen en het teken kiezen, en het teken zien en de klank typen). Pas bij 100% is het station behaald: dan rijdt de trein het perron op en gaat het volgende station open. Niet gehaald? Je oefent wat fout ging en doet de toets opnieuw, nu of in een volgende rit.
 4. **Herhalen over dagen en weken.** Alles wat je leerde, komt terug vlak voordat je het vergeet (FSRS): eerst na een dag, dan na een paar dagen, dan na weken. Elke rit begint met die herhalingen; nieuwe stof komt er in kleine porties tussendoor.
 5. **Stevig.** Weet je een station na weken nog, dan krijgt het de status Stevig.
 
