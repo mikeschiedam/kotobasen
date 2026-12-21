@@ -30,7 +30,7 @@ export function renderLijnen(root, [lijnId = 'hira', stationId] = []) {
     const p = stationProgress(st.ids, s);
     const open = stationOpen(lijn.id, st, s);
     const info = !open ? slotReden(lijn.id, st, s) : p.started === 0 ? 'Nog niet begonnen' : p.started < p.total ? `${p.started} van ${p.total} geleerd` : p.mastery > 0.8 ? 'Stevig in je geheugen' : 'Alles geleerd, nog aan het vastzetten';
-    return h('li', {}, h('button', { type: 'button', class: 'station-knop' + (open ? '' : ' dicht'), 'aria-current': String(st === gekozen), onclick: () => { naar(`lijnen/${lijn.id}/${encodeURIComponent(st.id)}`); } },
+    return h('li', {}, h('button', { type: 'button', class: 'station-knop' + (open ? '' : ' dicht'), 'aria-current': String(st === gekozen), onclick: () => { if (matchMedia('(max-width: 900px)').matches) naarDetail = true; naar(`lijnen/${lijn.id}/${encodeURIComponent(st.id)}`); } },
       code(lijn.code, i + 1, lijn.kleur),
       h('span', {}, h('span', { class: 'station-naam', lang: lijn.id === 'gram' ? 'ja' : null }, st.naam), h('span', { class: 'station-info' }, info))));
   }));

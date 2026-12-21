@@ -813,3 +813,29 @@ main { width: 100%; flex: 1 0 auto; }
 .vb-zzz i:nth-child(3) { animation-delay: 1s; font-size: 1.3em; }
 @keyframes zzz-b { 0%, 100% { opacity: .25; transform: translateY(4px); } 50% { opacity: 1; transform: translateY(-4px); } }
 @keyframes zzz { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(6px); } }
+
+/* ---------- Rit: past op één scherm ---------- */
+.spoor { margin: 0 16px; } /* ruimte voor het treintje aan beide uiteinden, zodat het de titel niet overlapt */
+/* Tijdens een vraag is er niets anders te doen dan de vraag: skyline en onderbalk gaan weg. Uitstappen blijft onderaan de kaart. */
+body:has(.rit .kaart) .voet { display: none; }
+@media (max-width: 720px) {
+  body:has(.rit .kaart) .hoofdnav { display: none; }
+  body:has(.rit .kaart) main { padding-bottom: var(--s5); }
+  .rit-balk { margin-bottom: var(--s3); }
+  .rit .kana-groot { font-size: clamp(4.5rem, 24vw, 6.5rem); }
+  .rit .kaart-midden { padding-top: var(--s4); padding-bottom: var(--s3); }
+  .rit .keuze { min-height: 54px; padding-top: var(--s2); padding-bottom: var(--s2); }
+  .rit .keuze.weetniet { min-height: 42px; }
+  .rit .keuzes { gap: var(--s2); }
+}
+
+/* Smal scherm: eerst de uitleg van het gekozen station, daaronder de lange lijst. Zo hoef je niet langs 18 stations te scrollen. */
+@media (max-width: 900px) { .lijn-layout > :last-child { order: -1; } }
+/* De legenda onder de kaart mag op een smal scherm uitleg afbreken in plaats van afkappen */
+@media (max-width: 720px) { .sk-leg-tekst > span { white-space: normal; } }
+
+/* Lastige punten op een smal scherm: het teken links, de tekst ernaast en de knop eronder (anders blijft er één woord per regel over). */
+@media (max-width: 720px) {
+  .lastig-lijst li { grid-template-columns: 60px 1fr; gap: var(--s2) var(--s3); }
+  .lastig-lijst li > :nth-child(n+3) { grid-column: 2; justify-self: start; }
+}

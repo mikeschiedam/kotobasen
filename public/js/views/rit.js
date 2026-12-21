@@ -80,6 +80,7 @@ function render() {
   wrap.append(card);
   wrap.append(voet());
   root.append(wrap);
+  window.scrollTo(0, 0); // elke nieuwe vraag begint bovenaan, ook als je bij de uitleg naar beneden was gescrold
   rit.t0 = performance.now();
   if (step.kind === 'intro') renderIntro(card, it);
   else if (step.kind === 'contrast') renderContrast(card, it, step.other);
