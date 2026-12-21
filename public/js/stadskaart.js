@@ -1,6 +1,6 @@
 // De stadskaart: een getekende kaart van een Japanse stad (geïnspireerd op Tokio) met jouw vier lijnen.
 // Elke lijn heeft een treintje dat op jouw huidige station staat. Is er sinds je laatste bezoek iets bijgekomen,
-// dan rijdt het treintje er zichtbaar naartoe. Gebouwen staan rechtop als een pop-upboek (3D).
+// dan rijdt het treintje er zichtbaar naartoe. De kaart is plat (2D): stratenblokken per wijk, water, parken en bezienswaardigheden.
 import { LINES, stations, stationProgress, domainOf, item } from './engine.js';
 import { h } from './ui.js';
 
@@ -58,9 +58,9 @@ function stationPos(lijnId, n) {
   return Array.from({ length: n }, (_, i) => (n > 1 ? (g.total * i) / (n - 1) : 0));
 }
 
-// Water en groen (ook gebruikt om te bepalen waar geen huizen staan).
+// Water en groen.
 const BAAI = 'M1030 1010 C1070 900 1170 845 1290 825 C1400 808 1470 740 1515 650 C1545 590 1580 560 1610 555 L1610 1010 Z';
-const BAAI_POLY = (() => { // grove veelhoek van de baai voor de huizen-test
+const BAAI_POLY = (() => { // grove veelhoek van de baai, zodat er geen stratenblokken in het water komen
   const out = []; const c = [[1030, 1010], [1070, 900], [1170, 845], [1290, 825], [1400, 808], [1470, 740], [1515, 650], [1545, 590], [1580, 560], [1610, 555], [1610, 1010]];
   for (const p of c) out.push(p); return out;
 })();
@@ -81,14 +81,10 @@ function inPoly(x, y, poly) {
   }
   return inside;
 }
-function afstand(geo, x, y) { let m = Infinity; for (const [px, py] of geo.pts) { const d = (px - x) ** 2 + (py - y) ** 2; if (d < m) m = d; } return Math.sqrt(m); }
-// Dichte versie van een route, zodat de afstandstest ook tussen twee punten klopt.
-function dicht(geo, stap = 8) { const pts = []; for (let L = 0; L <= geo.total; L += stap) { const p = op(geo, L); pts.push([p.x, p.y]); } return { pts }; }
-
 // Vaste willekeur, zodat de stad er elke keer hetzelfde uitziet.
 function rng(seed) { return () => { seed = (seed * 1664525 + 1013904223) % 4294967296; return seed / 4294967296; }; }
 
-// ---------- Pop-ups: gebouwen die rechtop staan ----------
+// ---------- Bezienswaardigheden (platte tekeningen) ----------
 const POP = {
   berg: `<svg viewBox="0 0 220 130"><path d="M8 126 88 24h44l80 102z" fill="#7f8fe6" stroke="${INKT}" stroke-width="5" stroke-linejoin="round"/><path d="M88 24h44l22 28-14-6-12 12-10-12-12 12-10-12-14 8z" fill="#fff" stroke="${INKT}" stroke-width="5" stroke-linejoin="round"/><path d="M150 10c8-10 26-8 28 4 12-2 18 12 8 16h-40c-10-2-8-18 4-20z" fill="#fff" stroke="${INKT}" stroke-width="4"/></svg>`,
   kasteel: `<svg viewBox="0 0 130 140"><path d="M14 136l8-34h86l8 34z" fill="#b9b6d6" stroke="${INKT}" stroke-width="4" stroke-linejoin="round"/><path d="M28 102V80h74v22z" fill="#fff" stroke="${INKT}" stroke-width="4"/><path d="M12 84c18-4 30-14 36-22h34c6 8 18 18 36 22z" fill="#2f9d93" stroke="${INKT}" stroke-width="4" stroke-linejoin="round"/><path d="M40 62V44h50v18z" fill="#fff" stroke="${INKT}" stroke-width="4"/><path d="M26 48c14-4 24-12 28-20h22c4 8 14 16 28 20z" fill="#2f9d93" stroke="${INKT}" stroke-width="4" stroke-linejoin="round"/><path d="M50 30V18h30v12z" fill="#fff" stroke="${INKT}" stroke-width="4"/><path d="M40 20c10-2 16-8 20-14h10c4 6 10 12 20 14z" fill="#2f9d93" stroke="${INKT}" stroke-width="4" stroke-linejoin="round"/><circle cx="65" cy="4" r="4" fill="#ffd43b" stroke="${INKT}" stroke-width="2"/><path d="M58 102V90h14v12z" fill="${INKT}"/></svg>`,
@@ -102,48 +98,53 @@ const POP = {
 };
 
 // ---------- Opbouw ----------
-let cacheStad = null; // statische stad (water, straten, huizen) maar één keer berekenen
+// Wijken: elke wijk heeft een eigen zachte kleur voor de stratenblokken. Een blok krijgt de kleur van de dichtstbijzijnde wijk.
+const WIJKEN = [
+  { x: 600, y: 430, kl: '#ebe5d6' },   // kasteelwijk: warm zand
+  { x: 1340, y: 270, kl: '#e6e5f2' },  // tempelwijk: lavendel
+  { x: 880, y: 140, kl: '#e6e5f2' },   // noordwijk: lavendel
+  { x: 230, y: 470, kl: '#e0e8f2' },   // westwijk: lichtblauw
+  { x: 1000, y: 560, kl: '#e0e8f2' },  // centrum: lichtblauw
+  { x: 560, y: 830, kl: '#e0eadd' },   // zuidwijk: saliegroen
+];
+const WATER = '#a6d9f0', WATER_LICHT = '#cdeefa', GROEN = '#bfe3b0', GROEN_DONKER = '#a5d494', ZAND = '#f6e7b0';
+const wijkKleur = (x, y) => WIJKEN.reduce((m, w) => { const d = (w.x - x) ** 2 + (w.y - y) ** 2; return d < m.d ? { d, kl: w.kl } : m; }, { d: Infinity, kl: '#e8ecf4' }).kl;
+
+let cacheStad = null; // statische stad: maar één keer berekenen
 function stadSVG() {
   if (cacheStad) return cacheStad;
-  const r = rng(7);
-  const lijnenDicht = Object.values(ROUTES).map((g) => dicht(g));
-  const rivierD = dicht(RIVIER), kanaalD = dicht(KANAAL);
-  const huizen = [];
-  const daken = ['#ffd7e4', '#ffe9b8', '#d9e4ff', '#e6dcff', '#ffffff', '#cdeedd', '#ffd0c2'];
-  const VRIJ = [[105, 100, 105], [600, 430, 125], [320, 330, 120], [1340, 250, 100], [230, 560, 90], [1045, 820, 60], [1330, 740, 80], [380, 940, 120]];
-  for (let gy = 18; gy < HGT - 10; gy += 26) {
-    for (let gx = 14; gx < W - 10; gx += 26) {
-      if ((Math.floor(gx / 26) % 4 === 3) || (Math.floor(gy / 26) % 3 === 2)) continue; // straten
-      if (r() < 0.32) continue;
-      const x = gx + r() * 4, y = gy + r() * 4;
-      if (inPoly(x, y, BAAI_POLY)) continue;
-      if (afstand(rivierD, x, y) < 34 || afstand(kanaalD, x, y) < 24) continue;
-      if (PARKEN.some((p) => ((x - p.x) / (p.rx + 22)) ** 2 + ((y - p.y) / (p.ry + 22)) ** 2 < 1)) continue;
-      if (VRIJ.some(([vx, vy, vr]) => Math.hypot(x - vx, y - vy) < vr)) continue;
-      if (lijnenDicht.some((g) => afstand(g, x, y) < 20)) continue;
-      const w = 11 + r() * 9, hh = 10 + r() * 9;
-      huizen.push(`<rect x="${(x - w / 2).toFixed(1)}" y="${(y - hh / 2).toFixed(1)}" width="${w.toFixed(1)}" height="${hh.toFixed(1)}" rx="2.5" fill="${daken[Math.floor(r() * daken.length)]}"/>`);
+  // Stratenblokken op een vast raster, met wisselende breedtes en hoogtes (dus geen willekeur): zo ontstaat een stadsplattegrond.
+  const KOLOMMEN = [84, 54, 100, 66, 90, 58, 74], RIJEN = [62, 88, 54, 76, 94, 58], STRAAT = 14;
+  let blokken = '';
+  const blok = (x, y, w, hh) => {
+    if (inPoly(x + w / 2, y + hh / 2, BAAI_POLY)) return;
+    blokken += `<rect x="${x}" y="${y}" width="${w}" height="${hh}" rx="7" fill="${wijkKleur(x + w / 2, y + hh / 2)}"/>`;
+  };
+  for (let y = 12, ri = 0; y < HGT; ri++) {
+    const hh = RIJEN[ri % RIJEN.length];
+    for (let x = 12, ci = 0; x < W; ci++) {
+      const w = KOLOMMEN[ci % KOLOMMEN.length];
+      if (w >= 84 && (ri + ci) % 3 === 0) { const half = (w - STRAAT) / 2; blok(x, y, half, hh); blok(x + half + STRAAT, y, half, hh); } // brede blokken in tweeën
+      else blok(x, y, w, hh);
+      x += w + STRAAT;
     }
+    y += hh + STRAAT;
   }
-  // Grote wegen
+  // Hoofdwegen: wit met een gele kern
   const wegen = ['M0 470 H1600', 'M0 150 C400 170 800 120 1600 140', 'M760 0 V1000', 'M0 900 C300 880 500 960 1000 940', 'M1380 0 C1360 300 1420 520 1380 640'];
-  const golfjes = Array.from({ length: 26 }, () => { const x = 1080 + r() * 520, y = 690 + r() * 300; return inPoly(x, y, BAAI_POLY) && inPoly(x + 18, y, BAAI_POLY) ? `<path d="M${x.toFixed(0)} ${y.toFixed(0)}q5-5 10 0t10 0"/>` : ''; }).join('');
   cacheStad = `
-  <defs>
-    <pattern id="sk-straat" width="104" height="78" patternUnits="userSpaceOnUse"><rect width="104" height="78" fill="#e9f3d6"/><path d="M0 0H104M0 0V78" stroke="#fff" stroke-width="7"/></pattern>
-    <pattern id="sk-gras" width="16" height="16" patternUnits="userSpaceOnUse"><rect width="16" height="16" fill="#9bd88f"/><circle cx="4" cy="4" r="1.6" fill="#7cc66e"/><circle cx="12" cy="11" r="1.6" fill="#7cc66e"/></pattern>
-    <pattern id="sk-water" width="40" height="22" patternUnits="userSpaceOnUse"><rect width="40" height="22" fill="#8fd3f0"/><path d="M2 12q5-5 10 0t10 0" stroke="#bfe8f8" stroke-width="2.5" fill="none"/></pattern>
-  </defs>
-  <rect width="${W}" height="${HGT}" fill="url(#sk-straat)"/>
-  <g fill="none" stroke="#fff" stroke-linecap="round">${wegen.map((d) => `<path d="${d}" stroke-width="16"/><path d="${d}" stroke="#ffe9a6" stroke-width="6" stroke-dasharray="1 0"/>`).join('')}</g>
-  <g stroke="${INKT}" stroke-width="1.6" opacity=".95">${huizen.join('')}</g>
-  ${PARKEN.filter((p) => !p.eiland).map((p) => `${p.gracht ? `<ellipse cx="${p.x}" cy="${p.y}" rx="${p.rx + 20}" ry="${p.ry + 18}" fill="url(#sk-water)" stroke="${INKT}" stroke-width="3"/>` : ''}<ellipse cx="${p.x}" cy="${p.y}" rx="${p.rx}" ry="${p.ry}" fill="url(#sk-gras)" stroke="${INKT}" stroke-width="3"/>`).join('')}
-  <path d="${KANAAL.d}" fill="none" stroke="${INKT}" stroke-width="30" stroke-linecap="round"/><path d="${KANAAL.d}" fill="none" stroke="#8fd3f0" stroke-width="23" stroke-linecap="round"/>
-  <path d="${RIVIER.d}" fill="none" stroke="${INKT}" stroke-width="46" stroke-linecap="round"/><path d="${RIVIER.d}" fill="none" stroke="#8fd3f0" stroke-width="39" stroke-linecap="round"/>
-  <path d="${BAAI}" fill="url(#sk-water)" stroke="${INKT}" stroke-width="4"/>
-  <g fill="none" stroke="#fff" stroke-width="2.5" stroke-linecap="round" opacity=".8">${golfjes}</g>
-  <ellipse cx="1500" cy="875" rx="82" ry="46" fill="#f6e7b0" stroke="${INKT}" stroke-width="4"/><ellipse cx="1500" cy="870" rx="58" ry="28" fill="url(#sk-gras)" stroke="${INKT}" stroke-width="2.5"/>
-  <ellipse cx="1260" cy="960" rx="40" ry="20" fill="#f6e7b0" stroke="${INKT}" stroke-width="3"/>
+  <defs><clipPath id="sk-baai-clip"><path d="${BAAI}"/></clipPath></defs>
+  <rect width="${W}" height="${HGT}" fill="#fafbfd"/>
+  <g>${blokken}</g>
+  <g fill="none" stroke-linecap="round">${wegen.map((d) => `<path d="${d}" stroke="#fff" stroke-width="22"/><path d="${d}" stroke="#ffe08a" stroke-width="8"/>`).join('')}</g>
+  ${PARKEN.filter((p) => !p.eiland).map((p) => `${p.gracht ? `<ellipse cx="${p.x}" cy="${p.y}" rx="${p.rx + 20}" ry="${p.ry + 18}" fill="${WATER}" stroke="${INKT}" stroke-width="3"/>` : ''}<ellipse cx="${p.x}" cy="${p.y}" rx="${p.rx}" ry="${p.ry}" fill="${GROEN}" stroke="${INKT}" stroke-width="3"/>`).join('')}
+  <path d="${KANAAL.d}" fill="none" stroke="${INKT}" stroke-width="30" stroke-linecap="round"/><path d="${KANAAL.d}" fill="none" stroke="${WATER}" stroke-width="23" stroke-linecap="round"/><path d="${KANAAL.d}" fill="none" stroke="${WATER_LICHT}" stroke-width="7" stroke-linecap="round"/>
+  <path d="${RIVIER.d}" fill="none" stroke="${INKT}" stroke-width="46" stroke-linecap="round"/><path d="${RIVIER.d}" fill="none" stroke="${WATER}" stroke-width="39" stroke-linecap="round"/><path d="${RIVIER.d}" fill="none" stroke="${WATER_LICHT}" stroke-width="10" stroke-linecap="round"/>
+  <path d="${BAAI}" fill="${WATER}"/>
+  <path d="${BAAI}" fill="none" stroke="${WATER_LICHT}" stroke-width="34" clip-path="url(#sk-baai-clip)"/>
+  <path d="${BAAI}" fill="none" stroke="${INKT}" stroke-width="4"/>
+  <ellipse cx="1500" cy="875" rx="82" ry="46" fill="${ZAND}" stroke="${INKT}" stroke-width="4"/><ellipse cx="1500" cy="870" rx="58" ry="28" fill="${GROEN}" stroke="${INKT}" stroke-width="2.5"/>
+  <ellipse cx="1260" cy="960" rx="40" ry="20" fill="${ZAND}" stroke="${INKT}" stroke-width="3"/>
   <g class="sk-bootjes" stroke="${INKT}" stroke-width="2.5" stroke-linejoin="round"><path d="M1440 980h40l-8 10h-26z" fill="#fff"/><path d="M1455 980v-14l12 12z" fill="#f0457f"/><path d="M1350 900h28l-6 8h-17z" fill="#ffd43b"/><path d="M1560 700h30l-6 8h-19z" fill="#fff"/></g>
   <g font-family="BIZ UDPGothic, sans-serif" fill="${INKT}" text-anchor="middle" class="sk-wijken">
     ${[['港', 'minato · haven', 1440, 690], ['川', 'kawa · rivier', 1290, 600], ['城', 'shiro · kasteel', 600, 545], ['森', 'mori · bos', 320, 440], ['寺', 'tera · tempel', 1340, 350], ['山', 'yama · berg', 100, 180], ['島', 'shima · eiland', 1500, 945], ['海', 'umi · zee', 1250, 1000]]
@@ -178,7 +179,6 @@ function trein(kleur) {
   return `<g class="sk-trein">${wagon(-58, false)}${wagon(-29, false)}${wagon(0, true)}</g>`;
 }
 
-let laatsteIntro = 0; // de opbouw-animatie hooguit eens per minuut, niet bij elke klik
 export function renderStadskaart(s, { groot = false, focus = null, stationId = null } = {}) {
   const stand = lijnStand(s);
   const actief = actieveLijn(s);
@@ -195,8 +195,8 @@ export function renderStadskaart(s, { groot = false, focus = null, stationId = n
       const p = op(g, pos[i]);
       const status = i < idx || klaar ? 'bereikt' : i === idx ? 'nu' : 'later';
       const stevig = prog[i].mastery > 0.8;
-      const toon = i === idx && lijn.id !== actief;
-      if (toon) bovenLabels.push(`<g class="sk-label vast" transform="translate(${p.x.toFixed(1)} ${(p.y - 28).toFixed(1)})"><text text-anchor="middle" font-size="20" font-weight="800">${esc(lijn.code + String(i + 1).padStart(2, '0'))} ${esc(st.naam)}</text></g>`);
+      const toon = i === idx;
+      if (toon) bovenLabels.push(`<g class="sk-label vast" data-lijn="${lijn.id}" transform="translate(${p.x.toFixed(1)} ${(p.y - 28).toFixed(1)})"><text text-anchor="middle" font-size="20" font-weight="800">${esc(lijn.code + String(i + 1).padStart(2, '0'))} ${esc(st.naam)}</text></g>`);
       return `<a href="#/lijnen/${lijn.id}/${encodeURIComponent(st.id)}" class="sk-halte is-${status}${st.id === stationId && focus === lijn.id ? ' gekozen' : ''}" aria-label="${lijn.naam}, station ${i + 1}: ${esc(st.naam)}">
         <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="15" fill="${status === 'bereikt' ? kl : '#fff'}" stroke="${INKT}" stroke-width="4"/>
         ${status === 'nu' ? `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="7" fill="${kl}"/>` : ''}
@@ -205,6 +205,7 @@ export function renderStadskaart(s, { groot = false, focus = null, stationId = n
       </a>`;
     }).join('');
     return `<g class="sk-lijn${focus === lijn.id ? ' focus' : ''}" data-lijn="${lijn.id}">
+      <path d="${g.d}" fill="none" stroke="rgba(0,0,0,0)" stroke-width="44" pointer-events="stroke"/>
       <path d="${g.d}" fill="none" stroke="${INKT}" stroke-width="20" stroke-linejoin="round" stroke-linecap="round"/>
       <path d="${g.d}" fill="none" stroke="${TINT[lijn.id]}" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"/>
       ${g.dicht ? `<path d="${g.d}" fill="none" stroke="${kl}" stroke-width="12" stroke-linejoin="round" stroke-dasharray="${(g.total * Math.min(idx + (klaar ? 1 : 0), sts.length)) / sts.length} ${g.total}"/>`
@@ -224,7 +225,7 @@ export function renderStadskaart(s, { groot = false, focus = null, stationId = n
     ${bovenLabels.join('')}
   </svg>`;
 
-  // Pop-ups (staan rechtop in 3D)
+  // Bezienswaardigheden
   const pct = (x, y) => ({ left: (x / W) * 100 + '%', top: (y / HGT) * 100 + '%' });
   const pops = [
     ['berg', 105, 140, 12], ['kasteel', 600, 445, 8.4], ['torii', 320, 360, 6.2], ['pagode', 1340, 275, 5], ['toren', 1045, 840, 4.6],
@@ -245,8 +246,11 @@ export function renderStadskaart(s, { groot = false, focus = null, stationId = n
     const e = op(ROUTES[lijn.id], ROUTES[lijn.id].total);
     pops.push(h('div', { class: 'sk-pop sk-vlag', style: { ...pct(e.x + 10, e.y - 12), '--kl': KLEUR[lijn.id] }, 'aria-hidden': 'true' }, h('span', { lang: 'ja' }, '終点'), h('i')));
   }
-  const hierSt = stand.find((x) => x.lijn.id === actief);
-  const hier = h('div', { class: 'sk-pop sk-hier', 'aria-hidden': 'true', style: { '--kl': KLEUR[actief] } }, h('span', {}, 'Je bent hier', h('small', {}, `${hierSt.lijn.code}${String(hierSt.idx + 1).padStart(2, '0')} ${hierSt.sts[hierSt.idx].naam}`)), h('i'));
+  // "Je bent hier": standaard bij de lijn waar je het laatst mee bezig was (of de lijn die je op Lijnen hebt gekozen).
+  // Beweeg je over een andere lijn (op de kaart of in de legenda), dan staat het bordje even bij die lijn.
+  const basis = focus || actief;
+  const hierKlein = h('small', {});
+  const hier = h('div', { class: 'sk-pop sk-hier', 'aria-hidden': 'true' }, h('span', {}, 'Je bent hier', hierKlein), h('i'));
   pops.push(hier);
 
   const bord = h('div', { class: 'sk-bord', html: svg });
@@ -258,7 +262,7 @@ export function renderStadskaart(s, { groot = false, focus = null, stationId = n
   const legenda = h('div', { class: 'sk-legenda' }, stand.map(({ lijn, sts, idx, klaar, begonnen, bereikt }) => {
     const nog = klaar ? 0 : sts.length - idx;
     const tekst = klaar ? 'Eindstation bereikt' : !begonnen ? `Nog niet vertrokken, ${sts.length} stations` : `Nu bij station ${idx + 1}: ${sts[idx].naam}`;
-    return h('a', { class: 'sk-leg', href: '#/lijnen/' + lijn.id, style: { '--lijn': KLEUR[lijn.id] } },
+    return h('a', { class: 'sk-leg', href: '#/lijnen/' + lijn.id, 'data-lijn': lijn.id, style: { '--lijn': KLEUR[lijn.id] } },
       h('span', { class: 'sk-leg-code' }, lijn.code),
       h('span', { class: 'sk-leg-tekst' }, h('b', {}, lijn.naam), h('span', {}, tekst)),
       h('span', { class: 'sk-leg-balk' }, h('span', { style: { width: (bereikt / sts.length) * 100 + '%' } })),
@@ -266,21 +270,12 @@ export function renderStadskaart(s, { groot = false, focus = null, stationId = n
   }));
 
   const knopGroot = h('button', { type: 'button', class: 'knop klein sk-groot-knop' }, groot ? 'Sluit kaart' : 'Grote kaart');
-  const knop3d = h('button', { type: 'button', class: 'knop klein stil', 'aria-pressed': 'true' }, '3D');
-  const intro = Date.now() - laatsteIntro > 60000;
-  laatsteIntro = Date.now();
-  const sectie = h('section', { class: 'stadskaart bord' + (groot ? ' is-groot' : '') + (focus ? ' heeft-focus' : '') + (intro ? '' : ' geen-intro') },
+  const sectie = h('section', { class: 'stadskaart bord' + (groot ? ' is-groot' : '') + (focus ? ' heeft-focus' : '') },
     h('div', { class: 'sk-kop' },
-      h('div', {}, h('h2', {}, 'Netkaart'), h('p', { class: 'klein-tekst zacht' }, 'Elke lijn is een leerpad door de stad. Het treintje staat waar jij nu bent.')),
-      h('div', { class: 'rij' }, knop3d, knopGroot)),
+      h('div', {}, h('h2', {}, 'Netkaart'), h('p', { class: 'klein-tekst zacht' }, 'Elke lijn is een leerpad door de stad. Het bordje staat bij de lijn waar je het laatst mee bezig was. Wijs een andere lijn aan om te zien waar je daar bent.')),
+      h('div', { class: 'rij' }, knopGroot)),
     viewport, legenda);
 
-  knop3d.addEventListener('click', () => {
-    const plat = sectie.classList.toggle('is-plat');
-    knop3d.setAttribute('aria-pressed', String(!plat));
-    try { localStorage.setItem(OPSLAG + ':plat', plat ? '1' : ''); } catch { /* geen opslag */ }
-  });
-  try { if (localStorage.getItem(OPSLAG + ':plat')) { sectie.classList.add('is-plat'); knop3d.setAttribute('aria-pressed', 'false'); } } catch { /* geen opslag */ }
   knopGroot.addEventListener('click', () => {
     const aan = sectie.classList.toggle('is-groot');
     knopGroot.textContent = aan ? 'Sluit kaart' : 'Grote kaart';
@@ -302,14 +297,39 @@ export function renderStadskaart(s, { groot = false, focus = null, stationId = n
     if (!begonnen) el.classList.add('wacht');
     zet(el, g, van);
     if (van !== doel) animaties.push({ el, g, van, doel, lijn: lijn.id });
-    if (lijn.id === actief) hier.dataset.lijn = lijn.id;
   }
-  const zetHier = () => {
-    const st = stand.find((x) => x.lijn.id === actief);
-    const p = op(ROUTES[actief], stationPos(actief, st.sts.length)[st.idx]);
-    Object.assign(hier.style, pct(p.x, p.y - 26));
+  // Het bordje en de uitgelichte lijn volgen de lijn waar je overheen beweegt.
+  const groepen = [...bord.querySelectorAll('.sk-lijn')];
+  const labels = [...bord.querySelectorAll('.sk-label.vast')];
+  const legItems = Object.fromEntries([...legenda.querySelectorAll('.sk-leg')].map((el) => [el.dataset.lijn, el]));
+  const zetHier = (id, uitlichten = false) => {
+    const st = stand.find((x) => x.lijn.id === id);
+    const p = op(ROUTES[id], stationPos(id, st.sts.length)[st.idx]);
+    // Dicht bij de bovenrand zou het bordje worden afgesneden: dan hangt het onder het station.
+    const beneden = p.y < 130;
+    hier.classList.toggle('beneden', beneden);
+    Object.assign(hier.style, pct(p.x, beneden ? p.y + 26 : p.y - 26));
+    hier.style.setProperty('--kl', KLEUR[id]);
+    hierKlein.textContent = `${st.lijn.code}${String(st.idx + 1).padStart(2, '0')} ${st.sts[st.idx].naam}`;
+    labels.forEach((l) => l.classList.toggle('onder-hier', l.dataset.lijn === id));
+    // Op de pagina Lijnen is de gekozen lijn altijd uitgelicht; elders alleen tijdens het aanwijzen.
+    const licht = uitlichten ? id : focus;
+    groepen.forEach((g) => g.classList.toggle('focus', g.dataset.lijn === licht));
+    sectie.classList.toggle('heeft-focus', Boolean(licht));
+    Object.entries(legItems).forEach(([k, el]) => el.classList.toggle('aan', uitlichten && k === id));
   };
-  zetHier();
+  zetHier(basis);
+  const aanwijzen = (id) => () => zetHier(id, true);
+  const loslaten = () => zetHier(basis);
+  for (const { lijn } of stand) {
+    const doelen = [bord.querySelector(`.sk-lijn[data-lijn="${lijn.id}"]`), legItems[lijn.id]];
+    for (const el of doelen) {
+      el.addEventListener('pointerenter', (e) => { if (e.pointerType !== 'touch') aanwijzen(lijn.id)(); });
+      el.addEventListener('pointerleave', (e) => { if (e.pointerType !== 'touch') loslaten(); });
+    }
+    legItems[lijn.id].addEventListener('focus', aanwijzen(lijn.id));
+    legItems[lijn.id].addEventListener('blur', loslaten);
+  }
   try { localStorage.setItem(OPSLAG, JSON.stringify(nieuw)); } catch { /* geen opslag */ }
 
   const rustig = matchMedia('(prefers-reduced-motion: reduce)').matches;
