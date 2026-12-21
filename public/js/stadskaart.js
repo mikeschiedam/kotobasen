@@ -178,7 +178,8 @@ function trein(kleur) {
   return `<g class="sk-trein">${wagon(-58, false)}${wagon(-29, false)}${wagon(0, true)}</g>`;
 }
 
-export function renderStadskaart(s, { groot = false } = {}) {
+let laatsteIntro = 0; // de opbouw-animatie hooguit eens per minuut, niet bij elke klik
+export function renderStadskaart(s, { groot = false, focus = null, stationId = null } = {}) {
   const stand = lijnStand(s);
   const actief = actieveLijn(s);
   let vorig = {};
@@ -196,14 +197,14 @@ export function renderStadskaart(s, { groot = false } = {}) {
       const stevig = prog[i].mastery > 0.8;
       const toon = i === idx && lijn.id !== actief;
       if (toon) bovenLabels.push(`<g class="sk-label vast" transform="translate(${p.x.toFixed(1)} ${(p.y - 28).toFixed(1)})"><text text-anchor="middle" font-size="20" font-weight="800">${esc(lijn.code + String(i + 1).padStart(2, '0'))} ${esc(st.naam)}</text></g>`);
-      return `<a href="#/lijnen/${lijn.id}/${encodeURIComponent(st.id)}" class="sk-halte is-${status}" aria-label="${lijn.naam}, station ${i + 1}: ${esc(st.naam)}">
+      return `<a href="#/lijnen/${lijn.id}/${encodeURIComponent(st.id)}" class="sk-halte is-${status}${st.id === stationId && focus === lijn.id ? ' gekozen' : ''}" aria-label="${lijn.naam}, station ${i + 1}: ${esc(st.naam)}">
         <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="15" fill="${status === 'bereikt' ? kl : '#fff'}" stroke="${INKT}" stroke-width="4"/>
         ${status === 'nu' ? `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="7" fill="${kl}"/>` : ''}
         ${stevig ? `<path d="M${p.x} ${p.y - 7}l2.2 4.6 5 .7-3.6 3.5.9 5-4.5-2.4-4.5 2.4.9-5-3.6-3.5 5-.7z" fill="#ffd43b" stroke="${INKT}" stroke-width="1.5"/>` : ''}
         <g class="sk-label" transform="translate(${p.x.toFixed(1)} ${(p.y - 26).toFixed(1)})"><text text-anchor="middle" font-size="19" font-weight="800">${esc(lijn.code + String(i + 1).padStart(2, '0'))} ${esc(st.naam)}</text></g>
       </a>`;
     }).join('');
-    return `<g class="sk-lijn" data-lijn="${lijn.id}">
+    return `<g class="sk-lijn${focus === lijn.id ? ' focus' : ''}" data-lijn="${lijn.id}">
       <path d="${g.d}" fill="none" stroke="${INKT}" stroke-width="20" stroke-linejoin="round" stroke-linecap="round"/>
       <path d="${g.d}" fill="none" stroke="${TINT[lijn.id]}" stroke-width="12" stroke-linejoin="round" stroke-linecap="round"/>
       ${g.dicht ? `<path d="${g.d}" fill="none" stroke="${kl}" stroke-width="12" stroke-linejoin="round" stroke-dasharray="${(g.total * Math.min(idx + (klaar ? 1 : 0), sts.length)) / sts.length} ${g.total}"/>`
@@ -266,7 +267,9 @@ export function renderStadskaart(s, { groot = false } = {}) {
 
   const knopGroot = h('button', { type: 'button', class: 'knop klein sk-groot-knop' }, groot ? 'Sluit kaart' : 'Grote kaart');
   const knop3d = h('button', { type: 'button', class: 'knop klein stil', 'aria-pressed': 'true' }, '3D');
-  const sectie = h('section', { class: 'stadskaart bord' + (groot ? ' is-groot' : '') },
+  const intro = Date.now() - laatsteIntro > 60000;
+  laatsteIntro = Date.now();
+  const sectie = h('section', { class: 'stadskaart bord' + (groot ? ' is-groot' : '') + (focus ? ' heeft-focus' : '') + (intro ? '' : ' geen-intro') },
     h('div', { class: 'sk-kop' },
       h('div', {}, h('h2', {}, 'Netkaart'), h('p', { class: 'klein-tekst zacht' }, 'Elke lijn is een leerpad door de stad. Het treintje staat waar jij nu bent.')),
       h('div', { class: 'rij' }, knop3d, knopGroot)),

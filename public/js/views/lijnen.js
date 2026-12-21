@@ -5,13 +5,21 @@ import { currentR } from '../srs.js';
 import { h, knop, code, wordHTML, toast, naar } from '../ui.js';
 import { startRit } from './rit.js';
 import { speak } from '../audio.js';
+import { renderStadskaart } from '../stadskaart.js';
 
+let naarDetail = false;
 export function renderLijnen(root, [lijnId = 'hira', stationId] = []) {
   const s = get();
   const lijn = LINES.find((l) => l.id === lijnId) || LINES[0];
   root.style.setProperty('--lijn', lijn.kleur);
   root.append(h('h1', {}, 'Lijnen'));
   root.append(h('p', { class: 'klein-tekst' }, 'Elke lijn is een leerpad. De app kiest elke dag zelf wat er nieuw bijkomt, maar je kunt hier ook zelf een station kiezen.'));
+  // De netkaart bovenaan, met de gekozen lijn uitgelicht.
+  const sts0 = stations(lijn.id);
+  const kaart = renderStadskaart(s, { focus: lijn.id, stationId: (sts0.find((x) => x.id === stationId) || {}).id });
+  kaart.classList.add('lijnen-kaart');
+  kaart.addEventListener('click', (e) => { if (e.target.closest('.sk-halte')) naarDetail = true; });
+  root.append(kaart);
   root.append(h('div', { class: 'tabs', role: 'tablist' }, LINES.map((l) =>
     h('button', { class: 'tab', role: 'tab', 'aria-selected': String(l.id === lijn.id), style: { '--lijn': l.kleur }, onclick: () => { naar('lijnen/' + l.id); } }, code(l.code, stations(l.id).length, l.kleur), l.naam))));
 
@@ -27,7 +35,10 @@ export function renderLijnen(root, [lijnId = 'hira', stationId] = []) {
       h('span', {}, h('span', { class: 'station-naam', lang: lijn.id === 'gram' ? 'ja' : null }, st.naam), h('span', { class: 'station-info' }, info))));
   }));
 
-  root.append(h('div', { class: 'lijn-layout' }, lijst, stationDetail(root, lijn, gekozen, sts.indexOf(gekozen), sts, s)));
+  const detail = stationDetail(root, lijn, gekozen, sts.indexOf(gekozen), sts, s);
+  root.append(h('div', { class: 'lijn-layout' }, lijst, detail));
+  // Kwam je hier via een klik op de kaart? Dan meteen naar de uitleg van dat station.
+  if (naarDetail) { naarDetail = false; requestAnimationFrame(() => detail.scrollIntoView({ behavior: 'smooth', block: 'start' })); }
 }
 
 function slotReden(lijnId, st, s) {
