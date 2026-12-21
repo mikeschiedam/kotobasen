@@ -453,3 +453,35 @@ textarea.veld { width: 100%; min-height: 70px; resize: vertical; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; }
 }
+
+/* Praten: gesprek met de gesprekspartner */
+.kaartjes-vier { grid-template-columns: repeat(2, 1fr); }
+.kaartjes-vier .kaartje { min-height: 120px; }
+.praten-kop { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--s4); flex-wrap: wrap; margin-bottom: var(--s4); }
+.gesprek { display: flex; flex-direction: column; gap: var(--s4); max-width: 760px; margin-bottom: var(--s4); }
+.bericht { display: flex; flex-direction: column; gap: 6px; max-width: 86%; }
+.bericht.ai { align-self: flex-start; }
+.bericht.jij { align-self: flex-end; align-items: flex-end; }
+.bericht .bel { padding: var(--s3) var(--s4); border-radius: 4px; box-shadow: var(--schaduw); }
+.bericht.ai .bel { background: var(--bord); border-left: 8px solid var(--lijn); display: grid; grid-template-columns: auto 1fr; gap: var(--s3); align-items: start; }
+.bericht.jij .bel { background: var(--inkt); color: #fff; font-family: var(--f-jp); font-size: 1.25rem; border-right: 8px solid var(--geleide); }
+.bericht .zin { font-family: var(--f-jp); font-size: 1.35rem; line-height: 2.1; }
+.bericht details summary { cursor: pointer; font-size: var(--t-s); color: var(--grijs); }
+.vertaling { margin: 4px 0 0; color: var(--inkt-2); }
+.nakijk { font-size: var(--t-s); padding: var(--s2) var(--s3); border-radius: 3px; }
+.nakijk.goed { color: var(--goed); font-weight: 600; padding-left: 0; }
+.nakijk.fout { background: #fdf1ef; border-left: 4px solid var(--fout); }
+.nakijk .beter { display: flex; align-items: center; gap: var(--s2); flex-wrap: wrap; font-family: var(--f-jp); font-size: 1.2rem; line-height: 2; }
+.nakijk .beter .rond-knop { width: 32px; height: 32px; }
+.gesprek-status { min-height: 28px; margin-bottom: var(--s2); }
+.kansen { display: flex; gap: var(--s2); flex-wrap: wrap; align-items: stretch; margin-bottom: var(--s3); max-width: 760px; }
+.kans { text-align: left; cursor: pointer; background: #fff; border: 2px solid var(--inkt); border-radius: 3px; padding: 6px 12px; font-family: var(--f-jp); font-size: 1.05rem; display: flex; flex-direction: column; box-shadow: 0 2px 0 var(--inkt); }
+.kans:hover { background: #fffbea; }
+.kans small { font-family: var(--f-ui); font-size: .78rem; color: var(--grijs); }
+.praat-balk { max-width: 760px; display: grid; gap: var(--s2); }
+.praat-veld { width: 100%; font-size: 1.3rem; }
+.praat-kana { display: block; }
+@media (max-width: 720px) {
+  .kaartjes-vier { grid-template-columns: 1fr; }
+  .bericht { max-width: 96%; }
+}

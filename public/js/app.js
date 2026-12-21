@@ -10,6 +10,7 @@ import { renderInstellingen } from './views/instellingen.js';
 import { renderStart } from './views/start.js';
 import { renderLes } from './views/les.js';
 import { renderLezen, renderMethode } from './views/lezen.js';
+import { renderPraten } from './views/praten.js';
 import { isRitActief, ritUndo } from './views/rit.js';
 
 const view = document.getElementById('view');
@@ -22,6 +23,7 @@ const routes = {
   start: renderStart,
   les: renderLes,
   lezen: renderLezen,
+  praten: renderPraten,
   methode: renderMethode,
 };
 

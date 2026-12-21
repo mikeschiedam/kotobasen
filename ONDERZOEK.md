@@ -81,6 +81,7 @@ Om een tekst zonder hulp te kunnen volgen moet je ongeveer 95 tot 98% van de woo
 **Wat de app doet.**
 - Bij elk woord en elke voorbeeldzin kun je Japanse spraak horen, en sommige vragen zijn alleen te luisteren.
 - Zodra je ongeveer 30 woorden kent, kun je een leesverhaal laten maken dat vooral woorden gebruikt die jij kent, plus hooguit twee nieuwe. De vertaling staat er verborgen bij.
+- Bij **Praten** voer je gesprekken in het Japans met een AI-gesprekspartner (café, station, kennismaken, vrij). Die praat op jouw niveau, met woorden en grammatica die je al hebt geleerd, en geeft na elke beurt korte, vriendelijke feedback op wat je schreef. Dat is de output-hypothese in de praktijk: zelf moeten formuleren laat je opmerken wat je nog niet kunt. Fouten maken is hier zonder risico.
 - Uitspreekoefeningen met de microfoon kun je aanzetten, voor woorden die je al goed kent.
 - De app zegt er eerlijk bij dat luisteren naar en lezen van echt Japans het belangrijkste is, en dat de app je daar sneller klaar voor maakt.
 

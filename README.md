@@ -7,7 +7,7 @@ Het ontwerp volgt een Japans spoorwegnet: elk leerpad is een lijn, elke les een 
 - Geen build-stap: gewone HTML, CSS en JavaScript.
 - Werkt meteen in je browser. Je voortgang staat dan in die browser.
 - Met Supabase (gratis) kun je inloggen en op meerdere apparaten leren.
-- Met een Claude API-sleutel krijg je AI-hulp: voorbeeldzinnen, uitleg bij fouten, ezelsbruggetjes en leesverhalen op jouw niveau.
+- Met een Claude API-sleutel krijg je AI-hulp: een gesprekspartner om mee te praten (Praten), voorbeeldzinnen, uitleg bij fouten, ezelsbruggetjes en leesverhalen op jouw niveau.
 
 Waarom de app zo werkt, lees je in [ONDERZOEK.md](ONDERZOEK.md).
 
@@ -87,7 +87,7 @@ De app roept Claude aan via een klein stukje servercode (`src/worker.js` en `src
    Dan mag alleen iemand die in jouw app is ingelogd de AI-hulp gebruiken. Laat je deze twee weg, dan kan iedereen die je site-adres kent de AI-hulp aanroepen op jouw kosten. Doe het dus wel.
 4. Variabelen die je in het dashboard toevoegt, gelden direct. Hoef je dus niets opnieuw te deployen.
 
-Testen: open in de app een nieuw woord en klik **Laat een voorbeeldzin zien**.
+Testen: open in de app het tabblad **Praten**, kies een situatie en kijk of de gesprekspartner een eerste zin stuurt.
 
 De app gebruikt het model Claude Haiku 5.5, het goedkoopste model. Een voorbeeldzin of uitleg kost een fractie van een cent.
 

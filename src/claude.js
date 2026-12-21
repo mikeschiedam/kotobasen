@@ -50,6 +50,28 @@ const TASKS = {
       max: 800,
     };
   },
+  chat(b) {
+    const beurten = Array.isArray(b.history) ? b.history.slice(-12) : [];
+    const messages = [{ role: 'user', content: '(Begin het gesprek.)' }];
+    for (const m of beurten) {
+      const role = m?.role === 'user' ? 'user' : 'assistant';
+      const content = clip(m?.text, 300).trim();
+      if (!content) continue;
+      const laatste = messages[messages.length - 1];
+      if (laatste.role === role) laatste.content += '\n' + content; else messages.push({ role, content });
+    }
+    if (messages[messages.length - 1].role !== 'user') messages.push({ role: 'user', content: '(Ga verder.)' });
+    return {
+      system: `\n\nJe speelt nu een gesprekspartner voor een beginner die Japans oefent.\nSituatie: ${clip(b.scenario, 200) || 'een gewoon, vriendelijk gesprek'}.\nNiveau van de leerder: ${clip(b.level, 60) || 'beginner'}.\nWoorden die de leerder kent: ${list(b.known, 120, 20).join('、') || 'bijna nog geen'}.\nGrammatica die de leerder kent: ${list(b.grammar, 20, 40).join(', ') || 'alleen です en de basis'}.\n\nRegels:\n- Blijf in je rol en praat in beleefd, natuurlijk Japans (です/ます), met één of twee korte zinnen. Gebruik vooral woorden en grammatica van de leerder; hooguit één nieuw woord per beurt.\n- Stel aan het eind meestal één eenvoudige vraag, zodat het gesprek doorgaat.\n- reply.jp is je Japanse antwoord met leeshulp bij kanji (blokhaken), reply.nl de Nederlandse vertaling.\n- feedback gaat over het laatste bericht van de leerder. Zet fout op true alleen bij een echte fout in woordkeuze, grammatica of spelling die het begrip schaadt. Laat kleine dingen (zoals ontbrekende punten of een andere maar goede formulering) zitten. Bij fout: uitleg is één korte, vriendelijke Nederlandse zin en beter is de verbeterde Japanse zin (met blokhaken bij kanji). Schreef de leerder Nederlands of romaji, help dan met de Japanse zin in beter, met fout op true. Bij het eerste bericht of als alles goed is: fout false, uitleg en beter leeg.\n- suggestions: twee of drie korte antwoorden die de leerder zou kunnen geven, op zijn niveau, elk met Nederlandse vertaling.\n- Als de leerder iets vraagt buiten het oefenen of iets onfatsoenlijks, leid het vriendelijk terug naar het gesprek.`,
+      messages,
+      schema: schema({
+        reply: LINE,
+        feedback: schema({ fout: { type: 'boolean' }, uitleg: { type: 'string' }, beter: { type: 'string' } }),
+        suggestions: { type: 'array', items: LINE },
+      }),
+      max: 900,
+    };
+  },
   story(b) {
     return {
       prompt: `Schrijf een heel kort verhaal (5 tot 8 korte zinnen) voor een beginner. Niveau: ${clip(b.level, 60)}.\n${b.topic ? `Onderwerp: ${clip(b.topic, 60)}.\n` : ''}Gebruik bijna alleen woorden uit deze lijst die de leerder kent: ${list(b.known, 150, 20).join('、')}.\nJe mag hooguit twee nieuwe woorden gebruiken; zet die in new_words.\nGrammatica die de leerder kent: ${list(b.grammar, 20, 40).join(', ') || 'alleen です en de basis'}. Gebruik beleefde vormen (です/ます) en eenvoudige zinsbouw.\nGeef een titel en per zin de Japanse tekst en een Nederlandse vertaling.`,
@@ -86,9 +108,9 @@ export async function onRequestPost({ request, env }) {
       body: JSON.stringify({
         model: MODEL,
         max_tokens: t.max + 1500, // ruimte voor het (korte) nadenken van het model
-        system: SYSTEM,
+        system: SYSTEM + (t.system || ''),
         output_config: { effort: 'low', format: { type: 'json_schema', schema: t.schema } },
-        messages: [{ role: 'user', content: t.prompt }],
+        messages: t.messages || [{ role: 'user', content: t.prompt }],
       }),
     });
   } catch {
