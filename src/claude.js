@@ -1,4 +1,4 @@
-// Cloudflare Pages Function: POST /api/claude
+// Aanroep van de Claude API (Haiku) namens de app, als onderdeel van de Cloudflare Worker (zie worker.js): POST /api/claude
 // Roept de Claude API (Haiku) aan namens de app. De API-sleutel staat als geheime variabele in Cloudflare
 // (ANTHROPIC_API_KEY) en komt nooit in de browser.
 //

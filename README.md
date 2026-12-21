@@ -24,7 +24,7 @@ Reken op een half uur als je dit voor het eerst doet.
 Open een terminal in deze map en start een simpele webserver:
 
 ```bash
-python3 -m http.server 8000
+cd public && python3 -m http.server 8000
 ```
 
 Ga dan naar http://localhost:8000. Alles werkt, behalve inloggen en de AI-hulp. Dubbelklikken op `index.html` werkt niet: browsers laden dan geen JavaScript-modules.
@@ -32,10 +32,10 @@ Ga dan naar http://localhost:8000. Alles werkt, behalve inloggen en de AI-hulp. 
 ### Stap 2. Zet de code op GitHub
 
 1. Maak op [github.com](https://github.com) een nieuwe repository, bijvoorbeeld `kotobasen`. Privé mag.
-2. Upload alle bestanden uit deze map. Via de website kan dat met **Add file → Upload files**: sleep de hele inhoud van de map erin, inclusief de mappen `js`, `css`, `functions`, `assets` en `supabase`.
+2. Upload alle bestanden uit deze map. Via de website kan dat met **Add file → Upload files**: sleep de hele inhoud van de map erin, inclusief de mappen `public`, `src` en `supabase` en het bestand `wrangler.jsonc`.
 3. Klik op **Commit changes**.
 
-Waarom GitHub en niet slepen naar Cloudflare? Bij slepen in het Cloudflare-dashboard doen "Functions" niet mee, en de AI-hulp is zo'n Function. Via GitHub werkt het wel, en elke wijziging die je later uploadt, staat dan vanzelf online.
+Waarom GitHub? Zo staat elke wijziging die je later opslaat vanzelf online.
 
 ### Stap 3. Maak de database in Supabase
 
@@ -45,7 +45,7 @@ Waarom GitHub en niet slepen naar Cloudflare? Bij slepen in het Cloudflare-dashb
 4. Open **Project Settings → API** (in nieuwere versies: **Project Settings → API Keys**). Kopieer:
    - de **Project URL** (iets als `https://abcdefgh.supabase.co`)
    - de **anon public** sleutel (in nieuwere projecten heet die **publishable key** en begint met `sb_publishable_`)
-5. Open in je GitHub-repository het bestand `js/config.js`, klik op het potlood en vul ze in:
+5. Open in je GitHub-repository het bestand `public/js/config.js`, klik op het potlood en vul ze in:
 
    ```js
    export const CONFIG = {
@@ -57,35 +57,35 @@ Waarom GitHub en niet slepen naar Cloudflare? Bij slepen in het Cloudflare-dashb
 
    Deze sleutel mag gewoon in de website staan: hij geeft alleen toegang tot wat de beveiliging (Row Level Security) toestaat. Gebruik hier **nooit** de `service_role`- of `secret`-sleutel.
 
-### Stap 4. Zet de site op Cloudflare Pages
+### Stap 4. Zet de site op Cloudflare
 
 1. Ga naar [dash.cloudflare.com](https://dash.cloudflare.com) en open **Workers & Pages**.
-2. Klik **Create** en kies het tabblad **Pages**, dan **Connect to Git**. Geef Cloudflare toegang tot je GitHub en kies de repository `kotobasen`.
-3. Bij de build-instellingen:
-   - **Framework preset**: None
-   - **Build command**: leeg laten
-   - **Build output directory**: `/`
-4. Klik **Save and Deploy**. Na een minuut staat je site op een adres als `https://kotobasen.pages.dev`.
+2. Klik op **Create application → From Git repository → Continue with GitHub** en kies de repository `kotobasen`.
+3. Laat op het scherm "Set up your application" alles staan zoals het voorgesteld wordt:
+   - **Project name:** `kotobasen` (moet gelijk zijn aan `name` in `wrangler.jsonc`)
+   - **Build command:** leeg
+   - **Deploy command:** `npx wrangler deploy`
+4. Klik op **Deploy**. Na een minuut staat je site op een adres als `https://kotobasen.<jouw-naam>.workers.dev`.
 
 Terug naar Supabase, zodat de bevestigingsmails op de goede plek uitkomen:
 
-5. Open in Supabase **Authentication → URL Configuration** en vul bij **Site URL** het adres van je site in (`https://kotobasen.pages.dev`).
+5. Open in Supabase **Authentication → URL Configuration** en vul bij **Site URL** het adres van je site in (zie stap 4).
 
 Nu kun je in de app bij **Instellingen** een account maken. Je krijgt een mail om je adres te bevestigen. Wat je al geoefend had voordat je inlogde, wordt samengevoegd met je account.
 
 ### Stap 5. Zet de AI-hulp aan (Claude)
 
-De app roept Claude aan via een klein stukje servercode (`functions/api/claude.js`). De API-sleutel staat alleen bij Cloudflare, nooit in de code van de website.
+De app roept Claude aan via een klein stukje servercode (`src/worker.js` en `src/claude.js`). De API-sleutel staat alleen bij Cloudflare, nooit in de code van de website.
 
 1. Maak een API-sleutel op [console.anthropic.com](https://console.anthropic.com) onder **API Keys**. Zet daar ook meteen een maandlimiet bij **Limits**, bijvoorbeeld 5 dollar.
-2. Open in Cloudflare je Pages-project, ga naar **Settings → Variables and Secrets** en klik **Add**:
+2. Open in Cloudflare je project onder **Workers & Pages**, ga naar **Settings → Variables and Secrets** en klik **Add**:
    - Type **Secret**, naam `ANTHROPIC_API_KEY`, waarde: je sleutel.
 3. Voeg nog twee variabelen toe (type **Text**), met dezelfde waarden als in `js/config.js`:
    - `SUPABASE_URL`
    - `SUPABASE_ANON_KEY`
 
    Dan mag alleen iemand die in jouw app is ingelogd de AI-hulp gebruiken. Laat je deze twee weg, dan kan iedereen die je site-adres kent de AI-hulp aanroepen op jouw kosten. Doe het dus wel.
-4. Ga naar **Deployments** en klik bij de bovenste op **⋯ → Retry deployment**. Variabelen tellen pas mee na een nieuwe deployment.
+4. Variabelen die je in het dashboard toevoegt, gelden direct. Hoef je dus niets opnieuw te deployen.
 
 Testen: open in de app een nieuw woord en klik **Laat een voorbeeldzin zien**.
 
@@ -98,7 +98,7 @@ Wijzig een bestand op GitHub (potloodje, dan **Commit changes**). Cloudflare zet
 Liever vanaf je eigen computer, zonder GitHub? Dat kan met Cloudflare's eigen programma (Node.js nodig). Run dit in deze map:
 
 ```bash
-npx wrangler pages deploy . --project-name=kotobasen
+npx wrangler deploy
 ```
 
 ---
@@ -107,16 +107,18 @@ npx wrangler pages deploy . --project-name=kotobasen
 
 | Map of bestand | Inhoud |
 |---|---|
-| `index.html` | De pagina zelf |
-| `css/style.css` | Alle vormgeving |
-| `js/config.js` | Jouw Supabase-gegevens |
-| `js/data/` | Kana met ezelsbruggetjes, woordenlijst, grammaticalessen |
-| `js/srs.js` | Het herhaalschema (FSRS-6) |
-| `js/engine.js` | Het adaptieve deel: niveau, moeilijkheid, wat er vandaag komt |
-| `js/store.js` | Opslaan in de browser en synchroniseren met Supabase, ongedaan maken |
-| `js/audio.js` | Geluidseffecten (zelf gemaakt met Web Audio) en Japanse spraak |
-| `js/views/` | De schermen |
-| `functions/api/claude.js` | Servercode voor de AI-hulp |
+| `public/` | De website zelf (alles wat de browser ziet) |
+| `public/index.html` | De pagina zelf |
+| `public/css/style.css` | Alle vormgeving |
+| `public/js/config.js` | Jouw Supabase-gegevens |
+| `public/js/data/` | Kana met ezelsbruggetjes, woordenlijst, grammaticalessen |
+| `public/js/srs.js` | Het herhaalschema (FSRS-6) |
+| `public/js/engine.js` | Het adaptieve deel: niveau, moeilijkheid, wat er vandaag komt |
+| `public/js/store.js` | Opslaan in de browser en synchroniseren met Supabase, ongedaan maken |
+| `public/js/audio.js` | Geluidseffecten (zelf gemaakt met Web Audio) en Japanse spraak |
+| `public/js/views/` | De schermen |
+| `src/worker.js`, `src/claude.js` | Servercode voor de AI-hulp |
+| `wrangler.jsonc` | Instellingen voor Cloudflare |
 | `supabase/schema.sql` | De databasetabel met beveiliging |
 
 ## Goed om te weten
@@ -128,7 +130,7 @@ npx wrangler pages deploy . --project-name=kotobasen
 
 ## Licenties
 
-- [supabase-js](https://github.com/supabase/supabase-js) (MIT) staat in `js/vendor/supabase.js`.
+- [supabase-js](https://github.com/supabase/supabase-js) (MIT) staat in `public/js/vendor/supabase.js`.
 - De FSRS-formules en standaardgewichten komen uit [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) (MIT).
 - Lettertypen via Google Fonts (SIL Open Font License): BIZ UDPGothic, Overpass, Klee One, DotGothic16.
 - Geluiden, iconen, ezelsbruggetjes en lesteksten zijn voor deze app gemaakt.

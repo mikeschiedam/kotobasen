@@ -1,0 +1,12 @@
+{
+  // De naam moet gelijk zijn aan de projectnaam in Cloudflare.
+  "name": "kotobasen",
+  "main": "src/worker.js",
+  "compatibility_date": "2026-12-01",
+  "assets": {
+    "directory": "./public",
+    "binding": "ASSETS",
+    // Alleen de AI-hulp loopt eerst door de Worker; al het andere komt direct uit public/.
+    "run_worker_first": ["/api/*"]
+  }
+}

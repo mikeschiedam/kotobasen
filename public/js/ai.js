@@ -1,4 +1,4 @@
-// Vraagt de Cloudflare Pages Function (/api/claude) om hulp van Claude.
+// Vraagt de Cloudflare Worker (/api/claude) om hulp van Claude.
 // De API-sleutel staat alleen op de server. De browser stuurt alleen een taak en de nodige gegevens.
 import { CONFIG } from './config.js';
 import { accessToken } from './store.js';
