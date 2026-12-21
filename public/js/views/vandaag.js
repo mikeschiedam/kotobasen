@@ -84,7 +84,7 @@ function waarRegel(l, s) {
     code(l.code, (eind ? sts.length : idx + 1), dicht ? 'var(--lijnkl)' : l.kleur),
     h('span', { class: 'waar-tekst' },
       h('span', { class: 'waar-naam', lang: l.id === 'gram' ? 'ja' : null }, dicht ? l.naam.replace('-lijn', '') : nu.naam),
-      h('span', { class: 'waar-sub' }, dicht ? 'Nog dicht' : eind ? 'Eindstation gehaald' : `${behaald} van ${sts.length} stations${status === 'toets' ? ', toets klaar' : ''}`)),
+      h('span', { class: 'waar-sub' }, dicht ? 'Nog dicht' : eind ? 'Eindstation gehaald' : `${behaald} van ${sts.length} stations`)),
     h('span', { class: 'waar-balk', 'aria-hidden': 'true' }, h('span', { style: { width: (behaald / sts.length) * 100 + '%' } }))));
 }
 

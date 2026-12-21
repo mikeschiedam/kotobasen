@@ -322,13 +322,13 @@ export function renderStadskaart(s, { groot = false, focus = null, stationId = n
       const status = i < idx || klaar ? 'bereikt' : i === idx ? 'nu' : 'later';
       const stevig = prog[i].mastery > 0.8;
       const toon = i === idx;
-      if (toon) bovenLabels.push(`<g class="sk-label vast" data-lijn="${lijn.id}" transform="translate(${p.x.toFixed(1)} ${(p.y - 28).toFixed(1)})"><text text-anchor="middle" font-size="20" font-weight="800">${esc(lijn.code + String(i + 1).padStart(2, '0'))} ${esc(st.naam)}</text></g>`);
+      if (toon) bovenLabels.push(`<g class="sk-label vast" data-lijn="${lijn.id}" transform="translate(${p.x.toFixed(1)} ${(p.y - 28).toFixed(1)})"><text text-anchor="middle" font-size="20" font-weight="800">${esc(lijn.code + String(i + 1))} ${esc(st.naam)}</text></g>`);
       return `<a href="#/lijnen/${lijn.id}/${encodeURIComponent(st.id)}" class="sk-halte is-${status}${st.id === stationId && focus === lijn.id ? ' gekozen' : ''}" aria-label="${lijn.naam}, station ${i + 1}: ${esc(st.naam)}">
         <circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="${status === 'later' ? 12 : 17}" fill="${status === 'bereikt' ? kl : '#fff'}" stroke="${status === 'later' ? '#7d7aa8' : INKT}" stroke-width="${status === 'later' ? 3.5 : 5}"/>
         ${status === 'bereikt' && !stevig ? `<path d="M${(p.x - 7).toFixed(1)} ${p.y.toFixed(1)}l5 5 9-10" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/>` : ''}
         ${status === 'nu' ? `<circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="8" fill="${kl}"/>` : ''}
         ${stevig ? `<path d="M${p.x.toFixed(1)} ${(p.y - 11).toFixed(1)}l3.2 6.6 7.2 1-5.2 5.1 1.2 7.2-6.4-3.4-6.4 3.4 1.2-7.2-5.2-5.1 7.2-1z" fill="#ffd43b" stroke="${INKT}" stroke-width="2" stroke-linejoin="round"/>` : ''}
-        <g class="sk-label" transform="translate(${p.x.toFixed(1)} ${(p.y - 26).toFixed(1)})"><text text-anchor="middle" font-size="19" font-weight="800">${esc(lijn.code + String(i + 1).padStart(2, '0'))} ${esc(st.naam)}</text></g>
+        <g class="sk-label" transform="translate(${p.x.toFixed(1)} ${(p.y - 26).toFixed(1)})"><text text-anchor="middle" font-size="19" font-weight="800">${esc(lijn.code + String(i + 1))} ${esc(st.naam)}</text></g>
       </a>`;
     }).join('');
     return `<g class="sk-lijn${focus === lijn.id ? ' focus' : ''}" data-lijn="${lijn.id}">
@@ -426,7 +426,7 @@ export function renderStadskaart(s, { groot = false, focus = null, stationId = n
     hier.classList.toggle('beneden', beneden);
     Object.assign(hier.style, pct(p.x, beneden ? p.y + 26 : p.y - 26));
     hier.style.setProperty('--kl', KLEUR[id]);
-    hierKlein.textContent = `${st.lijn.code}${String(st.idx + 1).padStart(2, '0')} ${st.sts[st.idx].naam}`;
+    hierKlein.textContent = `${st.lijn.code}${String(st.idx + 1)} ${st.sts[st.idx].naam}`;
     labels.forEach((l) => l.classList.toggle('onder-hier', l.dataset.lijn === id));
     // Op de pagina Lijnen is de gekozen lijn altijd uitgelicht; elders alleen tijdens het aanwijzen.
     const licht = uitlichten ? id : focus;

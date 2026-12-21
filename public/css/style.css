@@ -1086,20 +1086,64 @@ body:has(.rit .kaart) .voet { display: none; }
 @media (prefers-reduced-motion: reduce) { .rit-kaartje.is-nieuw, .rit-kaartje.is-nieuw .kj-gat, .rit-kaartje.is-nieuw .kj-stempel { animation: none; } }
 .grafiek h2::before { background: var(--lijn); }
 
+/* ---------- Stationskaart op Lijnen: compact ---------- */
+.stationsbord.is-compact { padding: 0; }
+.sb-kop { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: var(--s3); padding: var(--s3) var(--s4); border-bottom: 2px dashed var(--lijnkl); border-top: 8px solid var(--lijn); }
+.sb-naam { font-size: 1.6rem; font-weight: 700; letter-spacing: .06em; line-height: 1.2; }
+.sb-sub { font-size: var(--t-xs); color: var(--inkt-2); font-weight: 600; }
+.sb-kop .status-pil { margin: 0; white-space: nowrap; }
+.stationsbord.is-compact .stationsbord-inhoud { padding: var(--s3) var(--s4) var(--s4); }
+.stationsbord.is-compact .kana-raster { grid-template-columns: repeat(auto-fill, minmax(56px, 1fr)); gap: 6px; margin: 0 0 var(--s3); }
+.stationsbord.is-compact .kana-vak { padding: 4px 2px 6px; cursor: pointer; box-shadow: 0 2px 0 var(--inkt); }
+.stationsbord.is-compact .kana-vak .k { font-size: 1.45rem; }
+/* Nog niet geleerd: grijs en gestippeld, zodat je in één oogopslag ziet wat nieuw is */
+.kana-vak.is-nieuw { border-style: dashed; border-color: var(--lijnkl); box-shadow: none; background: #f7f7fc; }
+.kana-vak.is-nieuw .k { color: #a9a6c9; }
+.kana-vak.is-nieuw .r { color: #b8b6d2; }
+.woordlijst li.is-nieuw .jp { color: #8f8cb4; }
+.stationsbord.is-compact .woordlijst { margin: 0 0 var(--s3); }
+.sb-meter { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: var(--s3); font-size: var(--t-xs); font-weight: 700; color: var(--inkt-2); margin-bottom: var(--s3); }
+.sb-meter .station-meter { margin: 0; height: 10px; }
+.stationsbord.is-compact .rij .knop.hoofd { flex: 1 1 auto; justify-content: center; }
+.station-knop { grid-template-columns: 52px 1fr auto; }
+.station-vink { width: 26px; height: 26px; border-radius: 50%; background: var(--lijn); border: 2px solid var(--inkt); display: grid; place-items: center; margin-right: var(--s2); }
+.station-vink svg { width: 16px; height: 16px; fill: none; stroke: #fff; stroke-width: 3.5; stroke-linecap: round; stroke-linejoin: round; }
+
+/* ---------- Rit: sluitknop in plaats van "Uitstappen" ---------- */
+.rit-balk { grid-template-columns: auto 1fr auto auto auto; }
+.rit-sluit { width: 36px; height: 36px; border-radius: 50%; border: 2px solid var(--inkt); background: var(--bord); display: grid; place-items: center; cursor: pointer; padding: 0; box-shadow: 0 2px 0 var(--inkt); }
+.rit-sluit svg { width: 18px; height: 18px; fill: none; stroke: var(--inkt); stroke-width: 3; stroke-linecap: round; }
+.rit-sluit:hover { background: #fff0ee; }
+.rit-sluit:active { transform: translateY(2px); box-shadow: none; }
+
+/* ---------- Instellingen: schakelaar en segmenten netjes ---------- */
+.schakel span { box-sizing: border-box; }
+.schakel span::after { box-sizing: border-box; width: 22px; height: 22px; left: 3px; top: 50%; transform: translateY(-50%); }
+.schakel input:checked + span::after { transform: translate(24px, -50%); }
+.segment { box-sizing: border-box; }
+@media (max-width: 720px) {
+  /* Schakelaars blijven naast hun label staan */
+  .instelling:has(> .schakel), .instelling:has(> .rij > .schakel) { grid-template-columns: 1fr auto; }
+  .instelling > .segment { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; width: 100%; flex-wrap: nowrap; }
+  .segment button { padding: 8px 4px; font-size: var(--t-xs); white-space: nowrap; }
+  .kop-rij .knop.klein { font-size: var(--t-xs); }
+}
+
 /* ---------- Rit-balk: de reeks ("5 op rij") duwt het spoor niet weg ---------- */
 .rit-balk .teller { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .rit-balk .reeks-plek { display: flex; align-items: center; justify-content: flex-end; min-width: 7.5em; min-height: 30px; }
 @media (max-width: 720px) {
   /* Op de telefoon krijgt het spoor een eigen regel over de hele breedte. */
   .rit-balk, .rit-scherm .rit-balk {
-    grid-template-columns: minmax(0, 1fr) auto auto;
-    grid-template-areas: "titel teller reeks" "spoor spoor spoor";
+    grid-template-columns: minmax(0, 1fr) auto auto auto;
+    grid-template-areas: "titel teller reeks sluit" "spoor spoor spoor spoor";
     row-gap: 10px;
   }
   .rit-balk strong { grid-area: titel; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .rit-balk .spoor { grid-area: spoor; }
   .rit-balk .teller { grid-area: teller; }
   .rit-balk .reeks-plek { grid-area: reeks; min-width: 0; }
+  .rit-balk .rit-sluit { grid-area: sluit; }
 }
 
 /* ---------- Kaartkop: het label blijft op één regel ---------- */

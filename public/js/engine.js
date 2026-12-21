@@ -106,21 +106,27 @@ export function toetsKlaar(s = get()) {
   return out;
 }
 // De toets zelf: elk item één keer, in een oefenvorm waarbij je niet kunt gokken. Bij grote stations de tien zwakste.
-export function toetsStappen(stId, s = get()) {
+export function toetsStappen(stId, s = get(), { ttsOk = kanLuisteren(s) } = {}) {
   const lijn = LINES.find((l) => stations(l.id).some((x) => x.id === stId));
   if (!lijn) return [];
   const plek = { lijnId: lijn.id, st: stations(lijn.id).find((x) => x.id === stId) };
   const now = Date.now();
   let ids = [...plek.st.ids];
   if (ids.length > 10) ids = ids.map((id) => ({ id, r: s.cards[id] ? currentR(s.cards[id], now) : 0 })).sort((a, b) => a.r - b.r).slice(0, 10).map((x) => x.id);
-  const stappen = [];
-  for (const id of ids) {
-    const it = ITEMS[id];
-    if (it.type === 'kana') stappen.push({ kind: 'ex', id, toets: stId, forceFmt: 'kana-type' });
-    else if (it.type === 'vocab') stappen.push({ kind: 'ex', id, toets: stId, forceFmt: 'vocab-mc' });
-    else for (let n = 0; n < 2; n++) stappen.push({ kind: 'ex', id, toets: stId });
-  }
-  return [{ kind: 'toetsStart', toets: stId, lijnId: plek.lijnId, aantal: stappen.length }, ...shuffle(stappen)];
+  // Twee rondes, elk in een andere richting en niet te raden: alles moet twee keer goed.
+  const richting = (it, ronde) => {
+    if (it.type === 'kana') return ronde === 0 ? (ttsOk ? 'kana-listen' : 'kana-reverse') : 'kana-type';
+    if (it.type === 'vocab') return ronde === 0 ? 'vocab-rev' : (ttsOk ? 'vocab-listen' : 'vocab-mc');
+    return null;
+  };
+  const rondes = [0, 1].map((ronde) => shuffle(ids).map((id) => {
+    const f = richting(ITEMS[id], ronde);
+    return f ? { kind: 'ex', id, toets: stId, forceFmt: f } : { kind: 'ex', id, toets: stId };
+  }));
+  // Niet twee keer achter elkaar hetzelfde item op de naad tussen de rondes.
+  if (rondes[0].length > 1 && rondes[0].at(-1).id === rondes[1][0].id) rondes[1].push(rondes[1].shift());
+  const stappen = [...rondes[0], ...rondes[1]];
+  return [{ kind: 'toetsStart', toets: stId, lijnId: plek.lijnId, aantal: stappen.length }, ...stappen];
 }
 export function markeerBehaald(stId) {
   update((s) => {
@@ -135,7 +141,7 @@ export const hiraBasicDone = (s = get()) => HIRA_BASIC.every((id) => isIntroduce
 
 // ---------- Vaardigheidsmodel (Elo / Rasch) ----------
 // Kans op een goed antwoord = sigmoid(vaardigheid - moeilijkheid item + gemak van de oefenvorm).
-const FMT_EASE = { 'kana-mc': 1.2, 'kana-reverse': 0.7, 'kana-listen': 0.4, 'kana-type': 0, 'vocab-mc': 1.0, 'vocab-listen': 0.4, 'vocab-read': 0, 'vocab-prod': -0.8, 'vocab-speak': -0.4, 'gram-kies': 0.6, 'gram-bet': 0.7, 'gram-zin': -0.2, contrast: 0.5 };
+const FMT_EASE = { 'kana-mc': 1.2, 'kana-reverse': 0.7, 'kana-listen': 0.4, 'kana-type': 0, 'vocab-mc': 1.0, 'vocab-rev': 0.7, 'vocab-listen': 0.4, 'vocab-read': 0, 'vocab-prod': -0.8, 'vocab-speak': -0.4, 'gram-kies': 0.6, 'gram-bet': 0.7, 'gram-zin': -0.2, contrast: 0.5 };
 const sigmoid = (x) => 1 / (1 + Math.exp(-x));
 function itemB(id, s) {
   if (s.skill.b[id] != null) return s.skill.b[id];
@@ -165,6 +171,22 @@ function updateSkill(s, id, fmt, ok) {
 
 // ---------- Oefenvorm kiezen ----------
 // Hoe beter je iets kent, hoe moeilijker de oefenvorm (wenselijke moeilijkheid: herkennen → zelf ophalen → produceren).
+// Is er een Japanse stem? Dat weet audio.js; app.js geeft het hier door, zodat de luistervormen alleen komen als ze kunnen.
+let geluid = () => false;
+export function zetGeluid(fn) { geluid = fn; }
+const kanLuisteren = (s) => Boolean(s.settings.tts && geluid());
+
+// ---------- Leertrap ----------
+// Een nieuw item is pas "geleerd in deze rit" als je het in elke richting één keer goed had:
+// zien en de klank kiezen, horen en het teken kiezen, de klank zien en het teken kiezen, en zien en zelf typen.
+// Fout? Dan komt dezelfde trede snel terug. Zonder geluid valt de luistertrede weg.
+export function leertrap(id, { ttsOk = kanLuisteren(get()) } = {}) {
+  const it = ITEMS[id];
+  if (it.type === 'kana') return ['kana-mc', ...(ttsOk ? ['kana-listen'] : []), 'kana-reverse', 'kana-type'];
+  if (it.type === 'vocab') return ['vocab-mc', ...(ttsOk ? ['vocab-listen'] : []), 'vocab-rev', it.jp !== it.kana ? 'vocab-read' : 'vocab-prod'];
+  return [null, null, null]; // grammatica: drie oefeningen uit de les
+}
+
 export function chooseFormat(id, s = get(), opts = {}) {
   const it = ITEMS[id];
   const c = s.cards[id];
@@ -175,14 +197,14 @@ export function chooseFormat(id, s = get(), opts = {}) {
   let fmt;
   if (it.type === 'kana') {
     // Wisselende oefenvormen: lezen, zelf typen, terugzoeken en luisteren, zodat je het op meer manieren kent.
-    if (learning || st < 1.5) fmt = (c?.step || 0) === 0 ? 'kana-mc' : pick(['kana-mc', 'kana-type', 'kana-reverse']);
-    else if (st < 6) fmt = pick(['kana-type', 'kana-type', 'kana-reverse', 'kana-mc', ...(tts ? ['kana-listen'] : [])]);
+    if (learning || st < 1.5) fmt = pick(['kana-mc', 'kana-reverse', 'kana-type', ...(tts ? ['kana-listen', 'kana-listen'] : [])]);
+    else if (st < 6) fmt = pick(['kana-type', 'kana-type', 'kana-reverse', ...(tts ? ['kana-listen', 'kana-listen'] : ['kana-mc'])]);
     else fmt = pick(['kana-type', 'kana-type', 'kana-reverse', ...(tts ? ['kana-listen'] : [])]);
   } else if (it.type === 'vocab') {
     const hasKanji = it.jp !== it.kana;
     if (learning && (c?.step || 0) === 0) fmt = 'vocab-mc';
-    else if (learning || st < 3) fmt = pick(['vocab-mc', ...(tts ? ['vocab-listen'] : []), ...(hasKanji ? ['vocab-read'] : [])]);
-    else if (st < 12) fmt = pick([hasKanji ? 'vocab-read' : 'vocab-prod', 'vocab-prod', ...(tts ? ['vocab-listen'] : [])]);
+    else if (learning || st < 3) fmt = pick(['vocab-mc', 'vocab-rev', ...(tts ? ['vocab-listen'] : []), ...(hasKanji ? ['vocab-read'] : [])]);
+    else if (st < 12) fmt = pick([hasKanji ? 'vocab-read' : 'vocab-prod', 'vocab-prod', 'vocab-rev', ...(tts ? ['vocab-listen'] : [])]);
     else fmt = pick(['vocab-prod', ...(tts ? ['vocab-listen'] : []), ...(opts.micOk && s.settings.mic ? ['vocab-speak'] : [])]);
     // Adaptief: als je dit vrijwel zeker goed hebt, maak het moeilijker; bij grote twijfel juist makkelijker.
     const p = pCorrect(id, fmt, s);
@@ -388,15 +410,18 @@ export function topConfusions(s = get(), max = 6) {
 // ---------- Rit (sessie) samenstellen ----------
 // Stappen: { kind: 'intro', id } | { kind: 'ex', id } | { kind: 'contrast', id, other }
 export function buildSession(opts = {}, s = get()) {
+  const ttsOk = opts.ttsOk ?? kanLuisteren(s);
   const now = Date.now();
   const steps = [];
-  if (opts.toets) return toetsStappen(opts.toets, s);
+  if (opts.toets) return toetsStappen(opts.toets, s, { ttsOk });
   if (opts.ids) { // gerichte oefening (station of lastige punten)
     const ids = [...new Set(opts.ids)];
-    const intros = ids.filter((id) => !isIntroduced(id, s)).map((id) => ({ kind: 'intro', id }));
+    const nieuw = ids.filter((id) => !isIntroduced(id, s));
+    const bekend = ids.filter((id) => isIntroduced(id, s));
+    // Wat je al kent: twee keer, de app kiest telkens een andere vorm.
     const ex = [];
-    for (const id of ids) for (let n = 0; n < (ITEMS[id].type === 'grammar' ? 3 : 1); n++) ex.push({ kind: 'ex', id });
-    steps.push(...intros, ...shuffle(ex));
+    for (const id of bekend) for (let n = 0; n < (ITEMS[id].type === 'grammar' ? 3 : 2); n++) ex.push({ kind: 'ex', id });
+    steps.push(...nieuw.map((id) => ({ kind: 'intro', id })), ...nieuw.map((id) => ({ kind: 'ex', id, trap: 0 })), ...spreid(ex));
     for (const c of topConfusions(s, 2)) if (opts.ids.includes(c.id)) steps.push({ kind: 'contrast', id: c.id, other: c.kana });
     return steps;
   }
@@ -421,7 +446,7 @@ export function buildSession(opts = {}, s = get()) {
   // Contrastoefening voor je grootste verwarringen.
   for (const c of topConfusions(s, 2)) if (isIntroduced(c.id, s)) steps.splice(Math.min(steps.length, 4 + Math.floor(Math.random() * 6)), 0, { kind: 'contrast', id: c.id, other: c.kana });
   // Stations die klaar zijn voor de toets: aan het eind van de rit, als laatste halte.
-  for (const t of toetsKlaar(s).slice(0, 2)) steps.push(...toetsStappen(t.st.id, s));
+  for (const t of toetsKlaar(s).slice(0, 2)) steps.push(...toetsStappen(t.st.id, s, { ttsOk }));
   return steps;
 }
 function shuffleKeepingFront(ids) { const head = ids.slice(0, 5); return [...head, ...shuffle(ids.slice(5))]; }
@@ -437,7 +462,18 @@ function groupNew(ids) {
 }
 function groupSteps(g) {
   // Eerst kennismaken met het hele groepje, daarna door elkaar oefenen.
-  return [...g.ids.map((id) => ({ kind: 'intro', id })), ...shuffle(g.ids).map((id) => ({ kind: 'ex', id }))];
+  // De eerste trede van de leertrap; de rit zet de volgende treden er zelf tussen.
+  return [...g.ids.map((id) => ({ kind: 'intro', id })), ...shuffle(g.ids).map((id) => ({ kind: 'ex', id, trap: 0 }))];
+}
+// Door elkaar, maar nooit hetzelfde item twee keer achter elkaar.
+function spreid(steps) {
+  const out = [];
+  const rest = shuffle(steps);
+  while (rest.length) {
+    const i = rest.findIndex((x) => x.id !== out.at(-1)?.id);
+    out.push(...rest.splice(i < 0 ? 0 : i, 1));
+  }
+  return out;
 }
 
 // ---------- Plaatsingstoets ----------

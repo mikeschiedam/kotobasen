@@ -65,7 +65,7 @@ export function rondLuister(onclick, label = 'Luister') {
 // Lijncode-rondje zoals bij Japanse stationsnummering (bv. H 03).
 export function code(letter, nr, kleur, groot = false) {
   return h('span', { class: 'code' + (groot ? ' groot' : ''), style: kleur ? { '--c': kleur } : null, 'aria-hidden': 'true' },
-    h('span', {}, h('b', {}, letter), String(nr).padStart(2, '0')));
+    h('span', {}, h('b', {}, letter), String(nr)));
 }
 
 // ---------- Toasts met optionele actie (bv. ongedaan maken) ----------

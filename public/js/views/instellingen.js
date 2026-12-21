@@ -25,15 +25,15 @@ export function renderInstellingen(root) {
 
   // Leren
   wrap.append(h('section', { class: 'bord' }, h('h2', {}, 'Leren'),
-    rij('Nieuwe stof per dag', `Nu ${st.newPerDay}. De app past dit elke dag aan: minder als je veel fout doet of er veel herhalingen openstaan, meer als het goed gaat. Meer dan 20 per dag houdt bijna niemand vol.`,
+    rij('Nieuwe stof per dag', 'De app past dit elke dag aan op hoe het gaat.',
       bereik(5, 20, 1, st.newPerDay, (v) => zet('newPerDay', v, 'Nieuwe stof per dag'))),
-    rij('Hoe goed wil je het onthouden?', 'Hoger betekent vaker herhalen. 90% is voor de meeste mensen de beste balans tussen tijd en resultaat.',
+    rij('Hoe goed wil je het onthouden?', 'Hoger = vaker herhalen. 90% is een goede balans.',
       segment([[0.85, '85%'], [0.9, '90%'], [0.95, '95%']], st.retention, (v) => zet('retention', v, 'Onthoudpercentage'))),
-    rij('Voorkeur bij nieuwe stof', 'Gebalanceerd mengt kana en woorden. Kies "kana" als je eerst alle tekens wilt kunnen lezen.',
-      segment([['gebalanceerd', 'Gebalanceerd'], ['kana', 'Kana eerst'], ['woorden', 'Woorden eerst']], st.focus, (v) => zet('focus', v, 'Voorkeur'))),
-    rij('Furigana (leeshulp boven kanji)', 'Laat je de leeshulp weg, dan train je het lezen van kanji. "Bij aanwijzen" toont ze pas als je erover beweegt.',
-      segment([['altijd', 'Altijd'], ['hover', 'Bij aanwijzen'], ['nooit', 'Nooit']], st.furigana, (v) => zet('furigana', v, 'Furigana'))),
-    rij('Kana in handschrift', 'Toont kana zoals ze met de hand geschreven worden. Sommige tekens (zoals さ, き, り) zien er dan anders uit, en dat is goed om te herkennen.',
+    rij('Voorkeur bij nieuwe stof', '',
+      segment([['gebalanceerd', 'Gemengd'], ['kana', 'Kana eerst'], ['woorden', 'Woorden eerst']], st.focus, (v) => zet('focus', v, 'Voorkeur'))),
+    rij('Furigana boven kanji', '',
+      segment([['altijd', 'Altijd'], ['hover', 'Aanwijzen'], ['nooit', 'Nooit']], st.furigana, (v) => zet('furigana', v, 'Furigana'))),
+    rij('Kana in handschrift', 'Zo herken je ook geschreven さ, き en り.',
       schakel(st.handschrift, (v) => zet('handschrift', v, 'Handschrift'))),
   ));
 
@@ -44,10 +44,10 @@ export function renderInstellingen(root) {
     : soort === 'browser' ? `Je hoort de stem van je apparaat${stemNaam() ? ' (' + stemNaam() + ')' : ''}. Die klinkt vaak minder natuurlijk. De beheerder van deze website kan een betere stem aanzetten (README, stap 6).`
     : 'Je apparaat heeft geen Japanse stem. Installeer er een via de taalinstellingen van je systeem.';
   wrap.append(h('section', { class: 'bord' }, h('h2', {}, 'Geluid en spraak'),
-    rij('Geluidseffecten', 'Korte tonen bij goed, fout en bij elke knop, zodat je altijd hoort dat er iets gebeurt.', schakel(st.sound, (v) => { zet('sound', v, 'Geluidseffecten'); if (v) sfx.goed(); })),
+    rij('Geluidseffecten', '', schakel(st.sound, (v) => { zet('sound', v, 'Geluidseffecten'); if (v) sfx.goed(); })),
     rij('Volume', '', bereik(0, 1, 0.1, st.volume, (v) => { zet('volume', v, 'Volume'); sfx.goed(); })),
     rij('Voorlezen in het Japans', stem, h('span', { class: 'rij' }, schakel(st.tts, (v) => zet('tts', v, 'Voorlezen')), ttsSupported() ? knop('Test', () => speak('こんにちは。日本語を勉強しましょう。'), 'klein') : null)),
-    micSupported() ? rij('Uitspreekoefeningen', 'Bij woorden die je al goed kent, vraagt de app je soms ze hardop te zeggen. Werkt het best in Chrome of Edge.', schakel(st.mic, (v) => zet('mic', v, 'Uitspreekoefeningen'))) : null,
+    micSupported() ? rij('Uitspreekoefeningen', 'Woorden die je goed kent, soms hardop zeggen.', schakel(st.mic, (v) => zet('mic', v, 'Uitspreekoefeningen'))) : null,
   ));
 
   // Gegevens

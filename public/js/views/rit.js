@@ -3,7 +3,7 @@
 import { get, update, undo as storeUndo, today } from '../store.js';
 import {
   item, chooseFormat, kanaDistractors, vocabDistractors, recordAnswer, regrade, shuffle, isIntroduced, LINES, Rating, State, KANA_BY_ID,
-  stations, stationProgress, toetsStappen, markeerBehaald, isBehaald,
+  stations, stationProgress, toetsStappen, markeerBehaald, isBehaald, leertrap,
 } from '../engine.js';
 import { toonAankomst, blaadjes } from '../aankomst.js';
 import { ezelFor, UITSPRAAK, toKatakana } from '../data/kana.js';
@@ -16,7 +16,7 @@ let rit = null; // actieve sessie
 export const isRitActief = () => Boolean(rit && !rit.klaar);
 
 const lijnKleur = (it) => it.type === 'kana' ? (it.script === 'h' ? 'var(--lijn-hira)' : 'var(--lijn-kata)') : it.type === 'vocab' ? 'var(--lijn-woord)' : 'var(--lijn-gram)';
-const soortNaam = { 'kana-mc': 'Lezen', 'kana-type': 'Lezen en typen', 'kana-reverse': 'Herkennen', 'kana-listen': 'Luisteren', 'vocab-mc': 'Betekenis', 'vocab-listen': 'Luisteren', 'vocab-read': 'Lezing typen', 'vocab-prod': 'Zelf zeggen', 'vocab-speak': 'Uitspreken', 'gram-kies': 'Grammatica', 'gram-zin': 'Zin bouwen', 'gram-bet': 'Grammatica', contrast: 'Verschil zien' };
+const soortNaam = { 'kana-mc': 'Lezen', 'kana-type': 'Lezen en typen', 'kana-reverse': 'Herkennen', 'kana-listen': 'Luisteren', 'vocab-mc': 'Betekenis', 'vocab-rev': 'Welk woord?', 'vocab-listen': 'Luisteren', 'vocab-read': 'Lezing typen', 'vocab-prod': 'Zelf zeggen', 'vocab-speak': 'Uitspreken', 'gram-kies': 'Grammatica', 'gram-zin': 'Zin bouwen', 'gram-bet': 'Grammatica', contrast: 'Verschil zien' };
 
 export function startRit(root, steps, { titel = 'Rit van vandaag', terug = 'vandaag' } = {}) {
   rit = { root, steps: [...steps], i: 0, titel, terug, start: Date.now(), goed: 0, fout: 0, nieuw: 0, herhaal: {}, geschiedenis: [], klaar: false, reeks: 0, besteReeks: 0, wachtrij: [], gevierd: new Set(), toetsen: {} };
@@ -45,7 +45,7 @@ function renderToetsStart(card, step) {
   const st = plek?.sts[plek.idx];
   const volgendSt = plek?.sts[plek.idx + 1];
   card.append(h('div', { class: 'kaart toets-start', style: { '--lijn': plek ? `var(--lijn-${plek.lijn.id})` : null } },
-    h('div', { class: 'kaart-kop' }, h('span', { class: 'soort' }, 'Stationstoets'), h('span', {}, plek ? `${plek.lijn.code}${String(plek.idx + 1).padStart(2, '0')}` : '')),
+    h('div', { class: 'kaart-kop' }, h('span', { class: 'soort' }, 'Stationstoets'), h('span', {}, plek ? `${plek.lijn.code}${String(plek.idx + 1)}` : '')),
     h('div', { class: 'kaart-midden' },
       h('div', { class: 'toets-bord', lang: 'ja' }, st?.naam || ''),
       h('p', { class: 'toets-uitleg' }, `${step.aantal} vragen. Alles goed = station behaald${volgendSt ? ` en ${volgendSt.naam} gaat open` : ''}.`),
@@ -124,7 +124,6 @@ function render() {
   wrap.append(balk());
   const card = h('div', { class: 'rit-vak' });
   wrap.append(card);
-  wrap.append(voet());
   root.append(wrap);
   window.scrollTo(0, 0); // elke nieuwe vraag begint bovenaan, ook als je bij de uitleg naar beneden was gescrold
   rit.t0 = performance.now();
@@ -142,19 +141,20 @@ function balk() {
     h('div', { class: 'spoor', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': total, 'aria-valuenow': done, 'aria-label': 'Voortgang van de rit' },
       h('span', { class: 'gereden', style: { width: pct + '%' } }), h('span', { class: 'trein', style: { left: pct + '%' } })),
     h('span', { class: 'teller' }, `${done} van ${total}`),
-    h('span', { class: 'reeks-plek' }, rit.reeks >= 3 ? reeksPil(rit.reeks, false) : null));
+    h('span', { class: 'reeks-plek' }, rit.reeks >= 3 ? reeksPil(rit.reeks, false) : null),
+    h('button', { type: 'button', class: 'rit-sluit', 'aria-label': 'Rit stoppen', title: 'Rit stoppen', onclick: stoppen,
+      html: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>' }));
+}
+// Stoppen: zonder antwoorden gewoon terug, anders de samenvatting van wat je deed.
+function stoppen() {
+  stop();
+  if (rit.goed + rit.fout === 0) { naar(rit.terug || 'vandaag'); return; }
+  renderEinde(true);
 }
 function reeksPil(n, nieuw = true) {
   const el = h('span', { class: 'reeks' + (n >= 10 ? ' groot' : ''), title: 'Goede antwoorden op rij' }, `${n} op rij`);
   if (!nieuw) el.style.animation = 'none';
   return el;
-}
-
-function voet() {
-  return h('div', { class: 'rit-voet' },
-    knop('Uitstappen', () => { stop(); rit.klaar = true; renderEinde(true); }, 'stil'),
-    h('span', { class: 'rij' },
-      knop('Vorige ongedaan maken', () => ritUndo(), 'stil', { disabled: rit.geschiedenis.length ? null : true, title: 'Ctrl+Z' })));
 }
 
 async function volgende() {
@@ -297,9 +297,10 @@ function renderContrast(card, it, otherKana) {
 function renderOefening(card, it, step) {
   const s = get();
   const ttsOk = ttsSupported() && hasJapaneseVoice();
-  const keuze = step.forceFmt ? { fmt: step.forceFmt } : chooseFormat(it.id, s, { ttsOk, micOk: micSupported() });
+  const trapFmt = step.trap != null ? leertrap(it.id, { ttsOk })[step.trap] : null;
+  const keuze = step.forceFmt ? { fmt: step.forceFmt } : trapFmt ? { fmt: trapFmt } : chooseFormat(it.id, s, { ttsOk, micOk: micSupported() });
   const fmt = keuze.fmt;
-  const kaart = h('div', { class: 'kaart' });
+  const kaart = h('div', { class: 'kaart', 'data-id': it.id, 'data-vorm': fmt });
   const kop = h('div', { class: 'kaart-kop' }, h('span', { class: 'soort' }, soortNaam[fmt] || 'Oefening'), h('span', {}, kopInfo(it)));
   const midden = h('div', { class: 'kaart-midden' });
   const onder = h('div', {});
@@ -334,6 +335,11 @@ function renderOefening(card, it, step) {
       midden.append(h('div', { class: 'woord-groot', lang: 'ja', html: wordHTML(it) }));
       const opts = shuffle([it, ...vocabDistractors(it, 3, s)]);
       keuzes(ctx, opts.map((v) => ({ label: v.nl, goed: v.id === it.id, sleutels: nlSleutels(v.nl) })));
+    } else if (fmt === 'vocab-rev') {
+      // Andersom: je ziet de betekenis en kiest het Japanse woord.
+      midden.append(h('div', { class: 'vraag' }, 'Welk woord is dit?'), h('div', { class: 'betekenis-groot' }, it.nl), h('div', { class: 'vraag-sub' }, posNaam(it.pos)));
+      const opts = shuffle([it, ...vocabDistractors(it, 3, s)]);
+      keuzes(ctx, opts.map((v) => ({ label: h('span', { class: 'jp', lang: 'ja', html: wordHTML(v) }), goed: v.id === it.id, sleutels: jpSleutels(v.kana) })), { kana: true });
     } else if (fmt === 'vocab-listen') {
       const speel = () => speak(it.kana);
       voorlaad(it.kana);
@@ -585,13 +591,20 @@ function beantwoord(ctx, ok, info = {}) {
   ctx.naAntwoord?.();
   ctx.kaart.classList.toggle('is-fout', !ok);
 
-  // Leerkaarten komen in dezelfde rit nog eens terug (kort na elkaar ophalen helpt bij het vastleggen).
+  // Leertrap: goed = de volgende richting komt een paar vragen later; fout = dezelfde trede komt snel terug.
+  // Alles blijft vóór een stationstoets, zodat je de toets pas doet als je elke richting gehad hebt.
+  const grens = () => { const j = rit.steps.findIndex((x, k) => k > rit.i && (x.toets || x.kind === 'toetsStart')); return j < 0 ? rit.steps.length : j; };
+  const zet = (afstand, stapNieuw) => rit.steps.splice(Math.min(grens(), rit.i + 1 + afstand + Math.floor(Math.random() * 2)), 0, stapNieuw);
   const c = get().cards[it.id];
   const n = rit.herhaal[it.id] || 0;
-  if (c && c.due - Date.now() < 25 * 60000 && n < 3 && !(stap?.toets && ok)) {
+  if (stap?.trap != null) {
+    const treden = leertrap(it.id, { ttsOk: ttsSupported() && hasJapaneseVoice() && get().settings.tts }).length;
+    if (ok && stap.trap + 1 < treden) zet(3, { kind: 'ex', id: it.id, trap: stap.trap + 1 });
+    else if (!ok && n < 4) { rit.herhaal[it.id] = n + 1; zet(2, { kind: 'ex', id: it.id, trap: stap.trap }); }
+  } else if (c && c.due - Date.now() < 25 * 60000 && n < 3 && !stap?.toets) {
+    // Herhaling die fout ging: in dezelfde rit nog eens terug (kort na elkaar ophalen helpt bij het vastleggen).
     rit.herhaal[it.id] = n + 1;
-    const pos = Math.min(rit.steps.length, rit.i + 1 + (ok ? 5 : 3) + Math.floor(Math.random() * 2));
-    rit.steps.splice(pos, 0, { kind: 'ex', id: it.id });
+    zet(ok ? 5 : 3, { kind: 'ex', id: it.id });
   }
 
   const fb = h('div', { class: 'terugkoppeling' + (ok ? '' : ' fout'), role: 'status' });
@@ -658,8 +671,6 @@ function beantwoord(ctx, ok, info = {}) {
   rit.onEnter = volgende;
   setTimeout(() => verderKnop.focus({ preventScroll: true }), 30);
   fb.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
-  // update de knop "vorige ongedaan maken"
-  const undoBtn = rit.root.querySelector('.rit-voet .rij button'); if (undoBtn) undoBtn.disabled = false;
 }
 function goedTekst(ms) {
   if (ms < 2500) return 'Goed, en snel';
