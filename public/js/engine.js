@@ -2,20 +2,22 @@
 // hoe goed ben je (vaardigheidsmodel), en waar heb je moeite mee.
 import { KANA, KANA_ROWS, KANA_BY_ID, KANA_CHAR_TO_ID, VERWARRING, toHiragana } from './data/kana.js';
 import { VOCAB, VOCAB_STATIONS, VOCAB_BY_ID } from './data/vocab.js';
+import { KANJI, KANJI_STATIONS, KANJI_BY_ID } from './data/kanji.js';
 import { GRAMMAR, GRAMMAR_BY_ID } from './data/grammar.js';
 import { newCard, review, seedKnown, currentR, State, Rating, DAY_MS } from './srs.js';
 import { get, update, today } from './store.js';
 
 // ---------- Catalogus ----------
 const GRAM_ITEMS = GRAMMAR.map((g, i) => ({ id: `g:${g.id}`, type: 'grammar', lesson: g, order: i }));
-export const ITEMS = Object.fromEntries([...KANA, ...VOCAB, ...GRAM_ITEMS].map((x) => [x.id, x]));
+export const ITEMS = Object.fromEntries([...KANA, ...VOCAB, ...KANJI, ...GRAM_ITEMS].map((x) => [x.id, x]));
 export const item = (id) => ITEMS[id];
-export const domainOf = (id) => (id.startsWith('v:') ? 'vocab' : id.startsWith('g:') ? 'grammar' : 'kana');
+export const domainOf = (id) => (id.startsWith('v:') ? 'vocab' : id.startsWith('g:') ? 'grammar' : id.startsWith('j:') ? 'kanji' : 'kana');
 
 export const LINES = [
   { id: 'hira', naam: 'Hiragana-lijn', code: 'H', kleur: 'var(--lijn-hira)' },
   { id: 'kata', naam: 'Katakana-lijn', code: 'K', kleur: 'var(--lijn-kata)' },
   { id: 'woord', naam: 'Woorden-lijn', code: 'W', kleur: 'var(--lijn-woord)' },
+  { id: 'kanji', naam: 'Kanji-lijn', code: 'J', kleur: 'var(--lijn-kanji)' },
   { id: 'gram', naam: 'Grammatica-lijn', code: 'G', kleur: 'var(--lijn-gram)' },
 ];
 
@@ -24,6 +26,7 @@ export function stations(lineId) {
   if (lineId === 'hira') return KANA_ROWS.filter((r) => r.script === 'h').map((r) => ({ id: r.id, naam: r.naam, ids: r.items.map((i) => i.id) }));
   if (lineId === 'kata') return KANA_ROWS.filter((r) => r.script === 'k').map((r) => ({ id: r.id, naam: r.naam, ids: r.items.map((i) => i.id) }));
   if (lineId === 'woord') return VOCAB_STATIONS.map((s) => ({ id: 'w:' + s.id, naam: s.naam, ids: s.items.map((i) => i.id) }));
+  if (lineId === 'kanji') return KANJI_STATIONS.map((s) => ({ id: 'kj:' + s.id, naam: s.naam, ids: s.items.map((i) => i.id) }));
   return GRAM_ITEMS.map((g) => ({ id: g.id, naam: g.lesson.titel, sub: g.lesson.kort, ids: [g.id], minWoorden: g.lesson.minWoorden }));
 }
 
@@ -32,8 +35,9 @@ export const isIntroduced = (id, s = get()) => Boolean(s.cards[id] && s.cards[id
 export const knownWordsCount = (s = get()) => VOCAB.reduce((n, v) => n + (isIntroduced(v.id, s) ? 1 : 0), 0);
 
 // Een woord is pas beschikbaar als je alle kana in de lezing hebt geleerd.
-export function vocabReady(v, s = get()) {
-  for (const ch of v.kana) {
+export const vocabReady = (v, s = get()) => kanaKlaar(v.kana, s);
+function kanaKlaar(tekst, s) {
+  for (const ch of tekst) {
     if ('ゃゅょぁぃぅぇぉっャュョァィゥェォッー'.includes(ch)) continue;
     let id = KANA_CHAR_TO_ID[ch];
     if (!id) { const h = toHiragana(ch); id = KANA_CHAR_TO_ID[ch] || KANA_CHAR_TO_ID[h]; }
@@ -42,6 +46,10 @@ export function vocabReady(v, s = get()) {
   }
   return true;
 }
+// Kanji leer je in woorden. De lijn gaat open als je al wat woorden kent, en een kanji komt pas als je minstens één van zijn woorden kunt lezen.
+export const KANJI_VANAF = 40;
+export const kanjiWoorden = (k, s = get()) => k.woorden.filter((w) => kanaKlaar(w.kana, s));
+export function kanjiReady(k, s = get()) { return knownWordsCount(s) >= KANJI_VANAF && kanjiWoorden(k, s).length > 0; }
 export function grammarReady(g, s = get()) { return knownWordsCount(s) >= g.lesson.minWoorden; }
 
 // Mastery van een station: 0 = nog niets, 1 = alles stevig (stabiliteit > 21 dagen telt als stevig).
@@ -58,6 +66,7 @@ export function stationOpen(lineId, st, s = get()) {
   if (lineId === 'hira') return true;
   if (lineId === 'kata') return hiraBasicDone(s) || stationProgress(st.ids, s).started > 0 || s.profile.path === 'test';
   if (lineId === 'woord') return st.ids.some((id) => vocabReady(VOCAB_BY_ID[id], s));
+  if (lineId === 'kanji') return stationProgress(st.ids, s).started > 0 || st.ids.some((id) => kanjiReady(KANJI_BY_ID[id], s));
   return knownWordsCount(s) >= st.minWoorden;
 }
 
@@ -124,8 +133,14 @@ export function toetsStappen(stId, s = get(), { ttsOk = kanLuisteren(s) } = {}) 
     }
     if (it.type === 'kana') return ronde === 0 ? (ttsOk ? 'kana-listen' : 'kana-reverse') : 'kana-type';
     if (it.type === 'vocab') return ronde === 0 ? 'vocab-rev' : (ttsOk ? 'vocab-listen' : 'vocab-mc');
+    if (it.type === 'kanji') return ronde === 0 ? 'kanji-lees' : 'kanji-mc';
     return null;
   };
+  // Grammatica: één les per station, dus de toets is een greep uit alle oefeningen van die les.
+  if (lijn.id === 'gram') {
+    const vragen = plek.st.ids.flatMap((id) => shuffle(ITEMS[id].lesson.oefeningen.map((_, i) => i)).slice(0, 5).map((exIdx) => ({ kind: 'ex', id, toets: stId, exIdx })));
+    return [{ kind: 'toetsStart', toets: stId, lijnId: plek.lijnId, aantal: vragen.length }, ...vragen];
+  }
   const rondes = [0, 1].map((ronde) => shuffle(ids).map((id) => {
     const f = richting(ITEMS[id], ronde);
     return f ? { kind: 'ex', id, toets: stId, forceFmt: f } : { kind: 'ex', id, toets: stId };
@@ -148,21 +163,22 @@ export const hiraBasicDone = (s = get()) => HIRA_BASIC.every((id) => isIntroduce
 
 // ---------- Vaardigheidsmodel (Elo / Rasch) ----------
 // Kans op een goed antwoord = sigmoid(vaardigheid - moeilijkheid item + gemak van de oefenvorm).
-const FMT_EASE = { 'kana-overtrek': 0.8, 'kana-schrijf': 0.1, 'kana-dictee': 0, 'kana-mc': 1.2, 'kana-reverse': 0.7, 'kana-listen': 0.4, 'kana-type': 0, 'vocab-mc': 1.0, 'vocab-rev': 0.7, 'vocab-listen': 0.4, 'vocab-read': 0, 'vocab-prod': -0.8, 'vocab-speak': -0.4, 'gram-kies': 0.6, 'gram-bet': 0.7, 'gram-zin': -0.2, contrast: 0.5, 'kana-bedenk': 0.3, 'kana-hoor': 0.2, 'vocab-bedenk': 0.3, 'vocab-hoor': 0.1, 'gram-typ': 0.1, 'gram-bedenk': 0.4 };
+const FMT_EASE = { 'kana-overtrek': 0.8, 'kana-schrijf': 0.1, 'kana-dictee': 0, 'kana-mc': 1.2, 'kana-reverse': 0.7, 'kana-listen': 0.4, 'kana-type': 0, 'vocab-mc': 1.0, 'vocab-rev': 0.7, 'vocab-listen': 0.4, 'vocab-read': 0, 'vocab-prod': -0.8, 'vocab-speak': -0.4, 'gram-kies': 0.6, 'gram-bet': 0.7, 'gram-zin': -0.2, contrast: 0.5, 'kana-bedenk': 0.3, 'kana-hoor': 0.2, 'vocab-bedenk': 0.3, 'vocab-hoor': 0.1, 'gram-typ': 0.1, 'gram-bedenk': 0.4, 'gram-vorm': -0.1, 'kanji-mc': 1.0, 'kanji-bedenk': 0.4, 'kanji-lees': 0, 'kanji-overtrek': 0.8, 'kanji-schrijf': -0.6 };
 const sigmoid = (x) => 1 / (1 + Math.exp(-x));
 function itemB(id, s) {
   if (s.skill.b[id] != null) return s.skill.b[id];
   const it = ITEMS[id];
   if (it?.type === 'vocab') return -0.6 + (it.rank / VOCAB.length) * 1.4 + (it.jp !== it.kana ? 0.3 : 0);
   if (it?.type === 'kana') return it.extra ? 0.2 : (it.script === 'k' ? 0.15 : -0.1);
-  if (it?.type === 'grammar') return -0.2 + it.order * 0.08;
+  if (it?.type === 'kanji') return -0.4 + (it.rank / KANJI.length) * 1.1;
+  if (it?.type === 'grammar') return -0.2 + it.order * 0.03;
   return 0;
 }
 export function pCorrect(id, fmt, s = get()) {
   const dom = domainOf(id);
   const c = s.cards[id];
   const mem = c && c.reps > 0 ? (currentR(c) - 0.85) * 3 : 0; // geheugen telt mee
-  return sigmoid(s.skill.theta[dom] - itemB(id, s) + (FMT_EASE[fmt] ?? 0) + mem);
+  return sigmoid((s.skill.theta[dom] ?? 0) - itemB(id, s) + (FMT_EASE[fmt] ?? 0) + mem);
 }
 function updateSkill(s, id, fmt, ok) {
   const dom = domainOf(id);
@@ -170,7 +186,7 @@ function updateSkill(s, id, fmt, ok) {
   const n = s.skill.n[dom] || 0;
   const kT = 0.5 / (1 + n / 40);
   const kB = 0.25;
-  s.skill.theta[dom] = Math.max(-4, Math.min(4, s.skill.theta[dom] + kT * ((ok ? 1 : 0) - p)));
+  s.skill.theta[dom] = Math.max(-4, Math.min(4, (s.skill.theta[dom] ?? 0) + kT * ((ok ? 1 : 0) - p)));
   s.skill.b[id] = Math.max(-4, Math.min(4, itemB(id, s) - kB * ((ok ? 1 : 0) - p)));
   s.skill.n[dom] = n + 1;
   s.skill.updatedAt = Date.now();
@@ -202,13 +218,14 @@ export function leertrap(id, { ttsOk = kanLuisteren(get()), meerkeuze = Boolean(
     if (meerkeuze) return ['vocab-mc', ...(ttsOk ? ['vocab-listen'] : []), 'vocab-rev', hasKanji ? 'vocab-read' : 'vocab-prod'];
     return ['vocab-bedenk', ...(ttsOk ? ['vocab-hoor'] : []), ...(hasKanji ? ['vocab-read'] : []), 'vocab-prod'];
   }
-  return [null, null, null]; // grammatica: drie oefeningen uit de les
+  if (it.type === 'kanji') return [meerkeuze ? 'kanji-mc' : 'kanji-bedenk', 'kanji-overtrek', 'kanji-lees'];
+  return [null, null, null]; // grammatica: de eerste drie oefeningen uit de les
 }
 // Kun je dit teken met de hand schrijven in de app? Eén teken met bekende streekvolgorde.
-export const kanSchrijven = (it) => it.type === 'kana' && [...it.kana].length === 1;
+export const kanSchrijven = (it) => it.type === 'kanji' || (it.type === 'kana' && [...it.kana].length === 1);
 
 // Zonder meerkeuze wordt elke kiesvorm een vorm waarin je het antwoord zelf ophaalt: typen, schrijven of eerst bedenken.
-const ZONDER_GOKKEN = { 'kana-mc': 'kana-type', contrast: 'kana-type', 'kana-reverse': 'kana-bedenk', 'kana-listen': 'kana-hoor', 'vocab-mc': 'vocab-bedenk', 'vocab-rev': 'vocab-prod', 'vocab-listen': 'vocab-hoor' };
+const ZONDER_GOKKEN = { 'kana-mc': 'kana-type', contrast: 'kana-type', 'kana-reverse': 'kana-bedenk', 'kana-listen': 'kana-hoor', 'vocab-mc': 'vocab-bedenk', 'vocab-rev': 'vocab-prod', 'vocab-listen': 'vocab-hoor', 'kanji-mc': 'kanji-bedenk' };
 
 // De oefenvorm voor een stap in de rit. Eén plek die alles beslist: vaste vorm (toets, verschil zien),
 // een trede van de leertrap, of de app kiest op basis van hoe goed je het kent.
@@ -216,9 +233,15 @@ export function oefenvorm(id, step = {}, s = get(), { ttsOk = kanLuisteren(s), m
   const it = ITEMS[id];
   const meerkeuze = Boolean(s.settings.meerkeuze);
   let fmt, exIdx;
+  if (it.type === 'grammar') {
+    // De leertrap loopt de eerste drie oefeningen langs, een toets geeft zelf aan welke; bij herhalen kiest het toeval.
+    const ex = it.lesson.oefeningen;
+    exIdx = step.exIdx ?? (step.trap != null ? step.trap % ex.length : Math.floor(Math.random() * ex.length));
+    return { fmt: 'gram-' + ex[exIdx].t, exIdx };
+  }
   if (step.forceFmt) fmt = step.forceFmt;
   else if (step.trap != null) fmt = leertrap(id, { ttsOk, meerkeuze })[step.trap] || null;
-  if (!fmt) ({ fmt, exIdx } = chooseFormat(id, s, { ttsOk, micOk }));
+  if (!fmt) ({ fmt } = chooseFormat(id, s, { ttsOk, micOk }));
   if (!meerkeuze) fmt = ZONDER_GOKKEN[fmt] || fmt;
   // Schrijven kan alleen bij één teken; anders typen. Dictee zonder stem kan niet.
   if (['kana-schrijf', 'kana-dictee', 'kana-overtrek'].includes(fmt) && !kanSchrijven(it)) fmt = 'kana-type';
@@ -260,11 +283,11 @@ export function chooseFormat(id, s = get(), opts = {}) {
     const p = pCorrect(id, fmt, s);
     if (p > 0.93 && fmt === 'vocab-mc') fmt = hasKanji ? 'vocab-read' : 'vocab-prod';
     if (p < 0.45 && (fmt === 'vocab-prod' || fmt === 'vocab-speak')) fmt = 'vocab-mc';
-  } else {
-    const ex = it.lesson.oefeningen;
-    const idx = Math.floor(Math.random() * ex.length);
-    fmt = 'gram-' + ex[idx].t;
-    return { fmt, exIdx: idx };
+  } else if (it.type === 'kanji') {
+    // Lezen in een woord is het doel. Schrijven helpt om lijkende kanji uit elkaar te houden, maar het examen vraagt er niet om.
+    fmt = learning || st < 4 ? pick(['kanji-lees', 'kanji-mc', 'kanji-mc', 'kanji-overtrek'])
+      : st < 15 ? pick(['kanji-lees', 'kanji-lees', 'kanji-mc', 'kanji-overtrek'])
+      : pick(['kanji-lees', 'kanji-lees', 'kanji-lees', 'kanji-mc', 'kanji-schrijf']);
   }
   return { fmt };
 }
@@ -306,6 +329,12 @@ export function vocabDistractors(it, n = 3, s = get()) {
   return out;
 }
 
+export function kanjiDistractors(it, n = 3, s = get()) {
+  const anders = KANJI.filter((k) => k.id !== it.id && k.nl !== it.nl);
+  const volgorde = [...shuffle(anders.filter((k) => k.station === it.station)), ...shuffle(anders.filter((k) => isIntroduced(k.id, s))), ...shuffle(anders)];
+  return [...new Set(volgorde)].slice(0, n);
+}
+
 // ---------- Beoordelen ----------
 function medianMs(fmt, s) {
   const xs = s.log.filter((e) => e.f === fmt && e.ok).slice(-60).map((e) => e.ms).sort((a, b) => a - b);
@@ -317,7 +346,7 @@ export function autoGrade(id, fmt, ok, ms, s = get()) {
   if (!ok) return Rating.Again;
   const med = medianMs(fmt, s);
   if (ms > med * 2.3) return Rating.Hard;
-  const productive = ['kana-type', 'kana-schrijf', 'kana-dictee', 'vocab-read', 'vocab-prod', 'vocab-speak', 'gram-zin', 'gram-typ'].includes(fmt);
+  const productive = ['kana-type', 'kana-schrijf', 'kana-dictee', 'vocab-read', 'vocab-prod', 'vocab-speak', 'gram-zin', 'gram-typ', 'gram-vorm', 'kanji-lees', 'kanji-schrijf'].includes(fmt);
   const c = s.cards[id];
   if (productive && ms < med * 0.55 && c && c.st === State.Review) return Rating.Easy;
   return Rating.Good;
@@ -411,12 +440,18 @@ export function nextNewItems(n, s = get()) {
     const g = GRAM_ITEMS.find((g) => !isIntroduced(g.id, s) && grammarReady(g, s) && poortOpen(g.id, s));
     if (g) take(g.id);
   }
+  // Kanji: een paar per dag, naast de woorden. Zo loop je ze allemaal door in de tijd dat je de woorden leert.
+  const kanjiVandaag = s.log.filter((e) => e.id.startsWith('j:') && e.t > startOfDay() && s.cards[e.id]?.reps === 1).length;
+  const kanjiN = Math.min(3 - Math.min(3, kanjiVandaag), Math.max(1, Math.round(n * 0.25)));
+  KANJI.filter((k) => !isIntroduced(k.id, s) && kanjiReady(k, s) && poortOpen(k.id, s)).slice(0, kanjiN).forEach((k) => take(k.id));
   const vq = vocabQueue();
   const kanaShare = focus === 'kana' ? 0.7 : focus === 'woorden' ? 0.2 : 0.45;
   const kanaN = kq.length ? Math.max(1, Math.round((n - out.length) * (vq.length ? kanaShare : 1))) : 0;
   for (const id of rowChunk(kq, kanaN)) take(id);
   for (const id of vq) take(id);
   for (const id of kq) take(id);
+  // Niets anders meer nieuw? Dan mag de rest kanji zijn.
+  for (const k of KANJI) if (kanjiReady(k, s)) take(k.id);
   return out;
 }
 function interleave(a, b) { const out = []; const m = Math.max(a.length, b.length); for (let i = 0; i < m; i++) { if (a[i]) out.push(a[i]); if (b[i]) out.push(b[i]); } return out; }
@@ -470,7 +505,10 @@ export function buildSession(opts = {}, s = get()) {
     const bekend = ids.filter((id) => isIntroduced(id, s));
     // Wat je al kent: twee keer, de app kiest telkens een andere vorm.
     const ex = [];
-    for (const id of bekend) for (let n = 0; n < (ITEMS[id].type === 'grammar' ? 3 : 2); n++) ex.push({ kind: 'ex', id });
+    for (const id of bekend) {
+      if (ITEMS[id].type === 'grammar') { for (const exIdx of shuffle(ITEMS[id].lesson.oefeningen.map((_, i) => i)).slice(0, bekend.length > 1 ? 3 : 6)) ex.push({ kind: 'ex', id, exIdx }); }
+      else ex.push({ kind: 'ex', id }, { kind: 'ex', id });
+    }
     steps.push(...nieuw.map((id) => ({ kind: 'intro', id })), ...nieuw.map((id) => ({ kind: 'ex', id, trap: 0 })), ...spreid(ex));
     for (const c of topConfusions(s, 2)) if (opts.ids.includes(c.id)) steps.push({ kind: 'contrast', id: c.id, other: c.kana });
     return steps;
@@ -504,7 +542,7 @@ function groupNew(ids) {
   const groups = [];
   for (const id of ids) {
     const it = ITEMS[id];
-    const key = it.type === 'kana' ? it.script + it.row : it.type === 'vocab' ? 'v' + Math.floor(groups.length) : id;
+    const key = it.type === 'kana' ? it.script + it.row : it.type === 'vocab' ? 'v' + Math.floor(groups.length) : it.type === 'kanji' ? 'kanji' : id;
     const g = groups.find((g) => g.key === key && g.ids.length < 6);
     if (g) g.ids.push(id); else groups.push({ key, ids: [id] });
   }
@@ -547,14 +585,18 @@ export function levelEstimate(s = get()) {
   for (const k of KANA) if (s.cards[k.id]?.reps) kanaKnown += currentR(s.cards[k.id], now) > 0.7 ? 1 : 0.5;
   for (const v of VOCAB) if (s.cards[v.id]?.reps) words += currentR(s.cards[v.id], now);
   const gram = GRAM_ITEMS.filter((g) => s.cards[g.id]?.reps).length;
+  let kanji = 0;
+  for (const k of KANJI) if (s.cards[k.id]?.reps) kanji += currentR(s.cards[k.id], now);
   let label = 'Nog niet vertrokken';
   if (kanaKnown >= 5) label = 'Onderweg met kana';
   if (kanaKnown >= 70) label = 'Kan hiragana lezen';
   if (kanaKnown >= 160 && words >= 30) label = 'Leest kana, eerste woorden';
   if (kanaKnown >= 160 && words >= 120) label = 'Flinke woordenschat, nu zinsbouw';
   if (words >= 120 && gram >= 6) label = 'Basiszinnen';
-  if (words >= 250 && gram >= 12) label = 'Op weg naar N5';
-  return { kanaKnown: Math.round(kanaKnown), kanaTotal: KANA.length, words: Math.round(words), wordsTotal: VOCAB.length, gram, gramTotal: GRAM_ITEMS.length, label, theta: s.skill.theta };
+  if (words >= 250 && gram >= 20) label = 'Op weg naar N5';
+  if (words >= 450 && gram >= 38 && kanji >= 50) label = 'Ruim halverwege N5';
+  if (words >= 680 && gram >= 50 && kanji >= 90) label = 'Stof van N5 gehad';
+  return { kanaKnown: Math.round(kanaKnown), kanaTotal: KANA.length, words: Math.round(words), wordsTotal: VOCAB.length, gram, gramTotal: GRAM_ITEMS.length, kanji: Math.round(kanji), kanjiTotal: KANJI.length, label, theta: s.skill.theta };
 }
 
 export function streak(s = get()) {
@@ -565,4 +607,4 @@ export function streak(s = get()) {
   return n;
 }
 
-export { KANA_BY_ID, VOCAB_BY_ID, GRAMMAR_BY_ID, Rating, State };
+export { KANA_BY_ID, VOCAB_BY_ID, KANJI_BY_ID, GRAMMAR_BY_ID, Rating, State };

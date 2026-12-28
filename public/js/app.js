@@ -72,7 +72,7 @@ function applyBodyPrefs() {
 
 // LED-display: wisselt tussen Japans en Nederlands, zoals op het perron. Tik erop en je rijdt meteen naar die halte.
 let ledTimer = null;
-const haltenaam = (it) => it.type === 'kana' ? it.rowName : it.type === 'vocab' ? it.stationName : it.lesson.titel;
+const haltenaam = (it) => it.type === 'kana' ? it.rowName : it.stationName || it.lesson.titel;
 function updateLED() {
   const el = document.querySelector('.led-tekst');
   if (!el) return;

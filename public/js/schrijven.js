@@ -5,8 +5,11 @@ import { h } from './ui.js';
 const NS = 'http://www.w3.org/2000/svg';
 const VAK = 109;
 let STREKEN = null;
-export async function laadStreken() {
-  if (!STREKEN) STREKEN = (await import('./data/streken.js')).STREKEN;
+let kanjiKlaar = false;
+// Zonder teken: alleen de kana. Met een kanji erbij komt ook dat bestand binnen (los, want het is even groot).
+export async function laadStreken(teken = '') {
+  if (!STREKEN) STREKEN = { ...(await import('./data/streken.js')).STREKEN };
+  if (!kanjiKlaar && /[\u4e00-\u9fff]/.test(teken)) { Object.assign(STREKEN, (await import('./data/kanjistreken.js')).KANJISTREKEN); kanjiKlaar = true; }
   return STREKEN;
 }
 export const strekenVan = (teken) => STREKEN?.[teken] || null;
@@ -49,7 +52,7 @@ function strekenKader(paden) {
 // Plaats van het lettertype-teken in het vak: { x, y, grootte } voor een <text> met de basislijn op y.
 export async function glyfMaat(teken) {
   if (glyfCache.has(teken)) return glyfCache.get(teken);
-  await laadStreken();
+  await laadStreken(teken);
   const paden = strekenVan(teken);
   try { await document.fonts?.load(`400 100px "Zen Kaku Gothic New"`, teken); } catch { /* dan het reservelettertype */ }
   const c = document.createElement('canvas').getContext('2d');
@@ -411,10 +414,7 @@ const midden = (pts) => [pts.reduce((t, p) => t + p[0], 0) / pts.length, pts.red
 
 // Beste koppeling: elke echte streek krijgt hoogstens één getekende streek, zo dat de totale afstand het kleinst is.
 function koppel(kosten, n, m) {
-  if (Math.max(n, m) > 7) { // gulzig, voor de zekerheid; kana hebben er nooit zo veel
-    const bezet = new Set();
-    return kosten.map((rij) => { let best = -1; rij.forEach((c, j) => { if (!bezet.has(j) && (best < 0 || c < rij[best])) best = j; }); if (best >= 0) bezet.add(best); return best; });
-  }
+  if (Math.max(n, m) > 7) return koppelGroot(kosten, n, m); // kanji: te veel streken om alles te proberen
   let beste = null, besteKosten = Infinity;
   const kies = (i, gebruikt, toewijzing, totaal) => {
     if (totaal >= besteKosten) return;
@@ -425,6 +425,34 @@ function koppel(kosten, n, m) {
   };
   kies(0, new Set(), [], 0);
   return beste;
+}
+
+// Dezelfde koppeling voor veel streken, met de Hongaarse methode. Een ontbrekende streek kost 60, een streek te veel niets.
+function koppelGroot(kosten, n, m) {
+  const N = Math.max(n, m);
+  const K = (i, j) => (i < n ? (j < m ? kosten[i][j] : 60) : 0);
+  const u = Array(N + 1).fill(0), v = Array(N + 1).fill(0), p = Array(N + 1).fill(0), weg = Array(N + 1).fill(0);
+  for (let i = 1; i <= N; i++) {
+    p[0] = i;
+    let j0 = 0;
+    const min = Array(N + 1).fill(Infinity), klaar = Array(N + 1).fill(false);
+    do {
+      klaar[j0] = true;
+      const i0 = p[j0];
+      let delta = Infinity, j1 = 0;
+      for (let j = 1; j <= N; j++) if (!klaar[j]) {
+        const c = K(i0 - 1, j - 1) - u[i0] - v[j];
+        if (c < min[j]) { min[j] = c; weg[j] = j0; }
+        if (min[j] < delta) { delta = min[j]; j1 = j; }
+      }
+      for (let j = 0; j <= N; j++) if (klaar[j]) { u[p[j]] += delta; v[j] -= delta; } else min[j] -= delta;
+      j0 = j1;
+    } while (p[j0] !== 0);
+    do { const j1 = weg[j0]; p[j0] = p[j1]; j0 = j1; } while (j0);
+  }
+  const uit = Array(n).fill(-1);
+  for (let j = 1; j <= m; j++) if (p[j] <= n) uit[p[j] - 1] = j - 1;
+  return uit;
 }
 
 export function nakijken(teken, getekend) {
@@ -549,7 +577,7 @@ export function oefenLus(teken, { naam = teken } = {}) {
   };
   const controleer = h('button', { type: 'button', class: 'knop hoofd', onclick: async () => {
     if (!vak.streken.length) { reeks.textContent = 'Schrijf eerst het teken.'; return; }
-    await laadStreken();
+    await laadStreken(teken);
     const u = nakijken(teken, vak.streken);
     vak.toonNakijk(u);
     goedOpRij = u.ok ? goedOpRij + 1 : 0;
@@ -583,5 +611,5 @@ export function oefenLus(teken, { naam = teken } = {}) {
   scherm.addEventListener('click', (e) => { if (e.target === scherm) sluit(); });
   document.body.append(scherm);
   nieuwVak();
-  laadStreken();
+  laadStreken(teken);
 }

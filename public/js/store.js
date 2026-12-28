@@ -6,6 +6,7 @@ import { CONFIG } from './config.js';
 const PREFIX = 'kotobasen:v1:';
 const UNDO_MAX = 25;
 const LOG_MAX = 3000;
+const LIJST_MAX = { oefen: 600, examens: 60, schrift: 100 };
 
 let state = null;
 let uid = 'local';
@@ -22,7 +23,7 @@ export function defaultState() {
       furigana: 'altijd', handschrift: false, focus: 'gebalanceerd', maxReviews: 120, meerkeuze: false, updatedAt: now,
     },
     cards: {},         // id -> FSRS-kaart
-    skill: { theta: { kana: 0, vocab: 0, grammar: 0 }, n: { kana: 0, vocab: 0, grammar: 0 }, b: {}, updatedAt: now },
+    skill: { theta: { kana: 0, vocab: 0, kanji: 0, grammar: 0 }, n: { kana: 0, vocab: 0, kanji: 0, grammar: 0 }, b: {}, updatedAt: now },
     conf: {},          // verwarringen: id -> { gegeven teken: aantal }
     log: [],           // { t, id, g, ok, ms, f }
     daily: {},         // 'YYYY-MM-DD' -> { reviews, correct, nieuw, ms }
@@ -30,6 +31,9 @@ export function defaultState() {
     notes: {},         // eigen ezelsbruggetjes: id -> { tekst, at }
     behaald: {},       // stations waarvan je de stationstoets foutloos maakte: stationId -> { t }
     tips: [],          // tips in context die je al zag
+    oefen: [],         // wat je bij Oefenen deed: { t, s: soort, v: variant, n: vragen, ok: goed, ms }
+    examens: [],       // proefexamens: { t, delen: {…}, totaal, geslaagd, ms }
+    schrift: [],       // je dagboekstukjes met de verbetering: { t, tekst, beter }
     updatedAt: now,
   };
 }
@@ -87,6 +91,7 @@ export function update(fn, opts = {}) {
   const before = opts.undo ? structuredClone(state) : null;
   fn(state);
   if (state.log.length > LOG_MAX) state.log.splice(0, state.log.length - LOG_MAX);
+  for (const [k, max] of Object.entries(LIJST_MAX)) if (state[k]?.length > max) state[k].splice(0, state[k].length - max);
   state.updatedAt = Date.now();
   if (before) {
     undoStack.push({ label: opts.undo, state: before, at: Date.now() });
@@ -156,6 +161,11 @@ export function merge(a, b) {
   for (const [id, n] of Object.entries(b.notes || {})) if (!out.notes[id] || (n.at || 0) > (out.notes[id].at || 0)) out.notes[id] = n;
   out.stamps = [...new Set([...(a.stamps || []), ...(b.stamps || [])])].sort();
   out.behaald = a.behaald || b.behaald ? { ...(b.behaald || {}), ...(a.behaald || {}) } : null;
+  // Lijsten met een tijdstip: alles van beide apparaten, elk stukje één keer.
+  for (const [k, max] of Object.entries(LIJST_MAX)) {
+    const opTijd = new Map([...(b[k] || []), ...(a[k] || [])].map((x) => [x.t, x]));
+    out[k] = [...opTijd.values()].sort((x, y) => x.t - y.t).slice(-max);
+  }
   out.tips = [...new Set([...(a.tips || []), ...(b.tips || [])])];
   out.updatedAt = Math.max(a.updatedAt || 0, b.updatedAt || 0);
   return out;

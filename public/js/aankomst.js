@@ -4,7 +4,7 @@ import { h } from './ui.js';
 import { sfx } from './audio.js';
 
 const INKT = '#23204a';
-const KLEUR = { hira: '#12a865', kata: '#ff8a1f', woord: '#3a7bff', gram: '#f0457f' };
+const KLEUR = { hira: '#12a865', kata: '#ff8a1f', woord: '#3a7bff', kanji: '#d9a400', gram: '#f0457f' };
 
 // Kersenbloesem die over het scherm dwarrelt (3D: elk blaadje draait om zijn eigen as).
 export function blaadjes(doel, n = 28, { kleuren = ['#ffb3cf', '#ffd0e0', '#ff8fb8', '#ffffff'] } = {}) {

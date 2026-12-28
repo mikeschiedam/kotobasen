@@ -132,11 +132,11 @@ export const stemNaam = () => (jaVoice || pickVoice())?.name || '';
 const klanken = new Map(); // al opgehaalde geluidjes, per tempo en tekst
 let spelend = null;
 let spreekNr = 0;
-async function haalOp(tekst, tempo) {
-  const sleutel = tempo + '|' + tekst;
+async function haalOp(tekst, tempo, stem = 1) {
+  const sleutel = stem + '|' + tempo + '|' + tekst;
   if (klanken.has(sleutel)) return klanken.get(sleutel);
   const token = await accessToken().catch(() => null);
-  const res = await fetch(`${ENDPOINT}?t=${encodeURIComponent(tekst)}&r=${tempo}`, { headers: token ? { Authorization: 'Bearer ' + token } : {} });
+  const res = await fetch(`${ENDPOINT}?t=${encodeURIComponent(tekst)}&r=${tempo}${stem === 2 ? '&s=2' : ''}`, { headers: token ? { Authorization: 'Bearer ' + token } : {} });
   if (!res.ok) { const e = new Error('tts ' + res.status); e.status = res.status; throw e; }
   const url = URL.createObjectURL(await res.blob());
   if (klanken.size > 150) { const eerste = klanken.keys().next().value; URL.revokeObjectURL(klanken.get(eerste)); klanken.delete(eerste); }
@@ -144,33 +144,38 @@ async function haalOp(tekst, tempo) {
   return url;
 }
 // Haal een geluidje alvast op, zodat het meteen speelt als je op de knop tikt.
-export function voorlaad(tekst, { rate = 0.9 } = {}) {
+export function voorlaad(tekst, { rate = 0.9, stem = 1 } = {}) {
   if (serverStem === false || get()?.settings?.tts === false) return;
-  haalOp(tekst, Math.round(rate * 20) / 20).catch(() => {});
+  haalOp(tekst, Math.round(rate * 20) / 20, stem).catch(() => {});
 }
 
-function browserStem(text, { rate = 0.9, onend } = {}) {
+function browserStem(text, { rate = 0.9, stem = 1, onend } = {}) {
   if (!('speechSynthesis' in window)) { onend?.(); return false; }
   speechSynthesis.cancel();
   const u = new SpeechSynthesisUtterance(text);
   u.lang = 'ja-JP';
   if (jaVoice || pickVoice()) u.voice = jaVoice;
   u.rate = rate;
+  // Tweede spreker in een gesprek: een andere Japanse stem als die er is, anders dezelfde stem wat lager.
+  if (stem === 2) {
+    const ander = speechSynthesis.getVoices().find((v) => /^ja(-|_|$)/i.test(v.lang) && v.name !== jaVoice?.name);
+    if (ander) u.voice = ander; else u.pitch = 0.7;
+  }
   u.onend = () => onend?.();
   u.onerror = () => onend?.();
   speechSynthesis.speak(u);
   return true;
 }
 
-export function speak(text, { rate = 0.9, onend } = {}) {
+export function speak(text, { rate = 0.9, stem = 1, onend } = {}) {
   if (!ttsSupported() || get()?.settings?.tts === false) { onend?.(); return false; }
   if ('speechSynthesis' in window) speechSynthesis.cancel();
   if (spelend) { spelend.pause(); spelend = null; }
-  if (serverStem === false) return browserStem(text, { rate, onend });
+  if (serverStem === false) return browserStem(text, { rate, stem, onend });
   const nr = ++spreekNr;
   const tempo = Math.round(rate * 20) / 20;
-  const terug = () => { if (nr === spreekNr) browserStem(text, { rate, onend }); };
-  haalOp(text, tempo).then((url) => {
+  const terug = () => { if (nr === spreekNr) browserStem(text, { rate, stem, onend }); };
+  haalOp(text, tempo, stem).then((url) => {
     if (nr !== spreekNr) return;
     const a = new Audio(url);
     spelend = a;
@@ -183,6 +188,28 @@ export function speak(text, { rate = 0.9, onend } = {}) {
     terug();
   });
   return true;
+}
+
+export function stil() {
+  spreekNr++;
+  if ('speechSynthesis' in window) speechSynthesis.cancel();
+  if (spelend) { spelend.pause(); spelend = null; }
+}
+// Een gesprek afspelen: regels met een spreker (1 of 2), met een korte pauze ertussen. Geeft een functie om te stoppen.
+export function speelGesprek(regels, { rate = 0.9, pauze = 450, opRegel, onend } = {}) {
+  let gestopt = false, i = 0, t = null;
+  regels.slice(0, 3).forEach((r) => voorlaad(r.tekst, { rate, stem: r.stem }));
+  const volgende = () => {
+    if (gestopt) return;
+    if (i >= regels.length) { onend?.(); return; }
+    const r = regels[i];
+    opRegel?.(i++);
+    if (regels[i + 1]) voorlaad(regels[i + 1].tekst, { rate, stem: regels[i + 1].stem });
+    const gelukt = speak(r.tekst, { rate, stem: r.stem, onend: () => { t = setTimeout(volgende, r.pauze ?? pauze); } });
+    if (!gelukt) return;
+  };
+  volgende();
+  return () => { gestopt = true; clearTimeout(t); stil(); };
 }
 
 // ---------- Spraakherkenning ----------

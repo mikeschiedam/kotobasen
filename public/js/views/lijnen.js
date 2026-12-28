@@ -1,6 +1,6 @@
 // Lijnen: de leerpaden met hun stations. Tik op een station: het klapt open met de stof en wat je nu kunt doen.
 import { get } from '../store.js';
-import { LINES, stations, stationProgress, stationStatus, item, isIntroduced, knownWordsCount, buildSession, vocabReady } from '../engine.js';
+import { KANJI_VANAF, LINES, stations, stationProgress, stationStatus, item, isIntroduced, knownWordsCount, buildSession, vocabReady } from '../engine.js';
 import { currentR } from '../srs.js';
 import { h, knop, code, wordHTML, toast, naar } from '../ui.js';
 import { tip } from '../tips.js';
@@ -66,6 +66,7 @@ function slotReden(lijnId, st, s, vorige) {
   if (vorige && stationStatus(lijnId, vorige, s) !== 'behaald' && stationStatus(lijnId, vorige, s) !== 'stevig') return `Haal eerst de toets van ${vorige.naam}`;
   if (lijnId === 'kata') return 'Opent na de basis-hiragana';
   if (lijnId === 'woord') return 'Opent als je de kana in deze woorden kent';
+  if (lijnId === 'kanji') return `Opent bij ${KANJI_VANAF} woorden (nu ${knownWordsCount(s)})`;
   if (lijnId === 'gram') return `Opent bij ${st.minWoorden} woorden (nu ${knownWordsCount(s)})`;
   return '';
 }
@@ -91,6 +92,12 @@ function stationDetail(root, lijn, st, idx, sts, s, status) {
       return h('button', { type: 'button', class: 'kana-vak' + (c?.reps ? ' is-geleerd' : ' is-nieuw'), title: c?.reps ? `Kans dat je het nu weet: ${Math.round(r * 100)}%` : 'Nog niet geleerd', 'aria-label': `${it.kana}, ${it.romaji}${c?.reps ? '' : ', nog niet geleerd'}`, onclick: () => speak(it.kana) },
         h('span', { class: 'k', lang: 'ja' }, it.kana), h('span', { class: 'r' }, it.romaji),
         c?.reps ? h('span', { class: 'sterk', style: { width: Math.round(Math.min(1, c.s / 21) * 100) + '%' } }) : null);
+    })));
+  } else if (lijn.id === 'kanji') {
+    inhoud.append(h('ul', { class: 'woordlijst' }, st.ids.map((id) => {
+      const it = item(id); const c = s.cards[id];
+      return h('li', { class: c?.reps ? 'is-geleerd' : 'is-nieuw' }, h('span', {}, h('span', { class: 'jp', lang: 'ja' }, it.jp), ' ', it.nl, ' ', h('span', { class: 'zacht jp klein-tekst', lang: 'ja' }, it.woorden.map((w) => w.jp).join('、'))),
+        h('span', { class: 'pct' }, c?.reps ? Math.round(currentR(c) * 100) + '%' : 'nieuw'));
     })));
   } else if (lijn.id === 'woord') {
     inhoud.append(h('ul', { class: 'woordlijst' }, st.ids.map((id) => {

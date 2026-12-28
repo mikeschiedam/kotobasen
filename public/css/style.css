@@ -1,5 +1,5 @@
 /* Kotobasen, versie 5: rustig en modern.
-   Wit en neutraal grijs, zwarte tekst en één rode accentkleur. De vier lijnkleuren zijn gedempt en komen alleen nog
+   Wit en neutraal grijs, zwarte tekst en één rode accentkleur. De vijf lijnkleuren zijn gedempt en komen alleen nog
    terug als klein kenmerk (een stip of een ring), niet als vlak. Eén lettertype voor de interface (Geist),
    Zen Kaku Gothic New voor gedrukt Japans en Klee One voor handschrift.
 
@@ -20,6 +20,7 @@
   --lijn-kata: #b06a43;
   --lijn-woord: #4c6a91;
   --lijn-gram: #87608a;
+  --lijn-kanji: #8c7a2f;
   --shu: #d9443f;         /* het enige accent */
   --geleide: #f3d77e;     /* markering */
   --link: #141414;
@@ -95,10 +96,10 @@ button, input, select, textarea { font: inherit; color: inherit; }
   background: var(--bord);
   border-bottom: var(--rand);
 }
-/* Vier lijnkleuren als spoorstreep onder de kopbalk */
+/* De lijnkleuren als spoorstreep onder de kopbalk */
 .top::after {
   content: ''; position: absolute; left: 0; right: 0; bottom: 0; height: 8px;
-  background: linear-gradient(90deg, var(--lijn-hira) 0 25%, var(--lijn-kata) 25% 50%, var(--lijn-woord) 50% 75%, var(--lijn-gram) 75%);
+  background: linear-gradient(90deg, var(--lijn-hira) 0 20%, var(--lijn-kata) 20% 40%, var(--lijn-woord) 40% 60%, var(--lijn-kanji) 60% 80%, var(--lijn-gram) 80%);
 }
 .merk { display: flex; align-items: center; gap: 10px; text-decoration: none; color: var(--inkt); line-height: 1; }
 .merk-beeld { display: block; width: 42px; height: 42px; transition: transform .25s var(--veer); }
@@ -1460,3 +1461,10 @@ body[data-toegang="nee"] .top { grid-template-columns: auto 1fr; }
 .terugkoppeling .fb-verder { position: sticky; bottom: 0; z-index: 5; padding: 18px 0 12px; background: linear-gradient(to bottom, transparent, var(--zacht-goed) 40%); }
 .terugkoppeling.fout .fb-verder { background: linear-gradient(to bottom, transparent, var(--zacht-fout) 40%); }
 .laden-melding { text-align: center; color: var(--grijs, #6b6b68); padding: 30vh 0; }
+
+/* ---------- Kanji ---------- */
+.kanji-woorden { list-style: none; margin: var(--s2) 0 0; padding: 0; display: grid; gap: 6px; text-align: left; }
+.kanji-woorden li { display: grid; grid-template-columns: auto auto 1fr; gap: var(--s3); align-items: center; }
+.kanji-woorden .jp { font-size: 1.35rem; line-height: 1.9; }
+.kanji-woorden .rond-knop { width: 34px; height: 34px; }
+.kanji-nu { color: var(--shu); }
