@@ -14,9 +14,18 @@ import { renderLes } from './views/les.js';
 import { renderLezen, renderMethode } from './views/lezen.js';
 import { renderPraten } from './views/praten.js';
 import { renderVoortgang } from './views/voortgang.js';
+import { renderOefenen, renderTrain } from './views/oefenen.js';
+import { renderTeksten, renderTekst } from './views/teksten.js';
+import { renderLuisteren } from './views/luisteren.js';
+import { renderExamen } from './views/examen.js';
+import { renderLeraar } from './views/leraar.js';
+import { renderVertalen } from './views/vertalen.js';
+import { renderDagboek } from './views/dagboek.js';
 import { isRitActief, ritUndo, startRit } from './views/rit.js';
 
 const view = document.getElementById('view');
+// Bij welke knop in het menu hoort een pagina?
+const NAV = { lastig: 'voortgang', les: 'lijnen', ...Object.fromEntries(['train', 'teksten', 'tekst', 'luisteren', 'examen', 'leraar', 'vertalen', 'dagboek', 'praten', 'lezen'].map((x) => [x, 'oefenen'])) };
 
 const routes = {
   vandaag: renderVandaag,
@@ -28,6 +37,15 @@ const routes = {
   les: renderLes,
   lezen: renderLezen,
   praten: renderPraten,
+  oefenen: renderOefenen,
+  train: renderTrain,
+  teksten: renderTeksten,
+  tekst: renderTekst,
+  luisteren: renderLuisteren,
+  examen: renderExamen,
+  leraar: renderLeraar,
+  vertalen: renderVertalen,
+  dagboek: renderDagboek,
   voortgang: renderVoortgang,
   methode: renderMethode,
   // Even wachten op je voortgang uit je account (direct na het inloggen).
@@ -49,7 +67,7 @@ function route() {
   else if (!s.profile.onboarded && !['instellingen', 'methode', 'welkom'].includes(target)) target = 'start';
   document.body.dataset.toegang = heeftToegang() ? (isGast() ? 'gast' : 'ja') : 'nee';
   renderGastBalk();
-  const navNaam = target === 'lastig' ? 'voortgang' : target;
+  const navNaam = NAV[target] || target;
   document.querySelectorAll('[data-nav]').forEach((a) => { if (a.dataset.nav === navNaam) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   view.innerHTML = '';
   view.removeAttribute('style');

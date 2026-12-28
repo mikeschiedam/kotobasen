@@ -1,37 +1,33 @@
 // Lezen: een kort verhaal op jouw niveau (gemaakt door Claude met de woorden die jij kent),
 // en de uitleg van de methode.
 import { get } from '../store.js';
-import { VOCAB } from '../data/vocab.js';
-import { GRAMMAR } from '../data/grammar.js';
-import { isIntroduced, levelEstimate } from '../engine.js';
-import { currentR } from '../srs.js';
+import { bekendeStof } from '../niveau.js';
+import { terugLink } from './oefenen.js';
 import { h, knop, rubyHTML, readingJP, toast } from '../ui.js';
 import { speak, ttsSupported } from '../audio.js';
 import { askAI } from '../ai.js';
 
 export function renderLezen(root) {
-  const s = get();
+  const stof = bekendeStof(150, get());
   root.style.setProperty('--lijn', 'var(--lijn-woord)');
-  const bekend = VOCAB.filter((v) => isIntroduced(v.id, s)).sort((a, b) => currentR(s.cards[b.id]) - currentR(s.cards[a.id]));
-  const lessen = GRAMMAR.filter((g) => isIntroduced('g:' + g.id, s)).map((g) => g.titel);
-  root.append(h('h1', {}, 'Leesverhaal op jouw niveau'));
+  root.append(terugLink(), h('h1', { class: 'pagina-kop' }, 'Eigen verhaal'));
   root.append(h('p', {}, 'Een kort verhaal met vooral woorden die je al kent, plus hooguit twee nieuwe. Lees het eerst zonder vertaling. Begrijp je niet alles? Dat hoort zo: uit de context raden is precies hoe je een taal oppikt.'));
   const uit = h('div', { 'aria-live': 'polite' });
   const onderwerp = h('input', { class: 'veld', id: 'onderwerp', placeholder: 'Bijvoorbeeld: een kat, het weer, de trein' });
   const maak = knop('Maak een verhaal', async (e) => {
     const b = e.currentTarget;
-    if (bekend.length < 20) { toast('Leer eerst minstens 20 woorden, dan kan er een leesbaar verhaal gemaakt worden.'); return; }
+    if (stof.aantal < 20) { toast('Leer eerst minstens 20 woorden, dan kan er een leesbaar verhaal gemaakt worden.'); return; }
     b.disabled = true; b.innerHTML = '<span class="laden"></span> Verhaal schrijven…';
     uit.replaceChildren();
     try {
-      const r = await askAI('story', { known: bekend.slice(0, 150).map((v) => v.jp), grammar: lessen, topic: onderwerp.value.trim().slice(0, 60), level: levelEstimate(s).label });
+      const r = await askAI('story', { known: stof.known, grammar: stof.grammar, topic: onderwerp.value.trim().slice(0, 60), level: stof.level });
       toonVerhaal(uit, r);
     } catch (err) { uit.append(h('p', { class: 'melding fout' }, err.message)); }
     finally { b.disabled = false; b.textContent = 'Nog een verhaal'; }
   }, 'hoofd');
   root.append(h('div', { class: 'bord' },
     h('label', { class: 'naam-veld', for: 'onderwerp' }, 'Waar mag het over gaan? (optioneel)', onderwerp),
-    h('div', { class: 'rij' }, maak, h('span', { class: 'klein-tekst zacht' }, `Gebaseerd op ${bekend.length} woorden die je kent.`)),
+    h('div', { class: 'rij' }, maak, h('span', { class: 'klein-tekst zacht' }, `Gebaseerd op ${stof.aantal} woorden die je kent.`)),
     uit));
 }
 

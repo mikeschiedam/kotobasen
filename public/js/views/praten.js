@@ -1,82 +1,73 @@
 // Praten: een gesprek in het Japans met een AI-gesprekspartner op jouw niveau.
 // Het gesprek wordt niet bewaard: het is oefening, geen leerstof. De antwoorden komen van Claude (zie src/claude.js).
 import { get } from '../store.js';
-import { VOCAB } from '../data/vocab.js';
-import { GRAMMAR } from '../data/grammar.js';
-import { isIntroduced, levelEstimate } from '../engine.js';
-import { currentR } from '../srs.js';
-import { romajiToKana } from '../kana-util.js';
+import { bekendeStof } from '../niveau.js';
+import { bewaarOefening } from '../reeks.js';
+import { antwoordVeld } from '../antwoordveld.js';
+import { terugLink } from './oefenen.js';
 import { h, knop, rubyHTML, plainJP, readingJP, rondLuister, toast } from '../ui.js';
-import { sfx, speak, ttsSupported, micSupported, listen } from '../audio.js';
+import { sfx, speak, ttsSupported } from '../audio.js';
 import { askAI } from '../ai.js';
 
+// doelen: wat je in het gesprek zelf voor elkaar krijgt. Na afloop kijkt de AI of dat gelukt is.
 const SITUATIES = [
-  { id: 'kennis', titel: 'Kennismaken', tekst: 'Je ontmoet iemand voor het eerst: naam, waar je woont, wat je doet.', kleur: 'var(--lijn-hira)', rol: 'Een vriendelijke student, Tanaka, ontmoet de leerder voor het eerst en stelt zich voor.' },
-  { id: 'cafe', titel: 'In het café', tekst: 'Je bestelt iets te drinken en iets te eten.', kleur: 'var(--lijn-kata)', rol: 'Een medewerker van een café neemt de bestelling op van de leerder, die klant is.' },
-  { id: 'station', titel: 'Op het station', tekst: 'Je vraagt de weg en welke trein je moet nemen.', kleur: 'var(--lijn-woord)', rol: 'Een behulpzame voorbijganger op een Japans treinstation beantwoordt de vragen van de leerder over de weg en de trein.' },
-  { id: 'vrij', titel: 'Vrij praten', tekst: 'Over alles wat je kunt: je dag, eten, hobby\'s.', kleur: 'var(--lijn-gram)', rol: 'Een vriendelijke taalpartner praat met de leerder over alledaagse dingen, zoals dag, eten, familie en hobby\'s.' },
+  { id: 'kennis', titel: 'Kennismaken', tekst: 'Je ontmoet Tanaka voor het eerst.', rol: 'Een vriendelijke student, Tanaka, ontmoet de leerder voor het eerst en stelt zich voor.', doelen: ['Zeg hoe je heet en waar je vandaan komt', 'Vertel wat je doet (werk of studie)', 'Vraag iets terug'] },
+  { id: 'cafe', titel: 'In het café', tekst: 'Je bestelt iets te drinken en te eten.', rol: 'Een medewerker van een café neemt de bestelling op van de leerder, die klant is.', doelen: ['Bestel iets te drinken en iets te eten', 'Vraag wat het kost', 'Bedank en neem afscheid'] },
+  { id: 'station', titel: 'Op het station', tekst: 'Je zoekt de goede trein.', rol: 'Een behulpzame medewerker op een Japans treinstation beantwoordt de vragen van de leerder over treinen, sporen en tijden.', doelen: ['Vraag welke trein naar Kyoto gaat', 'Vraag hoe laat hij vertrekt', 'Vraag hoelang het duurt'] },
+  { id: 'winkel', titel: 'Kleren kopen', tekst: 'Je zoekt een shirt in jouw maat.', rol: 'Een verkoper in een kledingwinkel helpt de leerder, die klant is.', doelen: ['Zeg wat je zoekt', 'Vraag om een andere kleur of maat', 'Vraag de prijs en beslis'] },
+  { id: 'weg', titel: 'De weg vragen', tekst: 'Je zoekt het postkantoor.', rol: 'Een voorbijganger op straat legt de leerder de weg uit in korte stappen (rechtdoor, links, rechts, naast).', doelen: ['Spreek iemand beleefd aan', 'Vraag waar het postkantoor is', 'Herhaal de route om te controleren'] },
+  { id: 'dokter', titel: 'Bij de dokter', tekst: 'Je voelt je niet lekker.', rol: 'Een dokter vraagt de leerder wat er aan de hand is, sinds wanneer, en geeft een eenvoudig advies.', doelen: ['Zeg waar je pijn hebt', 'Zeg sinds wanneer', 'Vraag hoe vaak je het medicijn neemt'] },
+  { id: 'afspraak', titel: 'Iets afspreken', tekst: 'Je belt een vriend over het weekend.', rol: 'Yuki, een vriend of vriendin van de leerder, praat aan de telefoon over plannen voor het weekend. Yuki kan zaterdagochtend niet.', doelen: ['Stel voor om samen iets te doen', 'Spreek een dag en tijd af', 'Spreek een plek af'] },
+  { id: 'hotel', titel: 'In het hotel', tekst: 'Je komt aan en wilt inchecken.', rol: 'Een receptionist van een klein Japans hotel ontvangt de leerder, die gast is.', doelen: ['Zeg dat je een kamer hebt en hoeveel nachten', 'Vraag hoe laat het ontbijt is', 'Vraag of er wifi is'] },
+  { id: 'gisteren', titel: 'Je weekend', tekst: 'Een collega vraagt wat je deed.', rol: 'Een aardige collega vraagt de leerder op maandag naar het weekend en vertelt ook iets over het eigen weekend.', doelen: ['Vertel twee dingen die je deed', 'Zeg hoe het was', 'Vraag naar het weekend van je collega'] },
+  { id: 'vrij', titel: 'Vrij praten', tekst: 'Over alles wat je kunt.', rol: 'Een vriendelijke taalpartner praat met de leerder over alledaagse dingen, zoals de dag, eten, familie en hobby\'s.', doelen: [] },
 ];
 
-let gesprek = null; // { situatie, beurten: [{ rol, tekst, reply?, feedback?, suggestions? }] }
+let gesprek = null; // { situatie, start, beurten: [{ rol, tekst, reply?, feedback?, suggestions? }], verslag? }
 
 export function renderPraten(root) {
   root.style.setProperty('--lijn', 'var(--lijn-woord)');
-  if (!gesprek) toonKeuze(root); else toonGesprek(root);
+  if (!gesprek) toonKeuze(root); else if (gesprek.verslag) toonVerslag(root); else toonGesprek(root);
 }
 
 function toonKeuze(root) {
   root.replaceChildren(
-    h('h1', {}, 'Praten'),
-    h('p', { class: 'klein-tekst' }, 'Een gesprek op jouw niveau. Typ in romaji of spreek in. Fouten mogen.'),
-    h('h2', { style: { margin: '24px 0 12px' } }, 'Waar stap je in?'),
-    h('div', { class: 'kaartjes kaartjes-vier' }, SITUATIES.map((sit) => h('button', {
-      type: 'button', class: 'kaartje', style: { '--lijn': sit.kleur },
-      onclick: () => { sfx.tap(); gesprek = { situatie: sit, beurten: [] }; renderPraten(root); },
-    }, h('b', {}, sit.titel), h('span', {}, sit.tekst)))),
+    terugLink(), h('h1', { class: 'pagina-kop' }, 'Gesprek voeren'),
+    h('p', { class: 'klein-tekst' }, 'Een gesprek op jouw niveau, met een paar dingen die je voor elkaar moet krijgen. Typ in romaji of spreek in. Fouten mogen.'),
+    h('section', { class: 'bord oefen-groep' }, h('ul', { class: 'oefen-lijst' }, SITUATIES.map((sit) => {
+      const l = (get().oefen || []).filter((o) => o.s === 'praten' && o.v === sit.id).pop();
+      return h('li', {}, h('a', { href: '#/praten', role: 'button', onclick: (e) => { e.preventDefault(); sfx.tap(); gesprek = { situatie: sit, beurten: [], start: Date.now() }; renderPraten(root); } },
+        h('span', { class: 'ol-naam' }, sit.titel), h('span', { class: 'ol-sub' }, sit.tekst), l ? h('span', { class: 'ol-stand' }, `${l.ok} van ${l.n} doelen`) : null));
+    }))),
   );
-}
-
-function bekendeStof() {
-  const s = get();
-  const bekend = VOCAB.filter((v) => isIntroduced(v.id, s)).sort((a, b) => currentR(s.cards[b.id]) - currentR(s.cards[a.id])).slice(0, 120).map((v) => v.jp);
-  const lessen = GRAMMAR.filter((g) => isIntroduced('g:' + g.id, s)).map((g) => g.titel);
-  return { known: bekend, grammar: lessen, level: levelEstimate(s).label, aantal: bekend.length };
+  window.scrollTo(0, 0);
 }
 
 function toonGesprek(root) {
   const s = get();
-  const stof = bekendeStof();
+  const stof = bekendeStof(120);
   const { situatie, beurten } = gesprek;
   let bezig = false;
   let vertalingAan = false;
 
   const lijst = h('div', { class: 'gesprek', 'aria-live': 'polite' });
   const status = h('div', { class: 'gesprek-status', 'aria-live': 'polite' });
-  const veld = h('input', { class: 'veld praat-veld', type: 'text', autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false', lang: 'ja', placeholder: 'Typ in romaji, bv. konnichiwa', 'aria-label': 'Jouw antwoord' });
-  const kanaAan = h('input', { type: 'checkbox', checked: true, id: 'kanaaan' });
-  const kansen = h('div', { class: 'kansen' });
-  const stuur = knop('Verstuur', null, 'hoofd', { type: 'submit' });
-  const micKnop = micSupported() ? knop('Spreek in', spreek, 'stil', { 'aria-label': 'Antwoord inspreken' }) : null;
-
-  veld.addEventListener('input', () => {
-    if (!kanaAan.checked) return;
-    const eind = veld.selectionStart === veld.value.length;
-    const conv = romajiToKana(veld.value);
-    if (conv !== veld.value) { veld.value = conv; if (eind) veld.setSelectionRange(conv.length, conv.length); }
-  });
-  const form = h('form', { class: 'praat-balk', onsubmit: (e) => { e.preventDefault(); verstuur(); } },
-    veld, h('div', { class: 'rij' }, stuur, micKnop),
-    h('label', { class: 'klein-tekst praat-kana', for: 'kanaaan' }, kanaAan, ' Romaji omzetten naar kana', h('span', { class: 'zacht' }, ' (は typ je als ha, を als wo; zet uit om Nederlands te typen)')));
+  const kansen = h('div', {});
+  const doelen = situatie.doelen.length ? h('ol', { class: 'doelen', 'aria-label': 'Wat je wilt bereiken' }, situatie.doelen.map((d) => h('li', {}, d))) : null;
+  const invoer = antwoordVeld({ onVerstuur: verstuur, onLeeg: () => { status.replaceChildren(h('span', { class: 'klein-tekst' }, 'Typ eerst iets, of kies een van de suggesties.')); }, onMelding: (m) => { status.replaceChildren(h('span', { class: 'klein-tekst' }, m)); } });
+  const klaarKnop = knop('Klaar, kijk hoe het ging', afronden, 'klein', { hidden: true });
 
   function teken() {
     lijst.replaceChildren(...beurten.map(bericht));
     kansen.replaceChildren();
+    klaarKnop.hidden = beurten.filter((b) => b.rol === 'jij').length < 3;
     const laatste = beurten[beurten.length - 1];
     if (!bezig && laatste?.rol === 'ai' && laatste.suggestions?.length) {
-      kansen.append(h('span', { class: 'klein-tekst zacht' }, 'Je zou kunnen zeggen:'), ...laatste.suggestions.map((x) => h('button', {
+      // Eerst zelf bedenken: de voorbeelden staan achter een knop.
+      kansen.append(h('details', { class: 'kansen-hulp' }, h('summary', {}, 'Ik weet niet wat ik moet zeggen'), h('div', { class: 'kansen' }, laatste.suggestions.map((x) => h('button', {
         type: 'button', class: 'kans', lang: 'ja', title: x.nl,
-        onclick: () => { sfx.tap(); kanaAan.checked = true; veld.value = plainJP(x.jp); veld.focus(); },
-      }, h('span', { html: rubyHTML(x.jp) }), h('small', {}, x.nl))));
+        onclick: () => { sfx.tap(); invoer.zet(plainJP(x.jp)); },
+      }, h('span', { html: rubyHTML(x.jp) }), h('small', {}, x.nl))))));
     }
     const bodem = lijst.lastElementChild;
     bodem?.scrollIntoView({ block: 'nearest' });
@@ -101,12 +92,12 @@ function toonGesprek(root) {
   }
 
   async function vraag() {
-    bezig = true; stuur.disabled = true; veld.disabled = true;
+    bezig = true; invoer.bezig(true);
     status.replaceChildren(h('span', { class: 'laden' }), ' ', beurten.length ? 'Typt een antwoord…' : 'Zoekt iemand om mee te praten…');
     teken();
     try {
       const r = await askAI('chat', {
-        scenario: situatie.rol,
+        scenario: situatie.rol, goals: situatie.doelen,
         history: beurten.map((b) => ({ role: b.rol === 'jij' ? 'user' : 'assistant', text: b.rol === 'jij' ? b.tekst : plainJP(b.reply.jp) })),
         known: stof.known, grammar: stof.grammar, level: stof.level,
       });
@@ -119,28 +110,36 @@ function toonGesprek(root) {
     } catch (err) {
       status.replaceChildren(h('div', { class: 'melding fout' }, err.message, ' ', knop('Opnieuw proberen', vraag, 'klein')));
     } finally {
-      bezig = false; stuur.disabled = false; veld.disabled = false; teken(); veld.focus();
+      bezig = false; invoer.bezig(false); teken(); invoer.focus();
     }
   }
 
-  function verstuur() {
+  function verstuur(tekst) {
     if (bezig) return;
-    // Romaji met spaties ('watashi ha ...') wordt gewone Japanse tekst zonder spaties.
-    const tekst = (kanaAan.checked ? romajiToKana(veld.value, true).replace(/\s+/g, '') : veld.value).trim();
-    if (!tekst) { status.replaceChildren(h('span', { class: 'klein-tekst' }, 'Typ eerst iets, of kies een van de suggesties.')); veld.focus(); return; }
-    veld.value = '';
+    invoer.leeg();
     beurten.push({ rol: 'jij', tekst: tekst.slice(0, 300) });
     sfx.tap();
     vraag();
   }
 
-  function spreek() {
-    micKnop.disabled = true; micKnop.textContent = 'Luistert…';
-    listen({
-      onResult: (alts) => { kanaAan.checked = true; veld.value = alts[0]; veld.focus(); status.replaceChildren(); },
-      onError: (msg) => { status.replaceChildren(h('span', { class: 'klein-tekst' }, msg)); },
-      onEnd: () => { micKnop.disabled = false; micKnop.textContent = 'Spreek in'; },
-    });
+  // Verslag: welke doelen lukten, wat ging goed en welke zinnen neem je mee.
+  async function afronden() {
+    if (bezig) return;
+    bezig = true; invoer.bezig(true); klaarKnop.disabled = true;
+    status.replaceChildren(h('span', { class: 'laden' }), ' Even terugkijken op het gesprek…');
+    const deze = gesprek;
+    try {
+      const r = await askAI('verslag', { scenario: situatie.rol, goals: situatie.doelen, history: beurten.map((b) => ({ role: b.rol === 'jij' ? 'user' : 'assistant', text: b.rol === 'jij' ? b.tekst : plainJP(b.reply.jp) })) });
+      if (gesprek !== deze) return;
+      const n = situatie.doelen.length || 1, ok = situatie.doelen.length ? situatie.doelen.filter((_, i) => r.doelen[i]).length : 1;
+      bewaarOefening({ s: 'praten', v: situatie.id, n, ok, ms: Date.now() - gesprek.start });
+      gesprek.verslag = r;
+      sfx.vertrek();
+      if (root.isConnected) toonVerslag(root);
+    } catch (e) {
+      status.replaceChildren(h('div', { class: 'melding fout' }, e.message, ' ', knop('Opnieuw proberen', afronden, 'klein')));
+      bezig = false; invoer.bezig(false); klaarKnop.disabled = false;
+    }
   }
 
   function terugdraaien() {
@@ -149,8 +148,7 @@ function toonGesprek(root) {
     if (beurten[beurten.length - 1]?.rol === 'ai') beurten.pop();
     if (beurten[beurten.length - 1]?.rol === 'jij') weg = beurten.pop();
     if (!weg) { toast('Er is nog niets om terug te draaien.'); return; }
-    veld.value = weg.tekst; kanaAan.checked = true;
-    sfx.terug(); teken(); veld.focus();
+    sfx.terug(); teken(); invoer.zet(weg.tekst);
     toast('Je laatste beurt is teruggedraaid. Pas je antwoord aan en verstuur opnieuw.');
   }
 
@@ -159,11 +157,22 @@ function toonGesprek(root) {
     h('div', { class: 'praten-kop' },
       h('div', {}, h('h1', {}, situatie.titel), h('p', { class: 'klein-tekst zacht' }, stof.aantal < 20 ? 'Je kent nog weinig woorden. Dat geeft niet: de gesprekspartner houdt het heel simpel.' : `Op jouw niveau, met woorden die je kent (${stof.aantal}).`)),
       h('div', { class: 'rij' },
-        knop('Beurt terugdraaien', terugdraaien, 'klein'),
+        knop('Laatste beurt over', terugdraaien, 'klein'),
         knop('Ander gesprek', () => { gesprek = null; renderPraten(root); }, 'klein'))),
-    lijst, status, kansen, form,
+    doelen, lijst, status, kansen, invoer.el, klaarKnop,
     h('label', { class: 'klein-tekst', for: 'vertaalaan', style: { display: 'block', marginTop: '12px' } }, vertaalAan, ' Vertalingen altijd tonen'),
   );
   teken();
-  if (!beurten.length) vraag(); else veld.focus();
+  if (!beurten.length) vraag(); else invoer.focus();
+}
+
+function toonVerslag(root) {
+  const { situatie, verslag: r } = gesprek;
+  root.replaceChildren(terugLink('praten', 'Gesprekken'), h('section', { class: 'bord dagboek-bord' },
+    h('h1', {}, situatie.titel),
+    situatie.doelen.length ? h('ul', { class: 'doelen-af' }, situatie.doelen.map((d, i) => h('li', { class: r.doelen[i] ? 'is-af' : '' }, h('span', { 'aria-hidden': 'true' }, r.doelen[i] ? '✓' : '–'), h('span', {}, d, h('span', { class: 'verborgen' }, r.doelen[i] ? ' (gelukt)' : ' (nog niet)'))))) : null,
+    h('p', {}, r.goed), h('p', {}, r.tip),
+    r.zinnen.length ? [h('h2', {}, 'Zinnen om mee te nemen'), h('ul', { class: 'voorbeelden compact' }, r.zinnen.map((x) => h('li', {}, ttsSupported() ? rondLuister(() => speak(readingJP(x.jp)), 'Lees voor') : h('span'), h('div', {}, h('div', { class: 'zin', lang: 'ja', html: rubyHTML(x.jp) }), h('div', { class: 'vert klein-tekst' }, x.nl)))))] : null,
+    h('div', { class: 'rij', style: { marginTop: '16px' } }, knop('Nog een keer', () => { gesprek = { situatie, beurten: [], start: Date.now() }; renderPraten(root); }, 'hoofd'), knop('Ander gesprek', () => { gesprek = null; renderPraten(root); }, 'stil'))));
+  window.scrollTo(0, 0);
 }

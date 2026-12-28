@@ -1,8 +1,10 @@
 // Voortgang: cijfers en grafieken over wat je geleerd hebt en hoeveel je oefent.
 import { get, today } from '../store.js';
-import { LINES, stations, isBehaald, isIntroduced, knownWordsCount, troubleItems, streak, KANA_BY_ID, VOCAB_BY_ID } from '../engine.js';
+import { LINES, stations, isBehaald, isIntroduced, knownWordsCount, troubleItems, streak, KANA_BY_ID, VOCAB_BY_ID, KANJI_BY_ID } from '../engine.js';
 import { h, code } from '../ui.js';
 import { tip } from '../tips.js';
+import { n5Stand } from '../n5.js';
+import { GRENS } from '../examen.js';
 
 let bereik = 30; // dagen in de grafieken
 
@@ -10,6 +12,7 @@ export function renderVoortgang(root) {
   const s = get();
   const kanaIds = Object.keys(KANA_BY_ID);
   const kanaGeleerd = kanaIds.filter((id) => isIntroduced(id, s)).length;
+  const kanjiIds = Object.keys(KANJI_BY_ID);
   const woorden = knownWordsCount(s);
   const dagen = Object.values(s.daily);
   const msTotaal = dagen.reduce((n, d) => n + (d.ms || 0), 0);
@@ -20,9 +23,11 @@ export function renderVoortgang(root) {
   root.append(h('h1', { class: 'pagina-kop' }, 'Voortgang'));
   { const t = tip('voortgang'); if (t) root.append(t); }
 
+  root.append(n5Bord(s));
+
   root.append(h('section', { class: 'kpi-rij', 'aria-label': 'Totalen' },
     kpi(String(woorden), 'woorden geleerd', `van ${Object.keys(VOCAB_BY_ID).length}`, 'var(--lijn-woord)'),
-    kpi(String(kanaGeleerd), 'tekens geleerd', `van ${kanaIds.length} kana`, 'var(--lijn-hira)'),
+    kpi(String(kanaGeleerd + kanjiIds.filter((id) => isIntroduced(id, s)).length), 'tekens geleerd', `van ${kanaIds.length} kana en ${kanjiIds.length} kanji`, 'var(--lijn-hira)'),
     kpi(duur(msTotaal), 'tijd geoefend', `${geredenDagen} ${geredenDagen === 1 ? 'dag' : 'dagen'}, ${streak(s)} op rij`, 'var(--lijn-kata)'),
     kpi(String(antwoorden), 'antwoorden', antwoorden ? `${Math.round((goed / antwoorden) * 100)}% goed` : 'nog geen', 'var(--lijn-gram)')));
 
@@ -35,8 +40,8 @@ export function renderVoortgang(root) {
   const reeks = dagenTerug(bereik).map((d) => ({ d, ...(s.daily[d] || {}) }));
   const tot = totaalPerDag(s, reeks);
   root.append(h('div', { class: 'grafieken' },
-    grafiek('Totaal geleerd', 'kana, woorden en grammatica samen', tot.map((x) => ({ d: x.d, v: x.totaal })), 'var(--lijn-woord)', { lijn: true, eenheid: 'geleerd' }),
-    grafiek('Nieuw per dag', 'nieuwe kana, woorden en grammatica', reeks.map((x) => ({ d: x.d, v: x.nieuw || 0 })), 'var(--lijn-hira)', { eenheid: 'nieuw' }),
+    grafiek('Totaal geleerd', 'kana, woorden, kanji en grammatica samen', tot.map((x) => ({ d: x.d, v: x.totaal })), 'var(--lijn-woord)', { lijn: true, eenheid: 'geleerd' }),
+    grafiek('Nieuw per dag', 'nieuwe kana, woorden, kanji en grammatica', reeks.map((x) => ({ d: x.d, v: x.nieuw || 0 })), 'var(--lijn-hira)', { eenheid: 'nieuw' }),
     grafiek('Antwoorden per dag', 'herhalingen en nieuwe vragen', reeks.map((x) => ({ d: x.d, v: x.reviews || 0, extra: x.reviews ? `${Math.round(((x.correct || 0) / x.reviews) * 100)}% goed` : '' })), 'var(--lijn-kata)', { eenheid: 'antwoorden' }),
     grafiek('Tijd per dag', 'minuten aan het oefenen', reeks.map((x) => ({ d: x.d, v: Math.round((x.ms || 0) / 60000) })), 'var(--lijn-gram)', { eenheid: 'min' })));
 
@@ -60,6 +65,21 @@ export function renderVoortgang(root) {
   root.append(h('a', { class: 'bord lastig-link', href: '#/lastig' },
     h('strong', {}, lastig ? `${lastig} lastige ${lastig === 1 ? 'punt' : 'punten'}` : 'Lastige punten'),
     h('span', {}, lastig ? 'Waar je vaak struikelt. Oefen gericht.' : 'Nog niets: alles gaat goed.')));
+}
+
+// Op weg naar N5: hoe ver per onderdeel, wanneer je er ongeveer bent, en wat je proefexamens zeggen.
+function n5Bord(s) {
+  const n = n5Stand(s);
+  const pct = (x) => Math.round(x * 100);
+  const maand = (d) => d.toLocaleDateString('nl-NL', { month: 'long', year: 'numeric' });
+  const wanneer = n.over === 0 ? 'Je hebt alle stof gehad. Nu is het herhalen, luisteren en proefexamens maken.'
+    : n.klaar ? `In dit tempo (${n.perDag.toFixed(1).replace('.', ',')} nieuw per dag) heb je alle stof rond ${maand(n.klaar)} gehad.`
+      : `Nog ${n.over} dingen te leren. Bij 10 nieuwe per dag is dat ongeveer ${Math.max(1, Math.round(n.over / 10 / 30))} ${Math.round(n.over / 10 / 30) <= 1 ? 'maand' : 'maanden'}. Na een paar dagen oefenen staat hier jouw eigen schatting.`;
+  const ex = (s.examens || []).filter((e) => e.totaal != null).slice(-6);
+  return h('section', { class: 'bord n5-bord' },
+    h('div', { class: 'gr-kop' }, h('div', {}, h('h2', {}, 'Op weg naar N5'), h('span', { class: 'gr-sub' }, wanneer)), h('b', { class: 'gr-totaal' }, pct(n.totaal) + '%')),
+    h('ul', { class: 'n5-delen' }, n.delen.map((d) => h('li', {}, h('a', { href: '#/' + d.link }, h('span', {}, d.naam), h('span', { class: 'n5-pct' }, pct(d.deel) + '%'), h('span', { class: 'waar-balk', 'aria-hidden': 'true' }, h('span', { style: { width: pct(d.deel) + '%' } })))))),
+    ex.length ? h('p', { class: 'n5-examens' }, h('span', { class: 'zacht' }, 'Proefexamens: '), ex.map((e, i) => [i ? ', ' : '', h('span', { class: e.totaal >= GRENS.totaal ? 'is-genoeg' : '' }, String(e.totaal))]), h('span', { class: 'zacht' }, ` van 180 (nodig: ${GRENS.totaal}). `), h('a', { href: '#/examen' }, 'Nog een')) : h('p', { class: 'n5-examens' }, h('a', { href: '#/examen' }, 'Doe een kort proefexamen'), h('span', { class: 'zacht' }, ' om te zien waar je staat.')));
 }
 
 function kpi(waarde, label, sub, kleur) {

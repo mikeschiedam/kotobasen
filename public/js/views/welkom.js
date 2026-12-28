@@ -8,7 +8,7 @@ import { accountFormulier } from './account.js';
 const DINGEN = [
   ['あ', 'Kana lezen en schrijven', 'Alle hiragana en katakana, met een ezelsbruggetje en tekening per teken. Je schrijft ze ook zelf, met je vinger of muis, en de app kijkt na of de streken en de volgorde kloppen.'],
   ['日', 'Herhalen op het juiste moment', 'Wat je leert komt terug vlak voordat je het vergeet: na een dag, na een paar dagen, na weken. Zo onthoud je veel met weinig tijd.'],
-  ['話', 'Woorden, zinnen en praten', 'Daarna je eerste 315 woorden en de basis van de grammatica. Met de AI-gesprekspartner oefen je korte gesprekjes.'],
+  ['話', 'Woorden, zinnen en praten', 'Daarna bijna 800 woorden, 100 kanji en de grammatica tot en met niveau N5. Met een AI-leraar oefen je lessen en gesprekken.'],
   ['10', 'Tien minuten per dag', 'Elke dag staat er één rit klaar: je herhalingen plus een beetje nieuwe stof. Geen gokken uit vier antwoorden: je bedenkt het zelf.'],
 ];
 

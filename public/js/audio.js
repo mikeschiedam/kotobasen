@@ -98,7 +98,8 @@ export const sfx = {
 // dan gebruiken we de stem van de browser. Zo klinkt het overal zo goed als het kan en werkt het altijd.
 let serverStem = null; // null = nog onbekend, true = beschikbaar, false = niet beschikbaar
 const ENDPOINT = '/api/tts';
-fetch(ENDPOINT + '?ping=1').then((r) => r.json()).then((d) => { serverStem = d?.ok === true; }).catch(() => { serverStem = false; });
+// Klaar zodra bekend is of de natuurlijke stem er is (voor pagina's die niet zonder geluid kunnen).
+export const stemKlaar = fetch(ENDPOINT + '?ping=1').then((r) => r.json()).then((d) => { serverStem = d?.ok === true; }).catch(() => { serverStem = false; });
 
 let jaVoice = null;
 // Kies de beste Japanse stem van het apparaat: eerst "natuurlijke" (neural) stemmen, dan verbeterde, dan de rest.
@@ -132,9 +133,14 @@ export const stemNaam = () => (jaVoice || pickVoice())?.name || '';
 const klanken = new Map(); // al opgehaalde geluidjes, per tempo en tekst
 let spelend = null;
 let spreekNr = 0;
-async function haalOp(tekst, tempo, stem = 1) {
+const onderweg = new Map(); // wordt nu opgehaald: niet twee keer hetzelfde vragen
+function haalOp(tekst, tempo, stem = 1) {
   const sleutel = stem + '|' + tempo + '|' + tekst;
-  if (klanken.has(sleutel)) return klanken.get(sleutel);
+  if (klanken.has(sleutel)) return Promise.resolve(klanken.get(sleutel));
+  if (!onderweg.has(sleutel)) onderweg.set(sleutel, haal(sleutel, tekst, tempo, stem).finally(() => onderweg.delete(sleutel)));
+  return onderweg.get(sleutel);
+}
+async function haal(sleutel, tekst, tempo, stem) {
   const token = await accessToken().catch(() => null);
   const res = await fetch(`${ENDPOINT}?t=${encodeURIComponent(tekst)}&r=${tempo}${stem === 2 ? '&s=2' : ''}`, { headers: token ? { Authorization: 'Bearer ' + token } : {} });
   if (!res.ok) { const e = new Error('tts ' + res.status); e.status = res.status; throw e; }

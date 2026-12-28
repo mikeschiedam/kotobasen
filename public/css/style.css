@@ -1468,3 +1468,152 @@ body[data-toegang="nee"] .top { grid-template-columns: auto 1fr; }
 .kanji-woorden .jp { font-size: 1.35rem; line-height: 1.9; }
 .kanji-woorden .rond-knop { width: 34px; height: 34px; }
 .kanji-nu { color: var(--shu); }
+
+/* ---------- Oefenen ---------- */
+.oefen-groepen { display: grid; grid-template-columns: 1fr 1fr; gap: var(--s4); align-items: start; }
+.oefen-groep h2 { margin-bottom: var(--s2); }
+.oefen-lijst { list-style: none; margin: 0 calc(-1 * var(--s3)); padding: 0; }
+.oefen-lijst li + li { border-top: var(--rand); }
+.oefen-lijst a { display: grid; grid-template-columns: 1fr auto; column-gap: var(--s3); align-items: baseline; padding: 11px var(--s3); text-decoration: none; color: var(--inkt); border-radius: 10px; }
+.oefen-lijst a:hover { background: var(--perron); }
+.ol-naam { font-weight: 600; }
+.ol-sub { grid-column: 1; font-size: var(--t-s); color: var(--grijs); line-height: 1.35; }
+.ol-stand { grid-column: 2; grid-row: 1; font-size: var(--t-xs); color: var(--grijs); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.terug-link { margin: 0 0 var(--s3); font-size: var(--t-s); }
+.terug-link a { color: var(--grijs); text-decoration: none; }
+.terug-link a:hover { color: var(--inkt); text-decoration: underline; }
+
+/* Kiezen wat je traint */
+.kies-bord { max-width: 760px; }
+.kies-groep { border: 0; margin: var(--s4) 0 0; padding: 0; }
+.kies-groep legend { font-weight: 600; font-size: var(--t-s); margin-bottom: var(--s2); padding: 0; }
+.kies-rij { display: flex; flex-wrap: wrap; gap: var(--s2); }
+.kies-chip { border: 1px solid #d6d6d2; background: var(--bord); border-radius: 99px; padding: 7px 14px; font-size: var(--t-s); font-weight: 550; cursor: pointer; }
+.kies-chip.is-later { color: var(--grijs); }
+.kies-chip[aria-pressed="true"] { background: var(--inkt); border-color: var(--inkt); color: #fff; }
+
+.reeks-missers { text-align: left; max-width: 480px; margin: 0 auto var(--s4); }
+.reeks-missers h2 { font-size: var(--t-m); }
+.reeks-missers ul { list-style: none; margin: 0; padding: 0; }
+.reeks-missers li { padding: 6px 0; border-top: var(--rand); font-size: var(--t-s); }
+.reeks-missers .jp { font-size: 1.15rem; margin-right: var(--s2); }
+.reeks-uitleg { font-size: var(--t-s); }
+.midden-tekst { margin-left: auto; margin-right: auto; }
+
+/* Teksten */
+.tekst-vel { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: var(--s4); align-items: start; }
+.tekst-vel > :last-child { position: sticky; top: 84px; }
+.tekst-kop { display: flex; justify-content: space-between; align-items: center; gap: var(--s3); flex-wrap: wrap; }
+.tekst-kop h1 { margin: 0; font-size: var(--t-xl); }
+.tekst-regels { list-style: none; margin: var(--s3) 0 0; padding: 0; display: grid; gap: 4px; }
+.tekst-regels li { display: grid; grid-template-columns: auto 1fr; gap: var(--s3); align-items: start; border-radius: 10px; padding: 4px 6px; margin: 0 -6px; }
+.tekst-regels li.is-nu { background: var(--perron-2); }
+.tekst-regels li.is-bewijs { background: var(--zacht-geel); }
+.tekst-regels .rond-knop { width: 34px; height: 34px; margin-top: 10px; }
+.tekst-zin { border: 0; background: none; padding: 0; text-align: left; cursor: pointer; font-family: var(--f-jp); font-size: 1.25rem; line-height: 2.1; }
+.tekst-regels .vert { margin: 0; font-size: var(--t-s); color: var(--inkt-2); }
+.tekst-antwoord { font-size: var(--t-l); font-weight: 600; }
+.voorbeelden.compact { margin: var(--s2) 0 0; gap: 0; text-align: left; }
+.voorbeelden.compact li { padding: 6px 0; border-bottom: 0; }
+.voorbeelden.compact .zin { font-size: 1.15rem; line-height: 1.9; }
+.voorbeelden.compact .rond-knop { width: 34px; height: 34px; }
+
+/* Proefexamen */
+.examen-kaart { display: flex; flex-direction: column; }
+.examen-rol { padding: var(--s4) var(--s5) var(--s3); }
+.examen-opdracht { color: var(--grijs); font-size: var(--t-s); }
+.examen-zin { font-family: var(--f-jp); font-size: 1.35rem; line-height: 2.1; max-width: none; }
+.examen-tekst { font-family: var(--f-jp); font-size: 1.1rem; line-height: 2; background: var(--perron); border-radius: 12px; padding: var(--s3) var(--s4); margin-bottom: var(--s3); }
+.examen-tekst p { margin: 0; max-width: none; }
+.examen-tekst.is-info p + p { border-top: var(--rand); }
+.examen-status { font-weight: 600; text-align: center; padding: var(--s4) 0; }
+.onderstreept { text-decoration-thickness: 2px; text-underline-offset: 6px; text-decoration-color: var(--shu); }
+.examen-keuzes { padding: 0; }
+.examen-keuzes .keuze { font-family: var(--f-jp); font-weight: 400; padding-left: var(--s4); min-height: 54px; line-height: 1.8; font-size: 1.15rem; }
+.examen-keuzes.is-lang { grid-template-columns: 1fr; }
+.keuze.is-gekozen, .keuze.is-gekozen:hover:not(:disabled) { border-color: var(--inkt); background: var(--perron-2); box-shadow: inset 0 0 0 1px var(--inkt); }
+.examen-voet { padding: var(--s3) var(--s5) var(--s4); border-top: var(--rand); background: var(--bord); }
+.examen-voet .rij { justify-content: flex-end; }
+.examen-voet .invoer-hulp { min-height: 0; margin: 0 0 var(--s2); }
+.examen-voet .invoer-hulp:empty { display: none; }
+.examen-klok.is-krap { color: var(--fout); }
+.examen-lijst { list-style: none; margin: 0; padding: 0; }
+.examen-lijst li { display: grid; grid-template-columns: 1fr auto minmax(64px, auto); gap: var(--s4); padding: 9px 0; border-top: var(--rand); font-size: var(--t-s); align-items: baseline; }
+.examen-lijst li:first-child { border-top: 0; }
+.examen-lijst b { font-weight: 600; font-variant-numeric: tabular-nums; }
+.examen-fouten summary { cursor: pointer; font-weight: 600; }
+.examen-fouten ol { padding-left: 1.2em; }
+.examen-fouten li { padding: var(--s3) 0; border-top: var(--rand); }
+.examen-fouten li p { margin-bottom: 4px; }
+.examen-fouten .jp { font-size: 1.1rem; line-height: 1.9; }
+.uitslag-balk { display: grid; grid-template-columns: 1fr auto; gap: 2px var(--s3); margin-top: var(--s4); }
+.ub-getal { font-weight: 600; font-variant-numeric: tabular-nums; }
+.ub-spoor { grid-column: 1 / -1; position: relative; height: 10px; border-radius: 99px; background: var(--perron-2); }
+.ub-spoor span { position: absolute; inset: 0 auto 0 0; border-radius: 99px; background: var(--inkt); }
+.ub-spoor i { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--shu); }
+.ub-grens { grid-column: 1 / -1; font-size: var(--t-xs); color: var(--grijs); }
+
+@media (max-width: 900px) { .oefen-groepen, .tekst-vel { grid-template-columns: 1fr; } .tekst-vel > :last-child { position: static; } }
+@media (max-width: 720px) {
+  .oefen-groep.bord, .kies-bord.bord { padding: var(--s4); }
+  .oefen-lijst a { padding: 9px var(--s3); }
+  /* De vragen blijven onderin beeld terwijl je de tekst leest. */
+  .tekst-vel > :last-child { position: sticky; bottom: calc(66px + env(safe-area-inset-bottom)); top: auto; padding: var(--s3) var(--s4); box-shadow: 0 -10px 30px -18px rgba(20, 20, 20, .35); z-index: 5; }
+  .tekst-vel .tekst-vragen h2 { font-size: var(--t-m); font-weight: 600; }
+  .tekst-vel .tekst-vragen p { margin-bottom: 4px; }
+  .rit-scherm .examen-kaart { overflow: hidden; }
+  .rit-scherm .examen-rol { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding: var(--s3); }
+  .rit-scherm .examen-voet { flex: none; padding: var(--s2) var(--s3) var(--s3); }
+  .rit-scherm .examen-voet .knop { flex: 1 1 0; }
+  .examen-zin { font-size: 1.2rem; }
+  .examen-tekst { font-size: 1.02rem; padding: var(--s2) var(--s3); line-height: 1.95; }
+  .rit-scherm .examen-keuzes .keuze { font-size: 1.05rem; min-height: 46px; }
+  .rit-scherm .examen-keuzes.is-lang .keuze { text-align: left; }
+  .rit-scherm .luister-antwoord { max-height: 44dvh; overflow-y: auto; }
+}
+
+/* N5-meter */
+.n5-kort { display: flex; justify-content: space-between; font-size: var(--t-s); text-decoration: none; color: var(--inkt-2); padding: 0 var(--s2) var(--s2); margin-top: calc(-1 * var(--s2)); }
+.n5-kort:hover { color: var(--inkt); text-decoration: underline; }
+.n5-bord { margin-bottom: var(--s4); }
+.n5-delen { list-style: none; margin: var(--s4) 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s3) var(--s5); }
+.n5-delen a { display: grid; grid-template-columns: 1fr auto; color: var(--inkt); text-decoration: none; font-size: var(--t-s); font-weight: 550; }
+.n5-delen a:hover span:first-child { text-decoration: underline; }
+.n5-pct { color: var(--grijs); font-variant-numeric: tabular-nums; }
+.n5-delen .waar-balk { grid-column: 1 / -1; }
+.n5-delen .waar-balk span { background: var(--inkt); }
+.n5-examens { margin: 0; font-size: var(--t-s); }
+.n5-examens .is-genoeg { font-weight: 650; color: var(--goed); }
+
+/* Les, gesprek en dagboek met AI */
+.les-bel { grid-template-columns: 1fr !important; }
+.les-bel p { margin: 0; max-width: none; }
+.les-bel p + p, .les-bel .beter-zin + p { margin-top: var(--s2); }
+.les-bel rt { font-size: .6em; }
+.les-opdracht { font-weight: 600; font-size: var(--t-l); line-height: 1.7; }
+.nakijk.beter-zin { display: flex; align-items: center; gap: var(--s2); background: var(--zacht-goed); font-size: 1.2rem; margin-top: var(--s2); }
+.nakijk.beter-zin .rond-knop { width: 34px; height: 34px; }
+.doelen { margin: 0 0 var(--s4); padding-left: 1.3em; font-size: var(--t-s); color: var(--inkt-2); }
+.doelen-af { list-style: none; margin: 0 0 var(--s4); padding: 0; }
+.doelen-af li { display: flex; gap: var(--s3); padding: 5px 0; }
+.doelen-af li > span:first-child { width: 1em; color: var(--grijs); font-weight: 700; }
+.doelen-af li.is-af > span:first-child { color: var(--goed); }
+.kansen-hulp { margin-bottom: var(--s3); }
+.kansen-hulp summary { cursor: pointer; font-size: var(--t-s); color: var(--grijs); margin-bottom: var(--s2); }
+.dagboek-bord { max-width: 760px; margin-bottom: var(--s4); }
+.dagboek-bord h2 { margin-top: var(--s4); }
+.dagboek-bord > h2:first-child { margin-top: 0; }
+.dagboek-bord .praat-veld { font-family: var(--f-jp); line-height: 1.8; }
+.dagboek-oud { border-top: var(--rand); padding: 10px 0; }
+.dagboek-oud summary { cursor: pointer; }
+.verbetering { border-top: var(--rand); margin-top: var(--s3); padding-top: var(--s4); }
+.punten { list-style: none; margin: 0; padding: 0; }
+.punten li { padding: 10px 0; border-top: var(--rand); }
+.punten li:first-child { border-top: 0; }
+.punten .jp { font-size: 1.2rem; line-height: 1.9; }
+.punten s { color: var(--grijs); margin-right: var(--s2); }
+.punten p { margin: 0; }
+.dagboek-verder .jp { font-size: 1.15rem; }
+.tekst-knop { border: 0; background: none; padding: 0; color: var(--grijs); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; font-size: var(--t-s); }
+.vertaal-zin { font-size: 1.4rem; }
+@media (max-width: 720px) { .n5-delen { grid-template-columns: 1fr 1fr; gap: var(--s3); } }

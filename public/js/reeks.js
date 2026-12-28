@@ -1,6 +1,6 @@
 // Een reeks: een kort rijtje vragen buiten de herhalingen om, voor de trainers op de pagina Oefenen.
 // Elke vraag haal je zelf op (typen, bouwen of hardop zeggen). Wat fout ging, komt aan het eind nog één keer terug.
-import { update } from './store.js';
+import { update, today } from './store.js';
 import { sfx, speak, ttsSupported } from './audio.js';
 import { h, knop, luisterKnop, rubyHTML, plainJP, formatDuur, naar } from './ui.js';
 import { romajiToKana, kanaMatches } from './kana-util.js';
@@ -11,7 +11,11 @@ export const kies = (a) => a[Math.floor(Math.random() * a.length)];
 // Bewaar wat je oefende. Telt mee als activiteit van vandaag, niet voor het herhaalschema.
 export function bewaarOefening({ s, v = '', n, ok, ms = 0 }) {
   if (!n) return;
-  update((st) => { (st.oefen ||= []).push({ t: Date.now(), s, v, n, ok, ms: Math.round(ms) }); });
+  update((st) => {
+    (st.oefen ||= []).push({ t: Date.now(), s, v, n, ok, ms: Math.round(ms) });
+    const d = (st.daily[today()] ||= { reviews: 0, correct: 0, nieuw: 0, ms: 0 });
+    d.oefen = (d.oefen || 0) + n; d.ms += Math.min(Math.round(ms), 36e5);
+  });
 }
 
 // Toetsen voor de lopende reeks: Enter = verder of controleer. Eén luisteraar, die zichzelf opruimt.
@@ -67,7 +71,7 @@ export function startReeks(root, { titel, soort, variant = '', vragen, terug = '
     if (v.spreek && v.typ !== 'zelf' && v.hoor) { midden.append(luisterKnop(() => speak(v.spreek), 'Nog een keer')); setTimeout(() => speak(v.spreek), 200); }
 
     let af = false;
-    const beantwoord = (ok, { gegeven, zelf } = {}) => {
+    const beantwoord = (ok, { gegeven, zelf, juist = v.juist, uitleg = ok ? null : v.uitleg, sterk } = {}) => {
       if (af) return;
       af = true;
       ok ? sfx.goed() : sfx.fout();
@@ -79,8 +83,9 @@ export function startReeks(root, { titel, soort, variant = '', vragen, terug = '
       const verderKnop = knop(['Verder', h('span', { class: 'toets' }, 'Enter')], verder, 'hoofd');
       const fb = h('div', { class: 'terugkoppeling' + (ok ? '' : ' fout'), role: 'status' },
         h('div', { class: 'oordeel' }, h('span', { class: 'oordeel-stempel', 'aria-hidden': 'true' }, ok ? '正' : '誤'), h('span', { class: 'oordeel-tekst' }, ok ? 'Goed' : 'Nog niet goed')),
-        v.juist ? h('p', { class: 'juist-antwoord' }, ok ? '' : 'Goed is: ', h('b', { class: 'jp', lang: 'ja', html: v.juist }), !ok && gegeven ? h('span', { class: 'zacht' }, `. Jij gaf "${gegeven}".`) : null) : null,
-        v.uitleg && !ok ? h('p', { class: 'reeks-uitleg' }, v.uitleg) : null,
+        juist ? h('p', { class: 'juist-antwoord' }, ok ? '' : 'Goed is: ', h('b', { class: 'jp', lang: 'ja', html: juist }), !ok && gegeven ? h('span', { class: 'zacht' }, `. Jij gaf "${gegeven}".`) : null) : null,
+        uitleg ? h('p', { class: 'reeks-uitleg', html: rubyHTML(uitleg) }) : null,
+        sterk ? h('p', { class: 'klein-tekst zacht' }, 'Voorbeeld: ', h('span', { class: 'jp', lang: 'ja', html: sterk })) : null,
         v.nl ? h('p', { class: 'zacht klein-tekst' }, v.nl) : null,
         v.spreek && ttsSupported() ? luisterKnop(() => speak(v.spreek)) : null,
         h('div', { class: 'rij fb-verder' }, verderKnop,
@@ -100,9 +105,20 @@ export function startReeks(root, { titel, soort, variant = '', vragen, terug = '
         const w = v.cijfers ? inp.value.trim() : romajiToKana(inp.value, true);
         if (!w) { hulp.textContent = 'Typ eerst een antwoord.'; inp.focus(); return; }
         inp.value = w; inp.readOnly = true;
-        const ok = v.check ? v.check(w) : v.goed.some((g) => kanaMatches(g, w));
-        inp.classList.add(ok ? 'goed' : 'fout');
-        beantwoord(ok, { gegeven: w });
+        const uit = v.check ? v.check(w) : v.goed.some((g) => kanaMatches(g, w));
+        const klaar = (ok, meer = {}) => { inp.classList.add(ok ? 'goed' : 'fout'); beantwoord(ok, { gegeven: w, ...meer }); };
+        if (!(uit instanceof Promise)) { klaar(uit); return; }
+        // Nakijken duurt even (AI). Lukt dat niet, dan zie je het voorbeeld en oordeel je zelf.
+        zetEnter(root, null);
+        hulp.replaceChildren(h('span', { class: 'laden' }), ' Wordt nagekeken…');
+        uit.then((r) => {
+          if (!root.contains(inp)) return;
+          hulp.textContent = '';
+          if (r.goed != null) { klaar(r.goed, r); return; }
+          onder.replaceChildren(h('div', { class: 'terugkoppeling', role: 'status' }, r.melding ? h('p', { class: 'klein-tekst' }, r.melding) : null,
+            h('p', { class: 'juist-antwoord' }, 'Voorbeeld: ', h('b', { class: 'jp', lang: 'ja', html: v.juist })), h('p', { class: 'bedenk-vraag' }, 'Klopt jouw zin ook?'),
+            h('div', { class: 'rij fb-verder' }, knop('Ja', () => klaar(true), 'hoofd'), knop('Nee', () => klaar(false)))));
+        });
       };
       kaart.append(h('div', { class: 'invoer-blok' }, inp, hulp, h('div', { class: 'rij knoppen-midden', style: { marginTop: '12px' } },
         knop(['Controleer', h('span', { class: 'toets' }, 'Enter')], nakijken, 'hoofd'), knop('Weet ik niet', () => { inp.readOnly = true; beantwoord(false); }, 'stil'))));

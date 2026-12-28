@@ -1,9 +1,11 @@
 // Vandaag: één grote knop om in te stappen, met in één regel wat je te wachten staat. Opzij: waar je bent en je week.
 import { get, today } from '../store.js';
-import { buildSession, newQuota, dueCards, nextNewItems, item, levelEstimate, streak, topConfusions, knownWordsCount, troubleItems, LINES, stations, isBehaald, stationStatus } from '../engine.js';
-import { h, knop, code, naar } from '../ui.js';
+import { buildSession, newQuota, dueCards, nextNewItems, item, levelEstimate, streak, topConfusions, troubleItems, LINES, stations, isBehaald, stationStatus } from '../engine.js';
+import { h, knop, code } from '../ui.js';
 import { startRit } from './rit.js';
 import { tip } from '../tips.js';
+import { aanraders } from './oefenen.js';
+import { n5Stand } from '../n5.js';
 
 export function renderVandaag(root) {
   const s = get();
@@ -16,8 +18,9 @@ export function renderVandaag(root) {
   const regels = [];
   const dueKana = due.filter((d) => item(d.id).type === 'kana').length;
   const dueWoord = due.filter((d) => item(d.id).type === 'vocab').length;
+  const dueKanji = due.filter((d) => item(d.id).type === 'kanji').length;
   const dueGram = due.filter((d) => item(d.id).type === 'grammar').length;
-  if (due.length) regels.push(['Herhalen', bestemming([[dueKana, 'kana'], [dueWoord, 'woorden'], [dueGram, 'grammatica']]), due.length, 'Klaar om te vertrekken']);
+  if (due.length) regels.push(['Herhalen', bestemming([[dueKana, 'kana'], [dueWoord, 'woorden'], [dueKanji, 'kanji'], [dueGram, 'grammatica']]), due.length, 'Klaar om te vertrekken']);
   const groepen = groepeerNieuw(nieuw);
   for (const g of groepen) regels.push(['Nieuw', g.naam, g.n, due.length ? 'Tussen de herhalingen door' : 'Klaar om te vertrekken']);
   if (conf.length) regels.push(['Verschil zien', conf.map((c) => `${item(c.id).kana} en ${c.kana}`).join(', '), conf.length, 'Onderweg ingevoegd']);
@@ -39,28 +42,33 @@ export function renderVandaag(root) {
       regels.map(([soort, wat, n]) => h('li', {}, h('span', { class: 'halte-soort' }, soort), h('span', { class: 'halte-wat' }, wat), h('span', { class: 'halte-n' }, String(n))))),
     h('div', { class: 'vertrek-extra' },
       leeg ? null : knop('Extra nieuwe stof', extra, 'stil'),
-      knowsEnoughToRead(s) ? knop('Leesverhaal', () => { naar('lezen'); }, 'stil') : null,
       q.quota <= 0 && !leeg ? h('span', { class: 'klein-tekst zacht', title: q.reden || null }, 'Dagdoel nieuwe stof gehaald') : null),
   );
+
+  // Daarna: hooguit twee dingen die nu het meest opleveren naast de rit. Bij het begin (nog alleen kana) staat hier niets.
+  const extraDingen = aanraders(s);
+  const daarna = extraDingen.length ? h('section', { class: 'bord daarna-bord' }, h('h2', {}, leeg || dag.reviews ? 'Nog tijd over?' : 'Daarna'),
+    h('ul', { class: 'oefen-lijst' }, extraDingen.map((x) => h('li', {}, h('a', { href: '#/' + x.id }, h('span', { class: 'ol-naam' }, x.naam), h('span', { class: 'ol-sub' }, x.reden)))))) : null;
 
   // Waar je bent: per lijn het station waar je nu staat.
   const lv = levelEstimate(s);
   const waar = h('section', { class: 'bord waar-bord' },
     h('h2', {}, 'Waar je bent'),
     h('div', { class: 'niveau-label' }, lv.label),
+    h('a', { class: 'n5-kort', href: '#/voortgang' }, h('span', {}, 'Op weg naar N5'), h('b', {}, Math.round(n5Stand(s).totaal * 100) + '%')),
     h('ul', { class: 'waar-lijst' }, LINES.map((l) => waarRegel(l, s))));
 
   const st = streak(s);
   const week = h('section', { class: 'bord week-bord' },
     h('div', { class: 'week-kop' }, h('h2', {}, 'Deze week'), h('span', { class: 'week-reeks' }, st ? `${st} ${st === 1 ? 'dag' : 'dagen'} op rij` : 'Nog geen reeks')),
     weekLijn(s),
-    h('p', { class: 'week-vandaag' }, dag.reviews ? `Vandaag ${dag.reviews} ${dag.reviews === 1 ? 'antwoord' : 'antwoorden'} in ${Math.max(1, Math.round((dag.ms || 0) / 60000))} min` : 'Vandaag nog niet gereden'));
+    h('p', { class: 'week-vandaag' }, dag.reviews || dag.oefen ? `Vandaag ${dag.reviews + (dag.oefen || 0)} ${dag.reviews + (dag.oefen || 0) === 1 ? 'antwoord' : 'antwoorden'} in ${Math.max(1, Math.round((dag.ms || 0) / 60000))} min` : 'Vandaag nog niet gereden'));
 
   const lastig = troubleItems(s).length;
   const zij = h('div', { class: 'zijkolom' }, waar, week,
     lastig ? h('a', { class: 'bord lastig-link', href: '#/lastig' }, h('strong', {}, `${lastig} lastige ${lastig === 1 ? 'punt' : 'punten'}`), h('span', {}, 'Bekijk en oefen gericht')) : null);
 
-  root.append(h('div', { class: 'vandaag' }, h('div', { class: 'hoofdkolom' }, bord), zij));
+  root.append(h('div', { class: 'vandaag' }, h('div', { class: 'hoofdkolom' }, bord, daarna), zij));
   root.append(h('p', { class: 'klein-tekst zacht', style: { marginTop: '32px' } }, h('a', { href: '#/methode' }, 'Lees over de methode')));
 }
 
@@ -83,7 +91,7 @@ function waarRegel(l, s) {
 // De week als stukje spoorlijn: elke dag een halte. Gereden dagen zijn gekleurd, en het spoor ertussen ook.
 function weekLijn(s) {
   const dagen = laatsteDagen(7);
-  const gereden = dagen.map((d) => (s.daily[d]?.reviews || 0) > 0 || s.stamps.includes(d));
+  const gereden = dagen.map((d) => (s.daily[d]?.reviews || s.daily[d]?.oefen || 0) > 0 || s.stamps.includes(d));
   const W = 320, x = (i) => 20 + i * ((W - 40) / 6);
   let svg = `<svg viewBox="0 0 ${W} 70" role="img" aria-label="Gereden dagen deze week: ${gereden.filter(Boolean).length} van 7">`;
   for (let i = 0; i < 6; i++) {
@@ -106,7 +114,7 @@ function groepeerNieuw(ids) {
   const out = [];
   for (const id of ids) {
     const it = item(id);
-    const naam = it.type === 'kana' ? it.rowName : it.type === 'vocab' ? `Woorden: ${it.stationName}` : `Grammatica: ${it.lesson.titel}`;
+    const naam = it.type === 'kana' ? it.rowName : it.type === 'vocab' ? `Woorden: ${it.stationName}` : it.type === 'kanji' ? `Kanji: ${it.stationName}` : `Grammatica: ${it.lesson.titel}`;
     const g = out.find((x) => x.naam === naam);
     if (g) g.n++; else out.push({ naam, n: 1 });
   }
@@ -119,5 +127,4 @@ function laatsteDagen(n) {
   for (let i = 0; i < n; i++) { const z = (x) => String(x).padStart(2, '0'); out.push(`${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}`); d.setDate(d.getDate() + 1); }
   return out;
 }
-const knowsEnoughToRead = (s) => knownWordsCount(s) >= 30;
 

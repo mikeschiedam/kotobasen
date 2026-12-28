@@ -602,8 +602,9 @@ export function levelEstimate(s = get()) {
 export function streak(s = get()) {
   let n = 0;
   const d = new Date();
-  if (!(s.daily[today(d)]?.reviews)) d.setDate(d.getDate() - 1);
-  while (s.daily[today(d)]?.reviews) { n++; d.setDate(d.getDate() - 1); }
+  const geoefend = () => s.daily[today(d)]?.reviews || s.daily[today(d)]?.oefen; // een rit of iets bij Oefenen: allebei telt
+  if (!geoefend()) d.setDate(d.getDate() - 1);
+  while (geoefend()) { n++; d.setDate(d.getDate() - 1); }
   return n;
 }
 
