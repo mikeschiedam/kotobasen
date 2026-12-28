@@ -2,27 +2,29 @@
 
 Een webapp om elke dag een stukje Japans te leren: kana, je eerste 315 woorden en de basis van de grammatica. De app past zich aan jou aan. Hij plant herhalingen op het moment dat je iets bijna vergeet (FSRS), houdt bij welke tekens je door elkaar haalt en laat die naast elkaar zien, en maakt vragen moeilijker naarmate je beter wordt.
 
-Het ontwerp volgt een Japans spoorwegnet: elk leerpad is een lijn, elke les een station, en een dag oefenen is een rit met een treinkaartje aan het eind.
+Het ontwerp volgt een Japans spoorwegnet: elk leerpad is een lijn, elke les een station, en een dag oefenen is een rit met een treinkaartje aan het eind. Versie 4 ziet eruit als een Japans schrift: washi-papier, sumi-inkt, dunne lijnen en een rood stempel als accent. Kana staan in een vak met hulplijnen, zoals op oefenpapier.
 
 **Zo leer je in de app:**
 
-1. **Leren.** Een nieuw teken, woord of grammaticapunt krijg je eerst te zien (naambord, uitspraak, ezelsbruggetje).
-2. **De leertrap: elke kant op.** In dezelfde rit moet je elk nieuw item in vier richtingen één keer goed hebben, steeds met een paar andere vragen ertussen: het teken zien en de klank kiezen, de klank horen en het teken kiezen, de klank zien en het teken kiezen, en het teken zien en de klank zelf typen. Bij woorden: Japans naar betekenis, luisteren, betekenis naar het Japanse woord, en zelf typen. Fout? Dan komt dezelfde trede snel terug. Zonder Japanse stem valt de luistertrede weg.
+1. **Leren.** Een nieuw teken, woord of grammaticapunt krijg je eerst te zien (naambord, uitspraak, ezelsbruggetje). Bij een kana staat er een tekening bij het ezelsbruggetje, en een animatie van de streekvolgorde. Weet je zelf een beter beeld, dan schrijf je dat er meteen bij; voortaan zie je dan het jouwe.
+2. **De leertrap: zelf ophalen, niet gokken.** In dezelfde rit moet je elk nieuw item op een paar manieren één keer goed hebben, steeds met andere vragen ertussen. Bij kana: het teken zien en de klank typen, de klank zien en het teken **schrijven** (met je vinger of muis), en de klank horen en het teken schrijven (dictee). Bij woorden: de betekenis zelf bedenken, het woord horen en bedenken, kanji lezen, en het Japanse woord typen. Fout? Dan komt dezelfde trede snel terug. Zonder Japanse stem valt de luistertrede weg.
 3. **Stationstoets.** Heb je alles van een station gezien, dan volgt aan het eind van de rit een toets: elk item twee keer, in twee richtingen (bij kana: horen en het teken kiezen, en het teken zien en de klank typen). Pas bij 100% is het station behaald: dan rijdt de trein het perron op en gaat het volgende station open. Niet gehaald? Je oefent wat fout ging en doet de toets opnieuw, nu of in een volgende rit.
 4. **Herhalen over dagen en weken.** Alles wat je leerde, komt terug vlak voordat je het vergeet (FSRS): eerst na een dag, dan na een paar dagen, dan na weken. Elke rit begint met die herhalingen; nieuwe stof komt er in kleine porties tussendoor.
 5. **Stevig.** Weet je een station na weken nog, dan krijgt het de status Stevig.
 
 De ezelsbruggetjes bij hiragana en katakana volgen de beelden uit de boeken *Learn Hiragana* en *Learn Katakana* van Tofugu, in het Nederlands. Leunt een beeld op een Engels woord, dan staat dat woord erbij (bv. key → ki). Ook de streepjes en het rondje (か→が, は→ぱ) hebben er een.
 
+**Schrijven.** Je schrijft een kana met je vinger of muis in een vak met hulplijnen. De app vergelijkt elke streek met de echte (plek, richting en aantal), los van hoe groot je schrijft, en laat daarna per streek in groen of rood zien wat klopte. Schreef je een streek de verkeerde kant op, dan zegt hij dat. Vind je het toch goed, dan kies je "Toch goed rekenen". De streekdata komen van KanjiVG.
+
 Hoeveel nieuwe stof je per dag krijgt, past zich aan: minder als je veel fout doet of veel herhalingen open hebt staan, meer als het goed gaat.
 
-Bij de eerste keer krijg je een korte rondleiding (later terug te zien via Instellingen). Op de telefoon past een oefenvraag op één scherm: niets om te scrollen, en de terugkoppeling schuift van onderen omhoog. Onder **Voortgang** staan grafieken: totaal geleerd, nieuw per dag, antwoorden per dag en tijd per dag.
+Er is geen rondleiding vooraf. Zie je iets voor het eerst (je eerste rit, een nieuw teken, de eerste schrijfvraag, je eerste fout, een stationstoets), dan staat er één keer een korte tip bij. Bij Instellingen kun je de tips opnieuw laten verschijnen. Vandaag toont één grote knop, Instappen, met in één regel wat je te wachten staat. Op de telefoon past een oefenvraag op één scherm: niets om te scrollen, en de terugkoppeling schuift van onderen omhoog. Onder **Voortgang** staan grafieken: totaal geleerd, nieuw per dag, antwoorden per dag en tijd per dag.
 
 Op de pagina Lijnen staat (op een groter scherm) een getekende stadskaart (plat, 2D) met je vier lijnen. Een treintje laat zien waar je bent en hoeveel stations je nog hebt. Het bordje "Je bent hier" staat bij de lijn waar je het laatst mee bezig was. Wijs je een andere lijn aan (op de kaart of eronder), dan verhuist het bordje even naar die lijn. Bereik je een nieuw station, dan rijdt er een trein het perron op. Er zijn standaard geen meerkeuzevragen: bij vier knoppen ga je al snel gokken op het antwoord dat er het meest op lijkt, en dan leer je het niet echt. Je bedenkt eerst zelf het antwoord. Een kana lees je en typ je in romaji. Een woord, een teken dat je moet schrijven of een zin bedenk je eerst, dan draai je de kaart om en zeg je eerlijk of je het wist (Wist ik niet, Met moeite of Wist ik; ook met 1, 2 en 3). Wie toch keuzes wil, zet Antwoordkeuzes tonen aan bij Instellingen; dan mag je het antwoord ook typen (bv. `ki`) naast kiezen met 1 tot 4.
 
 Het bord met de volgende halte bovenin is een knop: tik erop en je rijdt meteen naar die halte en begint met de nieuwe stof van dat station. Op de telefoon staat alleen het logo naast dat bord, zodat de hele naam past. Tijdens een rit rijdt er een treintje (stuurwagen en rijtuig in de kleur van de lijn) over een spoor met dwarsliggers naar de eindhalte.
 
-Details: de kaart heeft gebouwen per blok, sportvelden en plantsoenen, bruggen waar wegen het water kruisen, bomen langs rivier en kanaal, parkpaden en vijvers, een haven met een veerboot die heen en weer vaart (stopt bij verminderde beweging), een kompas en een titelbordje. De hele site heeft een skyline met spoor onderaan, haltepuntjes bij de kaartkoppen, geleidetegels (tenji) langs het vertrekbord en een slapende trein als er niets meer klaarstaat.
+Details: de kaart heeft gebouwen per blok, sportvelden en plantsoenen, bruggen waar wegen het water kruisen, bomen langs rivier en kanaal, parkpaden en vijvers, een haven met een veerboot die heen en weer vaart (stopt bij verminderde beweging), een kompas en een titelbordje. De hele site heeft een skyline met spoor onderaan, haltepuntjes bij de kaartkoppen en een slapende trein als er niets meer klaarstaat.
 
 - Geen build-stap: gewone HTML, CSS en JavaScript.
 - Werkt meteen in je browser. Je voortgang staat dan in die browser.
@@ -158,10 +160,22 @@ npx wrangler deploy
 | `public/js/store.js` | Opslaan in de browser en synchroniseren met Supabase, ongedaan maken |
 | `public/js/audio.js` | Geluidseffecten (zelf gemaakt met Web Audio), voorlezen (serverstem met terugval op de browser) en spraakherkenning |
 | `public/js/views/` | De schermen (Vandaag, Lijnen, Praten, Voortgang, Instellingen, de rit) |
-| `public/js/rondleiding.js` | De rondleiding bij de eerste keer |
+| `public/js/tips.js` | Korte tips die één keer verschijnen, op de plek waar je ze nodig hebt |
+| `public/js/schrijven.js` | Tekenvak, streekvolgorde als animatie en het nakijken van geschreven kana |
+| `public/js/ezelbeeld.js` | De tekeningen bij de ezelsbruggetjes |
+| `public/js/data/streken.js` | Streken van alle kana (uit KanjiVG) |
+| `tests/` | Automatische rooktest in een echte browser (Playwright) |
 | `src/worker.js`, `src/claude.js`, `src/tts.js` | Servercode voor de AI-hulp en de natuurlijke stem |
 | `wrangler.jsonc` | Instellingen voor Cloudflare |
 | `supabase/schema.sql` | De databasetabel met beveiliging |
+
+## Testen
+
+Een rooktest klikt de app door op een telefoon en een laptop: alle pagina's, een hele rit, een klik bij de bovenrand van een knop, de voortgangsbalk met een reeks erbij, en een goed en een fout geschreven か. Hij faalt bij elke JavaScript-fout. Node.js nodig:
+
+```bash
+cd tests && npm install && npx playwright install chromium && npm test
+```
 
 ## Goed om te weten
 
@@ -174,7 +188,8 @@ npx wrangler deploy
 
 - [supabase-js](https://github.com/supabase/supabase-js) (MIT) staat in `public/js/vendor/supabase.js`.
 - De FSRS-formules en standaardgewichten komen uit [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) (MIT).
-- Lettertypen via Google Fonts (SIL Open Font License): BIZ UDPGothic, Overpass, Klee One, DotGothic16.
+- Lettertypen via Google Fonts (SIL Open Font License): Fraunces, Atkinson Hyperlegible, Zen Kaku Gothic New en Klee One.
+- De streken van de kana komen uit [KanjiVG](https://kanjivg.tagaini.net) van Ulrich Apel (CC BY-SA 3.0), in `public/js/data/streken.js`. Wie dat bestand verandert, deelt het onder dezelfde licentie.
 - Het logo (`public/assets/logo.svg`, `logo-wit.svg` voor donkere achtergronden en `icon.svg`) is voor deze app gemaakt. De letters zijn omgezet naar vormen uit Luckiest Guy en IPA Gothic (IPA Font License).
-- Luckiest Guy (Astigmatic, Apache License 2.0), meegeleverd in `public/fonts/` met de licentietekst erbij.
-- Geluiden, iconen, ezelsbruggetjes en lesteksten zijn voor deze app gemaakt.
+- Luckiest Guy (Astigmatic, Apache License 2.0) zit alleen nog als omgezette vormen in het logo.
+- Geluiden, iconen, tekeningen bij de ezelsbruggetjes en lesteksten zijn voor deze app gemaakt.
