@@ -1,8 +1,8 @@
 // Aanroep van de Claude API namens de app, als onderdeel van de Cloudflare Worker (zie worker.js): POST /api/claude
 // De API-sleutel staat als geheime variabele in Cloudflare (ANTHROPIC_API_KEY) en komt nooit in de browser.
 //
-// Twee modellen: een snel en goedkoop model voor korte dingen (ezelsbrug, uitleg, gesprek, zin nakijken), en een sterker
-// model voor de les van een leraar en het verbeteren van je dagboek. Dat sterkere model is te wisselen met AI_LES_MODEL.
+// Alles gaat standaard naar een snel en goedkoop model. Wil je voor de les van een leraar en het dagboek een sterker
+// model, zet dan AI_LES_MODEL (bijvoorbeeld claude-sonnet-5-6).
 //
 // Beveiliging:
 // - Alleen vaste taken (geen vrije prompts), met korte invoer.
@@ -11,7 +11,7 @@
 // Er wordt rechtstreeks met fetch gewerkt (geen npm-pakket), zodat er geen build-stap nodig is.
 
 const MODEL = 'claude-haiku-5-5';
-const LES_MODEL = 'claude-opus-5-6';
+const LES_MODEL = 'claude-haiku-5-5';
 const API = 'https://api.anthropic.com/v1/messages';
 
 const SYSTEM = `Je bent de leerhulp in Kotobasen, een app waarmee Nederlandstaligen Japans leren vanaf nul.

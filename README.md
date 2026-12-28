@@ -123,7 +123,7 @@ De app roept Claude aan via een klein stukje servercode (`src/worker.js` en `src
    Let op: dit is een ander tegoed dan een abonnement of gebruikstegoed op claude.ai. De app gebruikt alleen tegoed van console.anthropic.com.
 2. Open in Cloudflare je project onder **Workers & Pages**, ga naar **Settings → Variables and Secrets** en klik **Add**:
    - Type **Secret**, naam `ANTHROPIC_API_KEY`, waarde: je sleutel.
-3. Voeg nog twee variabelen toe (type **Text**), met dezelfde waarden als in `js/config.js`:
+3. Voeg nog twee variabelen toe (type **Secret**; gewone tekstvariabelen kunnen bij een uitrol verdwijnen), met dezelfde waarden als in `js/config.js`:
    - `SUPABASE_URL`
    - `SUPABASE_ANON_KEY`
 
@@ -132,16 +132,9 @@ De app roept Claude aan via een klein stukje servercode (`src/worker.js` en `src
 
 Testen: open in de app **Oefenen → Gesprek voeren**, kies een situatie en kijk of de gesprekspartner een eerste zin stuurt.
 
-De app gebruikt twee modellen:
+De app gebruikt Claude Haiku 5.5, het goedkoopste model. Een vraag kost een fractie van een cent, een hele les minder dan een cent (berekend uit de prijslijst, niet gemeten).
 
-| Waarvoor | Model | Kosten (schatting) |
-|---|---|---|
-| Gesprek, zin nakijken, voorbeeldzin, uitleg, ezelsbrug, verhaal | Claude Haiku 5.5 | een fractie van een cent per keer |
-| Les van een leraar, dagboek | Claude Opus 5.6 | een hele les ongeveer 10 tot 20 cent, een dagboekstukje 2 tot 5 cent |
-
-De bedragen zijn berekend uit de prijslijst, niet gemeten. Kijk na een week op console.anthropic.com wat je echt gebruikt.
-
-Wil je de les en het dagboek met een ander model, zet dan Text `AI_LES_MODEL` in Cloudflare, bijvoorbeeld `claude-haiku-5-5` (veel goedkoper, minder precieze uitleg). Het sterke model werkt alleen als je organisatie bij Anthropic de gewone bewaartermijn van 30 dagen heeft; dat is de standaard.
+Vind je de uitleg van de leraar of het dagboek te zwak, voeg dan in Cloudflare een **Secret** `AI_LES_MODEL` toe met `claude-sonnet-5-6` (beter, ongeveer 5 tot 10 cent per les) of `claude-opus-5-6` (het beste, ongeveer 10 tot 20 cent per les). De sterke modellen werken alleen met de gewone bewaartermijn van 30 dagen bij Anthropic; dat is de standaard.
 
 ### Stap 6. Zet een natuurlijke Japanse stem aan (aanrader)
 
