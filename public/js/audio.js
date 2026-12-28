@@ -132,6 +132,18 @@ export const stemNaam = () => (jaVoice || pickVoice())?.name || '';
 
 const klanken = new Map(); // al opgehaalde geluidjes, per tempo en tekst
 let spelend = null;
+// Eén speler voor alles: een iPhone laat alleen geluid toe van een speler die na een tik is gestart.
+let speler = null;
+const maakSpeler = () => (speler ||= new Audio());
+const STIL = 'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQIAAAAAAA==';
+// Aanroepen vanuit een tik, vóór een gesprek waarin de app uit zichzelf gaat praten.
+export function ontgrendel() {
+  const a = maakSpeler();
+  a.onended = null; a.onerror = null;
+  a.src = STIL;
+  a.play().catch(() => {});
+  if ('speechSynthesis' in window) speechSynthesis.speak(new SpeechSynthesisUtterance(''));
+}
 let spreekNr = 0;
 const onderweg = new Map(); // wordt nu opgehaald: niet twee keer hetzelfde vragen
 function haalOp(tekst, tempo, stem = 1) {
@@ -183,7 +195,8 @@ export function speak(text, { rate = 0.9, stem = 1, onend } = {}) {
   const terug = () => { if (nr === spreekNr) browserStem(text, { rate, stem, onend }); };
   haalOp(text, tempo, stem).then((url) => {
     if (nr !== spreekNr) return;
-    const a = new Audio(url);
+    const a = maakSpeler();
+    a.src = url;
     spelend = a;
     a.onended = () => { if (spelend === a) spelend = null; onend?.(); };
     a.onerror = terug;

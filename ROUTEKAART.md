@@ -12,6 +12,7 @@ Bijgewerkt op 28 december 2026.
 - [x] Zestien teksten met vragen en 56 luisteropgaven met twee stemmen
 - [x] Proefexamen, kort en volledig, met uitslag per onderdeel
 - [x] AI: les van een leraar, gesprekken met doelen en verslag, eigen zinnen nakijken, dagboek
+- [x] Gesprek voeren met je stem (nog niet op een echte telefoon geprobeerd)
 - [x] N5-meter op Voortgang en Vandaag, met een schatting van wanneer je de stof gehad hebt
 - [x] Automatische controle van alle lesstof, van de AI-taken en van alle pagina's
 

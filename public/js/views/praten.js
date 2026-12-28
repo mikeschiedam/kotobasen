@@ -6,7 +6,8 @@ import { bewaarOefening } from '../reeks.js';
 import { antwoordVeld } from '../antwoordveld.js';
 import { terugLink } from './oefenen.js';
 import { h, knop, rubyHTML, plainJP, readingJP, rondLuister, toast, vul } from '../ui.js';
-import { sfx, speak, ttsSupported } from '../audio.js';
+import { sfx, speak, ttsSupported, micSupported, ontgrendel } from '../audio.js';
+import { toonBellen } from './bellen.js';
 import { askAI } from '../ai.js';
 
 // doelen: wat je in het gesprek zelf voor elkaar krijgt. Na afloop kijkt de AI of dat gelukt is.
@@ -23,20 +24,61 @@ const SITUATIES = [
   { id: 'vrij', titel: 'Vrij praten', tekst: 'Over alles wat je kunt.', rol: 'Een vriendelijke taalpartner praat met de leerder over alledaagse dingen, zoals de dag, eten, familie en hobby\'s.', doelen: [] },
 ];
 
-let gesprek = null; // { situatie, start, beurten: [{ rol, tekst, reply?, feedback?, suggestions? }], verslag? }
+let metStem = micSupported(); // praten met je stem, of typen
+let gesprek = null; // { situatie, spraak, start, beurten: [{ rol, tekst, reply?, feedback?, suggestions? }], verslag? }
 
 export function renderPraten(root) {
   root.style.setProperty('--lijn', 'var(--lijn-woord)');
-  if (!gesprek) toonKeuze(root); else if (gesprek.verslag) toonVerslag(root); else toonGesprek(root);
+  if (!gesprek) toonKeuze(root); else if (gesprek.verslag) toonVerslag(root); else if (gesprek.spraak) toonSpraak(root); else toonGesprek(root);
+}
+
+const nieuw = (situatie) => ({ situatie, spraak: metStem, beurten: [], start: Date.now() });
+
+// Vraag de volgende beurt van de gesprekspartner en zet hem in het gesprek.
+async function volgendeBeurt(g, stof) {
+  const { situatie, beurten } = g;
+  const r = await askAI('chat', {
+    scenario: situatie.rol, goals: situatie.doelen, spraak: g.spraak,
+    history: beurten.map((b) => ({ role: b.rol === 'jij' ? 'user' : 'assistant', text: b.rol === 'jij' ? b.tekst : plainJP(b.reply.jp) })),
+    known: stof.known, grammar: stof.grammar, level: stof.level,
+  });
+  const laatste = beurten[beurten.length - 1];
+  if (laatste?.rol === 'jij') laatste.feedback = r.feedback;
+  beurten.push({ rol: 'ai', reply: r.reply, suggestions: r.suggestions });
+  return r;
+}
+
+// Verslag: welke doelen lukten, wat ging goed en welke zinnen neem je mee.
+async function maakVerslag(g) {
+  const { situatie, beurten } = g;
+  const r = await askAI('verslag', { scenario: situatie.rol, goals: situatie.doelen, history: beurten.map((b) => ({ role: b.rol === 'jij' ? 'user' : 'assistant', text: b.rol === 'jij' ? b.tekst : plainJP(b.reply.jp) })) });
+  if (gesprek !== g) return false;
+  const n = situatie.doelen.length || 1, ok = situatie.doelen.length ? situatie.doelen.filter((_, i) => r.doelen[i]).length : 1;
+  bewaarOefening({ s: 'praten', v: situatie.id, n, ok, ms: Date.now() - g.start });
+  g.verslag = r;
+  sfx.vertrek();
+  return true;
+}
+
+function toonSpraak(root) {
+  const g = gesprek;
+  const stof = bekendeStof(120);
+  toonBellen(root, g, {
+    beurt: () => volgendeBeurt(g, stof),
+    verslag: async (el) => { if (await maakVerslag(g) && el.isConnected) toonVerslag(root); },
+    typen: () => { g.spraak = false; renderPraten(root); },
+    stoppen: () => { gesprek = null; renderPraten(root); },
+  });
 }
 
 function toonKeuze(root) {
   root.replaceChildren(
     terugLink(), h('h1', { class: 'pagina-kop' }, 'Gesprek voeren'),
-    h('p', { class: 'klein-tekst' }, 'Een gesprek op jouw niveau, met een paar dingen die je voor elkaar moet krijgen. Typ in romaji of spreek in. Fouten mogen.'),
+    h('p', { class: 'klein-tekst' }, 'Een gesprek op jouw niveau, met een paar dingen die je voor elkaar moet krijgen. Praat hardop of typ. Fouten mogen.'),
+    micSupported() ? h('div', { class: 'kies-rij', role: 'group', 'aria-label': 'Hoe wil je praten?', style: { marginBottom: '12px' } }, [[true, 'Met je stem'], [false, 'Typen']].map(([v, naam]) => h('button', { type: 'button', class: 'kies-chip', 'aria-pressed': String(metStem === v), onclick: () => { sfx.tap(); metStem = v; toonKeuze(root); } }, naam))) : h('p', { class: 'klein-tekst zacht' }, 'Met je stem praten werkt in Chrome, Edge en Safari.'),
     h('section', { class: 'bord oefen-groep' }, h('ul', { class: 'oefen-lijst' }, SITUATIES.map((sit) => {
       const l = (get().oefen || []).filter((o) => o.s === 'praten' && o.v === sit.id).pop();
-      return h('li', {}, h('a', { href: '#/praten', role: 'button', onclick: (e) => { e.preventDefault(); sfx.tap(); gesprek = { situatie: sit, beurten: [], start: Date.now() }; renderPraten(root); } },
+      return h('li', {}, h('a', { href: '#/praten', role: 'button', onclick: (e) => { e.preventDefault(); sfx.tap(); gesprek = nieuw(sit); if (gesprek.spraak) ontgrendel(); renderPraten(root); } },
         h('span', { class: 'ol-naam' }, sit.titel), h('span', { class: 'ol-sub' }, sit.tekst), l ? h('span', { class: 'ol-stand' }, `${l.ok} van ${l.n} doelen`) : null));
     }))),
   );
@@ -46,7 +88,8 @@ function toonKeuze(root) {
 function toonGesprek(root) {
   const s = get();
   const stof = bekendeStof(120);
-  const { situatie, beurten } = gesprek;
+  const gesprek0 = gesprek;
+  const { situatie, beurten } = gesprek0;
   let bezig = false;
   let vertalingAan = false;
 
@@ -96,14 +139,7 @@ function toonGesprek(root) {
     status.replaceChildren(h('span', { class: 'laden' }), ' ', beurten.length ? 'Typt een antwoord…' : 'Zoekt iemand om mee te praten…');
     teken();
     try {
-      const r = await askAI('chat', {
-        scenario: situatie.rol, goals: situatie.doelen,
-        history: beurten.map((b) => ({ role: b.rol === 'jij' ? 'user' : 'assistant', text: b.rol === 'jij' ? b.tekst : plainJP(b.reply.jp) })),
-        known: stof.known, grammar: stof.grammar, level: stof.level,
-      });
-      const laatsteJij = [...beurten].reverse().find((b) => b.rol === 'jij');
-      if (laatsteJij && beurten[beurten.length - 1] === laatsteJij) laatsteJij.feedback = r.feedback;
-      beurten.push({ rol: 'ai', reply: r.reply, suggestions: r.suggestions });
+      const r = await volgendeBeurt(gesprek0, stof);
       status.replaceChildren();
       (r.feedback?.fout ? sfx.fout : sfx.nieuw)();
       if (s.settings.tts && ttsSupported()) speak(readingJP(r.reply.jp));
@@ -122,20 +158,12 @@ function toonGesprek(root) {
     vraag();
   }
 
-  // Verslag: welke doelen lukten, wat ging goed en welke zinnen neem je mee.
   async function afronden() {
     if (bezig) return;
     bezig = true; invoer.bezig(true); klaarKnop.disabled = true;
     status.replaceChildren(h('span', { class: 'laden' }), ' Even terugkijken op het gesprek…');
-    const deze = gesprek;
     try {
-      const r = await askAI('verslag', { scenario: situatie.rol, goals: situatie.doelen, history: beurten.map((b) => ({ role: b.rol === 'jij' ? 'user' : 'assistant', text: b.rol === 'jij' ? b.tekst : plainJP(b.reply.jp) })) });
-      if (gesprek !== deze) return;
-      const n = situatie.doelen.length || 1, ok = situatie.doelen.length ? situatie.doelen.filter((_, i) => r.doelen[i]).length : 1;
-      bewaarOefening({ s: 'praten', v: situatie.id, n, ok, ms: Date.now() - gesprek.start });
-      gesprek.verslag = r;
-      sfx.vertrek();
-      if (lijst.isConnected) toonVerslag(root);
+      if (await maakVerslag(gesprek0) && lijst.isConnected) toonVerslag(root);
     } catch (e) {
       status.replaceChildren(h('div', { class: 'melding fout' }, e.message, ' ', knop('Opnieuw proberen', afronden, 'klein')));
       bezig = false; invoer.bezig(false); klaarKnop.disabled = false;
@@ -172,6 +200,6 @@ function toonVerslag(root) {
     situatie.doelen.length ? h('ul', { class: 'doelen-af' }, situatie.doelen.map((d, i) => h('li', { class: r.doelen[i] ? 'is-af' : '' }, h('span', { 'aria-hidden': 'true' }, r.doelen[i] ? '✓' : '–'), h('span', {}, d, h('span', { class: 'verborgen' }, r.doelen[i] ? ' (gelukt)' : ' (nog niet)'))))) : null,
     h('p', {}, r.goed), h('p', {}, r.tip),
     r.zinnen.length ? [h('h2', {}, 'Zinnen om mee te nemen'), h('ul', { class: 'voorbeelden compact' }, r.zinnen.map((x) => h('li', {}, ttsSupported() ? rondLuister(() => speak(readingJP(x.jp)), 'Lees voor') : h('span'), h('div', {}, h('div', { class: 'zin', lang: 'ja', html: rubyHTML(x.jp) }), h('div', { class: 'vert klein-tekst' }, x.nl)))))] : null,
-    h('div', { class: 'rij', style: { marginTop: '16px' } }, knop('Nog een keer', () => { gesprek = { situatie, beurten: [], start: Date.now() }; renderPraten(root); }, 'hoofd'), knop('Ander gesprek', () => { gesprek = null; renderPraten(root); }, 'stil'))));
+    h('div', { class: 'rij', style: { marginTop: '16px' } }, knop('Nog een keer', () => { metStem = gesprek.spraak; gesprek = nieuw(situatie); if (gesprek.spraak) ontgrendel(); renderPraten(root); }, 'hoofd'), knop('Ander gesprek', () => { gesprek = null; renderPraten(root); }, 'stil'))));
   window.scrollTo(0, 0);
 }

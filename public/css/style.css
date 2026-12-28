@@ -1617,3 +1617,20 @@ body[data-toegang="nee"] .top { grid-template-columns: auto 1fr; }
 .tekst-knop { border: 0; background: none; padding: 0; color: var(--grijs); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; font-size: var(--t-s); }
 .vertaal-zin { font-size: 1.4rem; }
 @media (max-width: 720px) { .n5-delen { grid-template-columns: 1fr 1fr; gap: var(--s3); } }
+
+/* Praten met je stem */
+.bel-kaart { display: flex; flex-direction: column; flex: 1; min-height: 0; padding: var(--s4); }
+.bel-kaart .doelen { margin-bottom: var(--s3); }
+.bel-midden { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; align-items: center; justify-content: safe center; gap: var(--s3); text-align: center; }
+.bel-midden p { margin: 0; }
+.bel-zin .zin { font-family: var(--f-jp); font-size: 1.3rem; line-height: 2; }
+.bel-onder { display: grid; gap: var(--s2); justify-items: center; }
+.bel-mic { flex: none; width: 104px; height: 104px; border-radius: 50%; border: 2px solid var(--inkt); background: none; color: var(--inkt); cursor: pointer; display: grid; place-items: center; }
+.bel-mic svg { width: 44px; height: 44px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; }
+.bel-mic[data-toestand="luister"] { background: var(--shu); border-color: var(--shu); color: #fff; animation: bel-puls 1.4s ease-in-out infinite; }
+.bel-mic[data-toestand="praat"] { background: var(--inkt); color: var(--bord); }
+.bel-mic:disabled { opacity: .4; cursor: default; }
+@keyframes bel-puls { 50% { transform: scale(1.07); } }
+@media (prefers-reduced-motion: reduce) { .bel-mic[data-toestand="luister"] { animation: none; } }
+.bel-knoppen { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--s2); padding-top: var(--s3); }
+.bel-ruimte { flex: 1; }

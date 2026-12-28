@@ -15,7 +15,7 @@ const sinds = (soort, s) => { const r = (s.oefen || []).filter((o) => o.s === so
 const GROEPEN = [
   { naam: 'Met AI', items: [
     { id: 'leraar', naam: 'Les van een leraar', sub: 'Uitleg, vragen en verbetering, op jouw tempo', soort: 'les' },
-    { id: 'praten', naam: 'Gesprek voeren', sub: 'Bestellen, de weg vragen, kennismaken', soort: 'praten' },
+    { id: 'praten', naam: 'Gesprek voeren', sub: 'Praat hardop: bestellen, de weg vragen, kennismaken', soort: 'praten' },
     { id: 'vertalen', naam: 'Zelf zinnen maken', sub: 'Van Nederlands naar Japans, wordt nagekeken', soort: 'vertalen' },
     { id: 'dagboek', naam: 'Dagboek', sub: 'Schrijf een paar zinnen en krijg ze verbeterd terug', soort: 'dagboek' },
   ] },

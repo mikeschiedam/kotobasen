@@ -35,6 +35,14 @@ async function nieuweTab(browser, toestel, basis) {
   const ctx = await browser.newContext(toestel === 'telefoon' ? { ...devices['iPhone 12'] } : { viewport: { width: 1366, height: 900 } });
   await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => r.abort());
   await ctx.addInitScript(begin);
+  // Nagebootste spraakherkenning: de eerste vier keer "hoort" hij iets, daarna blijft hij stil.
+  await ctx.addInitScript(() => {
+    window.oren = 0;
+    window.SpeechRecognition = window.webkitSpeechRecognition = class {
+      start() { window.oren++; const n = window.oren; this.t = setTimeout(() => { if (n < 4) this.onresult?.({ results: [[{ transcript: 'こんにちは' }]] }); this.onend?.(); }, 150); }
+      abort() { clearTimeout(this.t); this.onend?.(); }
+    };
+  });
   const ai = await nepAi(ctx, { stuk: (b) => b.task === 'nakijk' && /ばか/.test(b.given) });
   // De natuurlijke stem, met een stilte van een twintigste seconde.
   await ctx.route('**/api/tts**', (r) => (r.request().url().includes('ping') ? r.fulfill({ json: { ok: true } }) : r.fulfill({ contentType: 'audio/wav', body: STILTE })));
@@ -433,6 +441,7 @@ async function vertalen(p, toestel, ai) {
 
 async function gesprek(p, toestel) {
   await naarPagina(p, 'praten');
+  if (await knop(p, 'Typen').count()) await knop(p, 'Typen').click();
   await p.getByRole('button', { name: /In het café/ }).click();
   await p.waitForSelector('.bericht.ai');
   for (let i = 1; i <= 3; i++) {
@@ -473,6 +482,22 @@ async function wegklikken(p, toestel) {
   ok(!fout.length, `${toestel}: nergens staat null of undefined op de pagina ${fout.join(', ')}`);
 }
 
+// Met je stem: na de zin van de partner gaat de microfoon vanzelf open (nagebootste spraakherkenning).
+async function spraakgesprek(p, toestel, ai) {
+  await naarPagina(p, 'oefenen'); await naarPagina(p, 'praten');
+  await p.getByRole('button', { name: /Ander gesprek/ }).click().catch(() => {});
+  await knop(p, 'Met je stem').click();
+  await p.getByRole('button', { name: /Kennismaken/ }).click();
+  await p.waitForFunction(() => window.oren >= 4, null, { timeout: 15000 });
+  ok(ai.filter((b) => b.task === 'chat' && b.spraak).length >= 4, `${toestel}: je praat en de partner antwoordt, zonder te tikken`);
+  await past(p, toestel, 'het spraakgesprek');
+  await knop(p, 'Klaar, kijk hoe het ging').click();
+  await p.waitForSelector('.doelen-af');
+  const n = await p.evaluate(() => window.oren);
+  await p.waitForTimeout(400);
+  ok(await p.evaluate(() => window.oren) === n, `${toestel}: na het gesprek staat de microfoon uit`);
+}
+
 const DELEN = {
   async basis(browser, basis, toestel) {
     const { ctx, p, js } = await nieuweTab(browser, toestel, basis);
@@ -489,7 +514,7 @@ const DELEN = {
   async ai(browser, basis, toestel) {
     const { ctx, p, js, ai } = await nieuweTab(browser, toestel, basis);
     await gevorderd(p);
-    await proeven(p, js, toestel, basis, [leraar, vertalen, gesprek, dagboek], ai);
+    await proeven(p, js, toestel, basis, [leraar, vertalen, gesprek, dagboek, spraakgesprek], ai);
     await ctx.close();
   },
   accounts,

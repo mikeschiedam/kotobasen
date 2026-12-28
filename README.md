@@ -23,7 +23,7 @@ De ezelsbruggetjes bij hiragana en katakana volgen de beelden uit de boeken *Lea
 | Onderdeel | Wat je doet |
 |---|---|
 | Les van een leraar (AI) | Acht opdrachten over één grammaticales. De leraar reageert op wat je typt of zegt, geeft eerst een hint en dan pas het antwoord, en beantwoordt je vragen. |
-| Gesprek voeren (AI) | Tien situaties met doelen (bestellen, de weg vragen, bij de dokter). Na afloop zie je welke doelen lukten en welke zinnen je kunt meenemen. |
+| Gesprek voeren (AI) | Tien situaties met doelen (bestellen, de weg vragen, bij de dokter). Met je stem (de AI praat, jij antwoordt hardop; Chrome, Edge of Safari) of getypt. Na afloop zie je welke doelen lukten en welke zinnen je kunt meenemen. |
 | Zelf zinnen maken (AI) | Van Nederlands naar Japans. Klopt je zin met het voorbeeld, dan weet de app dat zelf; is hij anders, dan kijkt de AI of hij ook goed is. |
 | Dagboek (AI) | Schrijf een paar zinnen en krijg ze verbeterd terug, met uitleg per punt. Je stukjes blijven bewaard. |
 | Vervoegen, Getallen en tijd, Partikels, Zinnen bouwen, Nazeggen | Korte reeksen van acht of tien, met steeds nieuwe vragen. |
