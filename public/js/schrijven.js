@@ -25,6 +25,70 @@ function rooster(svg) {
   );
 }
 
+// ---------- Het teken uit het lettertype ----------
+// Wat je ziet als voorbeeld is hetzelfde strakke teken als overal in de app (Zen Kaku Gothic New), niet de
+// getekende middellijnen. De streekdata (KanjiVG) gebruiken we alleen voor de volgorde, de nummers en het nakijken:
+// het lettertype-teken wordt zo geplaatst dat het precies over die streken valt.
+const GLYF_FONT = "'Zen Kaku Gothic New', 'Hiragino Sans', 'Yu Gothic', 'Noto Sans JP', sans-serif";
+const GLYF_DIK = 7.5; // dikte van een streek in het lettertype, in vak-eenheden (ongeveer)
+const glyfCache = new Map();
+let maskerNr = 0;
+
+function strekenKader(paden) {
+  const svg = svgEl('svg', { width: 0, height: 0, style: 'position:absolute' });
+  document.body.append(svg);
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const d of paden) {
+    const b = svg.appendChild(svgEl('path', { d })).getBBox();
+    x0 = Math.min(x0, b.x); y0 = Math.min(y0, b.y); x1 = Math.max(x1, b.x + b.width); y1 = Math.max(y1, b.y + b.height);
+  }
+  svg.remove();
+  return { x0, y0, x1, y1 };
+}
+
+// Plaats van het lettertype-teken in het vak: { x, y, grootte } voor een <text> met de basislijn op y.
+export async function glyfMaat(teken) {
+  if (glyfCache.has(teken)) return glyfCache.get(teken);
+  await laadStreken();
+  const paden = strekenVan(teken);
+  try { await document.fonts?.load(`400 100px "Zen Kaku Gothic New"`, teken); } catch { /* dan het reservelettertype */ }
+  const c = document.createElement('canvas').getContext('2d');
+  c.font = `400 100px ${GLYF_FONT}`;
+  const m = c.measureText(teken);
+  const g = { x0: -m.actualBoundingBoxLeft, x1: m.actualBoundingBoxRight, y0: -m.actualBoundingBoxAscent, y1: m.actualBoundingBoxDescent };
+  let maat;
+  if (paden && g.x1 > g.x0) {
+    // Het kader van de streken (middellijnen) plus een halve streekdikte rondom = het kader van het lettertype-teken.
+    const k = strekenKader(paden), r = GLYF_DIK / 2;
+    const kw = k.x1 - k.x0 + 2 * r, kh = k.y1 - k.y0 + 2 * r, gw = g.x1 - g.x0, gh = g.y1 - g.y0;
+    const sch = Math.sqrt((kw * kh) / (gw * gh)); // één schaal, zodat het teken niet vervormt
+    maat = { grootte: 100 * sch, x: (k.x0 + k.x1) / 2 - sch * (g.x0 + g.x1) / 2, y: (k.y0 + k.y1) / 2 - sch * (g.y0 + g.y1) / 2 };
+  } else {
+    maat = { grootte: 88, x: VAK / 2 - (88 / 100) * (g.x0 + g.x1) / 2, y: VAK / 2 + 30 };
+  }
+  glyfCache.set(teken, maat);
+  return maat;
+}
+
+// Een <text> met het teken uit het lettertype, op de juiste plek.
+export function glyfEl(teken, maat, klasse = 'sv-glyf') {
+  const t = svgEl('text', { x: maat.x.toFixed(2), y: maat.y.toFixed(2), 'font-size': maat.grootte.toFixed(2), class: klasse });
+  t.textContent = teken;
+  return t;
+}
+
+// Een masker uit dikke streken: daarmee laat je (een deel van) het lettertype-teken zien, streek voor streek.
+function streekMasker(svg, paden, { dik = GLYF_DIK + 6 } = {}) {
+  const id = 'sv-m' + (++maskerNr);
+  const masker = svgEl('mask', { id, maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: VAK, height: VAK });
+  const lijnen = paden.map((d) => svgEl('path', { d, fill: 'none', stroke: '#fff', 'stroke-width': dik, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
+  masker.append(...lijnen);
+  let defs = svg.querySelector('defs');
+  if (!defs) { defs = svgEl('defs'); svg.prepend(defs); }
+  defs.append(masker);
+  return { id, lijnen, masker };
+}
+
 // ---------- Streekvolgorde als animatie ----------
 // Elke streek wordt na elkaar getekend, met een nummer bij het begin. Opnieuw afspelen kan met .speel().
 export function streekVolgorde(teken, { grootte = 160, nummers = true, klein = false } = {}) {
@@ -33,21 +97,25 @@ export function streekVolgorde(teken, { grootte = 160, nummers = true, klein = f
   rooster(svg);
   wrap.append(svg);
   let timers = [];
-  const teken_ = () => {
+  // Het lettertype-teken staat er heel licht; daarna verschijnt het streek voor streek in het zwart.
+  const teken_ = (maat) => {
     timers.forEach(clearTimeout); timers = [];
-    [...svg.querySelectorAll('.sv-streek, .sv-nr')].forEach((x) => x.remove());
+    [...svg.querySelectorAll('.sv-glyf, .sv-glyf-licht, .sv-nr, defs')].forEach((x) => x.remove());
     const paden = strekenVan(teken);
-    if (!paden) return;
+    if (!paden) { svg.append(glyfEl(teken, maat)); return; }
     const stil = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    paden.forEach((d, i) => {
-      const p = svgEl('path', { d, class: 'sv-streek' });
-      svg.append(p);
-      const len = p.getTotalLength();
+    svg.append(glyfEl(teken, maat, 'sv-glyf-licht'));
+    const { id, lijnen } = streekMasker(svg, paden);
+    const zwart = glyfEl(teken, maat);
+    zwart.setAttribute('mask', `url(#${id})`);
+    svg.append(zwart);
+    lijnen.forEach((p, i) => {
+      const len = p.getTotalLength() + GLYF_DIK;
       p.style.strokeDasharray = `${len} ${len}`;
       p.style.strokeDashoffset = stil ? 0 : len;
       if (nummers) {
         const start = p.getPointAtLength(0);
-        const nr = svgEl('text', { x: start.x - 5, y: start.y - 3, class: 'sv-nr' });
+        const nr = svgEl('text', { x: start.x - 7, y: start.y - 3, class: 'sv-nr' });
         nr.textContent = String(i + 1);
         nr.style.opacity = stil ? 1 : 0;
         svg.append(nr);
@@ -55,8 +123,10 @@ export function streekVolgorde(teken, { grootte = 160, nummers = true, klein = f
       }
       if (!stil) timers.push(setTimeout(() => { p.style.transition = 'stroke-dashoffset .55s ease-in-out'; p.style.strokeDashoffset = 0; }, i * 650 + 120));
     });
+    // Aan het eind het hele teken, zonder masker: dan is het precies het teken dat je ook groot ziet.
+    timers.push(setTimeout(() => zwart.removeAttribute('mask'), stil ? 0 : paden.length * 650 + 700));
   };
-  wrap.speel = () => laadStreken().then(teken_);
+  wrap.speel = () => glyfMaat(teken).then(teken_);
   wrap.speel();
   return wrap;
 }
@@ -73,7 +143,7 @@ export function tekenVak({ teken, voorbeeld = false, onWijzig } = {}) {
   const laagNakijk = svgEl('g', { class: 'tv-nakijk' });
   svg.append(laagVoorbeeld, laagInkt, laagNakijk);
   wrap.append(svg);
-  if (voorbeeld) laadStreken().then(() => (strekenVan(teken) || []).forEach((d) => laagVoorbeeld.append(svgEl('path', { d }))));
+  if (voorbeeld) glyfMaat(teken).then((maat) => laagVoorbeeld.append(glyfEl(teken, maat, 'sv-glyf-voorbeeld')));
 
   const streken = [];
   let huidig = null, pad = null;

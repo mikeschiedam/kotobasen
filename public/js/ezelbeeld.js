@@ -2,7 +2,9 @@
 // van het beeld uit het ezelsbruggetje, zoals de vleugels van de mug bij か. Eigen tekeningen naar het idee van de Tofugu-boeken
 // (het teken is het voorwerp); er is niets uit die boeken overgenomen.
 // Per teken: a = streken die in de accentkleur komen, s = tekening achter het teken, v = tekening ervoor. Vak: 109 x 109.
-import { laadStreken, strekenVan } from './schrijven.js';
+import { strekenVan, glyfMaat } from './schrijven.js';
+
+let maskerNr = 0;
 
 const golf = (y, x0 = 6, n = 6) => `<path class="eb-lijn eb-zacht" d="M${x0} ${y}${'q4-4 8 0t8 0'.repeat(n)}"/>`;
 const ster = (x, y, r = 5) => `<path class="eb-vlak" d="M${x} ${y - r}l${r * 0.3} ${r * 0.7} ${r * 0.7} ${r * 0.3}-${r * 0.7} ${r * 0.3}-${r * 0.3} ${r * 0.7}-${r * 0.3}-${r * 0.7}-${r * 0.7}-${r * 0.3} ${r * 0.7}-${r * 0.3}z"/>`;
@@ -221,8 +223,17 @@ export function ezelBeeldEl(it, { grootte = 132 } = {}) {
   wrap.className = 'ezel-beeld';
   wrap.setAttribute('aria-hidden', 'true');
   const hoek = LIJKT_OP[it.id] ? `<text class="eb-hoek" x="104" y="104" text-anchor="end" lang="ja">${LIJKT_OP[it.id]}</text>` : '';
-  const teken = (paden) => (paden || []).map((d, i) => `<path class="eb-teken${(b.a || []).includes(i) ? ' is-accent' : ''}" d="${d}"/>`).join('');
-  const zet = () => { wrap.innerHTML = `<svg viewBox="0 0 109 109" width="${grootte}" height="${grootte}" focusable="false">${b.s || ''}${teken(strekenVan(it.kana))}${b.v || ''}${hoek}</svg>`; };
-  laadStreken().then(zet);
+  // Het teken komt uit het lettertype (net als het grote teken in de les), op de plek van de streekdata.
+  // Een rode streek is hetzelfde teken in rood, alleen zichtbaar onder die streek (een masker).
+  const teken = (maat) => {
+    const txt = (k, extra = '') => `<text class="${k}" x="${maat.x.toFixed(2)}" y="${maat.y.toFixed(2)}" font-size="${maat.grootte.toFixed(2)}"${extra}>${it.kana}</text>`;
+    const rood = (b.a || []).map((i) => strekenVan(it.kana)?.[i]).filter(Boolean);
+    if (!rood.length) return txt('eb-glyf');
+    const id = 'eb-m' + (++maskerNr);
+    return `<defs><mask id="${id}" maskUnits="userSpaceOnUse" x="0" y="0" width="109" height="109">${rood.map((d) => `<path d="${d}" fill="none" stroke="#fff" stroke-width="14" stroke-linecap="round"/>`).join('')}</mask></defs>`
+      + txt('eb-glyf') + txt('eb-glyf is-accent', ` mask="url(#${id})"`);
+  };
+  const zet = (maat) => { wrap.innerHTML = `<svg viewBox="0 0 109 109" width="${grootte}" height="${grootte}" focusable="false">${b.s || ''}${teken(maat)}${b.v || ''}${hoek}</svg>`; };
+  glyfMaat(it.kana).then(zet);
   return wrap;
 }

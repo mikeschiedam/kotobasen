@@ -1446,3 +1446,8 @@ body[data-toegang="nee"] .top { grid-template-columns: auto 1fr; }
 .eb-label.eb-grijs { fill: #8a8a86; }
 .eb-label.eb-wit-tekst { fill: #fff; }
 .eb-label.eb-groot { font-size: 26px; }
+/* Het teken uit het lettertype, in de streekvolgorde, het tekenvak en de ezelsbrug-plaatjes */
+.sv-glyf, .sv-glyf-licht, .sv-glyf-voorbeeld, .eb-glyf { font-family: var(--f-jp); font-weight: 400; fill: var(--inkt); }
+.sv-glyf-licht { fill: #ececea; }
+.sv-glyf-voorbeeld { fill: #e6e6e3; }
+.eb-glyf.is-accent { fill: var(--shu); }
