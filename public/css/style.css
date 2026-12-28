@@ -278,7 +278,7 @@ a.bord:hover { transform: translate(-2px, -2px) rotate(-.5deg); box-shadow: var(
 }
 .teller { font-variant-numeric: tabular-nums; font-size: var(--t-s); font-weight: 700; color: var(--inkt-2); white-space: nowrap; }
 
-.kaart { background: var(--bord); border-radius: 20px; border: var(--rand); box-shadow: var(--schaduw); position: relative; overflow: hidden; }
+.kaart { background: var(--bord); border-radius: 20px; border: var(--rand); box-shadow: var(--schaduw); position: relative; overflow: clip; }
 .kaart-kop { display: flex; justify-content: space-between; align-items: center; padding: var(--s3) var(--s4); font-size: var(--t-xs); font-weight: 600; color: var(--grijs); border-bottom: 2px dashed var(--lijnkl); }
 .kaart-kop .soort { font-family: var(--f-fun); font-weight: 400; font-size: .95rem; letter-spacing: .04em; color: var(--inkt); background: var(--lijn); border: var(--rand-dun); border-radius: 99px; padding: 4px 12px 1px; }
 .kaart-midden { padding: var(--s6) var(--s5) var(--s5); text-align: center; }
@@ -1451,3 +1451,11 @@ body[data-toegang="nee"] .top { grid-template-columns: auto 1fr; }
 .sv-glyf-licht { fill: #ececea; }
 .sv-glyf-voorbeeld { fill: #e6e6e3; }
 .eb-glyf.is-accent { fill: var(--shu); }
+
+/* Na het nakijken van een schrijfoefening schuift de kaart naar boven; laat ruimte voor de vaste balk erboven. */
+.rit-vak .kaart { scroll-margin-top: 84px; }
+.tv-voorbeeld-nr { fill: var(--shu); opacity: .75; }
+[hidden] { display: none !important; }
+/* Verder blijft onderin beeld zolang de uitslag op het scherm staat: nooit eerst naar beneden scrollen. */
+.terugkoppeling .fb-verder { position: sticky; bottom: 0; z-index: 5; padding: 18px 0 12px; background: linear-gradient(to bottom, transparent, var(--zacht-goed) 40%); }
+.terugkoppeling.fout .fb-verder { background: linear-gradient(to bottom, transparent, var(--zacht-fout) 40%); }

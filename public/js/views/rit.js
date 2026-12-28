@@ -19,7 +19,7 @@ let rit = null; // actieve sessie
 export const isRitActief = () => Boolean(rit && !rit.klaar);
 
 const lijnKleur = (it) => it.type === 'kana' ? (it.script === 'h' ? 'var(--lijn-hira)' : 'var(--lijn-kata)') : it.type === 'vocab' ? 'var(--lijn-woord)' : 'var(--lijn-gram)';
-const soortNaam = { 'kana-mc': 'Lezen', 'kana-type': 'Lezen en typen', 'kana-reverse': 'Herkennen', 'kana-listen': 'Luisteren', 'vocab-mc': 'Betekenis', 'vocab-rev': 'Welk woord?', 'vocab-listen': 'Luisteren', 'vocab-read': 'Lezing typen', 'vocab-prod': 'Zelf zeggen', 'vocab-speak': 'Uitspreken', 'gram-kies': 'Grammatica', 'gram-zin': 'Zin bouwen', 'gram-bet': 'Grammatica', contrast: 'Verschil zien', 'kana-schrijf': 'Schrijven', 'kana-dictee': 'Dictee', 'kana-bedenk': 'Zelf bedenken', 'kana-hoor': 'Luisteren', 'vocab-bedenk': 'Betekenis', 'vocab-hoor': 'Luisteren', 'gram-typ': 'Grammatica', 'gram-bedenk': 'Grammatica' };
+const soortNaam = { 'kana-mc': 'Lezen', 'kana-type': 'Lezen en typen', 'kana-reverse': 'Herkennen', 'kana-listen': 'Luisteren', 'vocab-mc': 'Betekenis', 'vocab-rev': 'Welk woord?', 'vocab-listen': 'Luisteren', 'vocab-read': 'Lezing typen', 'vocab-prod': 'Zelf zeggen', 'vocab-speak': 'Uitspreken', 'gram-kies': 'Grammatica', 'gram-zin': 'Zin bouwen', 'gram-bet': 'Grammatica', contrast: 'Verschil zien', 'kana-schrijf': 'Schrijven', 'kana-dictee': 'Dictee', 'kana-overtrek': 'Natekenen', 'kana-bedenk': 'Zelf bedenken', 'kana-hoor': 'Luisteren', 'vocab-bedenk': 'Betekenis', 'vocab-hoor': 'Luisteren', 'gram-typ': 'Grammatica', 'gram-bedenk': 'Grammatica' };
 
 export function startRit(root, steps, { titel = 'Rit van vandaag', terug = 'vandaag' } = {}) {
   rit = { root, steps: [...steps], i: 0, titel, terug, start: Date.now(), goed: 0, fout: 0, nieuw: 0, herhaal: {}, geschiedenis: [], klaar: false, reeks: 0, besteReeks: 0, wachtrij: [], gevierd: new Set(), toetsen: {} };
@@ -336,7 +336,11 @@ function renderOefening(card, it, step) {
   // Eén plek beslist de oefenvorm: vaste vorm, trede van de leertrap, of wat bij je niveau past (zie engine.oefenvorm).
   const keuze = oefenvorm(it.id, step, s, { ttsOk: ttsOk && s.settings.tts, micOk: micSupported() });
   const zonderGokken = !s.settings.meerkeuze;
-  const fmt = keuze.fmt;
+  let fmt = keuze.fmt;
+  // Schrijven kost tijd: hoogstens een kwart van de rit (minstens drie keer), behalve de leertrap en de toets.
+  const schrijft = ['kana-schrijf', 'kana-dictee', 'kana-overtrek'].includes(fmt);
+  if (schrijft && step.trap == null && !step.forceFmt && (rit.schrijfN || 0) >= Math.max(3, Math.ceil(rit.steps.length / 4))) fmt = 'kana-type';
+  if (['kana-schrijf', 'kana-dictee', 'kana-overtrek'].includes(fmt)) rit.schrijfN = (rit.schrijfN || 0) + 1;
   const kaart = h('div', { class: 'kaart', 'data-id': it.id, 'data-vorm': fmt });
   const kop = h('div', { class: 'kaart-kop' }, h('span', { class: 'soort' }, soortNaam[fmt] || 'Oefening'), h('span', {}, kopInfo(it)));
   const midden = h('div', { class: 'kaart-midden' });
@@ -353,8 +357,8 @@ function renderOefening(card, it, step) {
     } else if (fmt === 'kana-type') {
       midden.append(h('div', { class: 'kana-groot', lang: 'ja' }, it.kana));
       typen(ctx, { placeholder: 'Typ de klank in romaji', check: (v) => romajiMatches(it.romaji, v), juist: it.romaji, kana: false });
-    } else if (fmt === 'kana-schrijf' || fmt === 'kana-dictee') {
-      schrijven(ctx, { dictee: fmt === 'kana-dictee' });
+    } else if (fmt === 'kana-schrijf' || fmt === 'kana-dictee' || fmt === 'kana-overtrek') {
+      schrijven(ctx, { dictee: fmt === 'kana-dictee', overtrek: fmt === 'kana-overtrek' });
     } else if (fmt === 'kana-bedenk') {
       const naam = it.script === 'h' ? 'hiragana' : 'katakana';
       midden.append(h('div', { class: 'vraag' }, `Hoe schrijf je dit in ${naam}?`), h('div', { class: 'romaji-groot', style: { fontSize: '3rem' } }, it.romaji));
@@ -543,7 +547,7 @@ function bedenken(ctx, { hint, antwoord, bijOmdraaien }) {
 }
 
 // Schrijven: de klank zien (of horen) en het teken zelf tekenen. De app kijkt het na per streek.
-function schrijven(ctx, { dictee = false } = {}) {
+function schrijven(ctx, { dictee = false, overtrek = false } = {}) {
   const { it, midden } = ctx;
   const naam = it.script === 'h' ? 'hiragana' : 'katakana';
   if (dictee) {
@@ -552,13 +556,15 @@ function schrijven(ctx, { dictee = false } = {}) {
     rit.speel = speel;
     midden.append(h('div', { class: 'vraag' }, `Schrijf de ${naam} die je hoort`), luisterKnop(speel, 'Nog een keer'));
     setTimeout(speel, 200);
+  } else if (overtrek) {
+    midden.append(h('div', { class: 'vraag' }, `Trek de ${naam} over`), h('div', { class: 'romaji-groot vraag-klank' }, it.romaji));
   } else {
     midden.append(h('div', { class: 'vraag' }, `Schrijf in ${naam}`), h('div', { class: 'romaji-groot vraag-klank' }, it.romaji));
   }
   const blok = h('div', { class: 'invoer-blok schrijf-blok' });
   const teller = h('span', { class: 'tv-teller', 'aria-live': 'polite' }, '');
-  const vak = tekenVak({ teken: it.kana, onWijzig: (n) => { teller.textContent = n ? `${n} ${n === 1 ? 'streek' : 'streken'}` : ''; } });
-  const uitleg = h('p', { class: 'invoer-hulp' }, 'Schrijf met je vinger of muis. Elke streek is één keer neerzetten en loslaten.');
+  const vak = tekenVak({ teken: it.kana, voorbeeld: overtrek, nummers: overtrek, onWijzig: (n) => { teller.textContent = n ? `${n} ${n === 1 ? 'streek' : 'streken'}` : ''; } });
+  const uitleg = h('p', { class: 'invoer-hulp' }, overtrek ? 'Volg het lichte teken, in de volgorde van de nummers. Ctrl+Z haalt een streek weg.' : 'Schrijf met je vinger of muis. Elke streek is één keer neerzetten en loslaten. Ctrl+Z haalt een streek weg.');
   const eersteTip = tip('schrijven', { klein: true });
   const controleer = async () => {
     if (rit.beantwoord) return;
@@ -568,6 +574,7 @@ function schrijven(ctx, { dictee = false } = {}) {
     vak.toonNakijk(u);
     ctx.schrijfUitslag = u;
     ctx.schrijfStreken = vak.streken.map((st) => st.map((p) => [...p]));
+    blok.hidden = true; // na het nakijken staat jouw versie naast het voorbeeld in de terugkoppeling
     beantwoord(ctx, u.ok, { geschreven: true, bijna: !u.ok && u.aantal === u.verwacht, ezel: true });
   };
   blok.append(eersteTip || '', vak,
@@ -577,7 +584,7 @@ function schrijven(ctx, { dictee = false } = {}) {
     uitleg,
     h('div', { class: 'rij knoppen-midden' },
       knop(['Klaar', h('span', { class: 'toets' }, 'Enter')], controleer, 'hoofd'),
-      knop('Weet ik niet', () => { if (rit.beantwoord) return; vak.toonNakijk(null); beantwoord(ctx, false, { weetNiet: true, ezel: true, geschreven: true }); }, 'stil')));
+      knop('Weet ik niet', () => { if (rit.beantwoord) return; vak.toonNakijk(null); blok.hidden = true; ctx.schrijfStreken = vak.streken.map((st) => st.map((p) => [...p])); beantwoord(ctx, false, { weetNiet: true, ezel: true, geschreven: true }); }, 'stil')));
   ctx.kaart.insertBefore(blok, ctx.onder);
   ctx.kaart.classList.add('is-schrijven');
   rit.onEnter = controleer;
@@ -836,11 +843,13 @@ function beantwoord(ctx, ok, info = {}) {
   fb.append(bij);
 
   const verderKnop = knop(['Verder', h('span', { class: 'toets' }, 'Enter')], volgende, 'hoofd');
-  fb.append(h('div', { class: 'rij', style: { marginTop: '14px' } }, verderKnop));
+  fb.append(h('div', { class: 'rij fb-verder', style: { marginTop: '14px' } }, verderKnop));
   onder.replaceChildren(fb);
   rit.onEnter = volgende;
   setTimeout(() => verderKnop.focus({ preventScroll: true }), 30);
-  fb.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  // Na het schrijven is het tekenvak weg; zet de kaart bovenaan, zodat de uitslag en Verder meteen in beeld staan.
+  if (info.geschreven) ctx.kaart.scrollIntoView({ block: 'start', behavior: 'smooth' });
+  else fb.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 function goedTekst(ms) {
   if (ms < 2500) return 'Goed, en snel';

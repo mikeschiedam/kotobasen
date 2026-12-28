@@ -97,6 +97,16 @@ async function ritBalk(p, toestel) {
 }
 
 // Schrijven: het goede teken tekenen telt als goed, één streep als fout.
+// De leertrap: eerst lezen, dan overtrekken, dan ophalen; uit je hoofd schrijven en dictee pas bij het herhalen.
+async function leertrapVolgorde(p, toestel) {
+  const r = await p.evaluate(async () => {
+    const e = await import('/js/engine.js');
+    return { met: e.leertrap('h:ka', { ttsOk: true, meerkeuze: false }), zonder: e.leertrap('h:ka', { ttsOk: false, meerkeuze: false }) };
+  });
+  ok(JSON.stringify(r.met) === JSON.stringify(['kana-type', 'kana-overtrek', 'kana-hoor']), `${toestel}: nieuw teken: lezen, overtrekken, horen en bedenken (${r.met})`);
+  ok(!r.met.includes('kana-dictee') && !r.zonder.includes('kana-dictee'), `${toestel}: geen dictee bij een teken dat je net leert`);
+}
+
 async function schrijven(p, toestel) {
   await startRit(p, [{ kind: 'ex', id: 'h:ka', forceFmt: 'kana-schrijf' }, { kind: 'ex', id: 'h:ka', forceFmt: 'kana-schrijf' }]);
   await p.waitForSelector('.tv-svg');
@@ -111,14 +121,24 @@ async function schrijven(p, toestel) {
     }), paden);
     return pts.map((s) => s.map(([x, y]) => [box.x + (x / 109) * box.width, box.y + (y / 109) * box.height]));
   };
-  for (const s of await strekenNaarScherm()) {
-    await p.mouse.move(...s[0]); await p.mouse.down();
-    for (const q of s.slice(1)) await p.mouse.move(...q, { steps: 2 });
+  const teken = async (st) => {
+    await p.mouse.move(...st[0]); await p.mouse.down();
+    for (const q of st.slice(1)) await p.mouse.move(...q, { steps: 2 });
     await p.mouse.up();
-  }
+  };
+  const streken = await strekenNaarScherm();
+  // Een verkeerde streek, en die met Ctrl+Z weer weg.
+  await teken(streken[2]);
+  await p.keyboard.press('Control+z');
+  ok(await p.locator('.rit-vak .tv-inkt > *').count() === 0, `${toestel}: Ctrl+Z haalt de laatste streek weg`);
+  for (const st of streken) await teken(st);
   await p.getByRole('button', { name: /Klaar/ }).click();
   await p.waitForSelector('.terugkoppeling');
   ok(!(await p.locator('.terugkoppeling.fout').count()), `${toestel}: か goed geschreven wordt goed gerekend`);
+  ok(!(await p.locator('.rit-vak .schrijf-blok').isVisible()), `${toestel}: na het nakijken staat het tekenvak niet meer in de weg`);
+  await p.waitForTimeout(700);
+  const verder = await p.locator('.terugkoppeling .rij .knop.hoofd').last().boundingBox();
+  ok(verder && verder.y + verder.height <= p.viewportSize().height + 400, `${toestel}: Verder staat (bijna) meteen in beeld`);
   ok(await p.locator('.terugkoppeling .vergelijk .vg-vak').count() === 2, `${toestel}: jij en het voorbeeld staan naast elkaar`);
   // De oefenlus: streken in de verkeerde volgorde worden afgekeurd, met uitleg.
   await p.getByRole('button', { name: /Nog eens schrijven/ }).click();
@@ -220,7 +240,7 @@ async function accounts(browser, basis, toestel) {
       console.log(toestel);
       const { ctx, p, js } = await nieuweTab(browser, toestel, basis);
       for (const test of [paginas, heleRit]) await test(p, js, toestel);
-      for (const test of [bovenrand, ritBalk, schrijven]) {
+      for (const test of [bovenrand, ritBalk, leertrapVolgorde, schrijven]) {
         await p.goto(basis + '/#/vandaag'); await p.waitForSelector('main .knop.hoofd');
         try { await test(p, toestel); } catch (e) { ok(false, `${toestel}: ${test.name} liep vast: ${e.message.split('\n')[0]}`); }
       }

@@ -77,16 +77,132 @@ export function glyfEl(teken, maat, klasse = 'sv-glyf') {
   return t;
 }
 
-// Een masker uit dikke streken: daarmee laat je (een deel van) het lettertype-teken zien, streek voor streek.
-function streekMasker(svg, paden, { dik = GLYF_DIK + 6 } = {}) {
-  const id = 'sv-m' + (++maskerNr);
-  const masker = svgEl('mask', { id, maskUnits: 'userSpaceOnUse', x: 0, y: 0, width: VAK, height: VAK });
-  const lijnen = paden.map((d) => svgEl('path', { d, fill: 'none', stroke: '#fff', 'stroke-width': dik, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' }));
-  masker.append(...lijnen);
-  let defs = svg.querySelector('defs');
-  if (!defs) { defs = svgEl('defs'); svg.prepend(defs); }
-  defs.append(masker);
-  return { id, lijnen, masker };
+// ---------- Het lettertype-teken verdeeld over de streken ----------
+// Elk stukje (pixel) van het lettertype-teken hoort bij de streek die er het dichtst bij ligt. Zo kun je het teken
+// streek voor streek laten verschijnen, en is het eindbeeld precies het teken uit het lettertype, zonder sprong.
+const RES = 4; // pixels per vak-eenheid
+const regioCache = new Map();
+export async function glyfRegios(teken) {
+  if (regioCache.has(teken)) return regioCache.get(teken);
+  const maat = await glyfMaat(teken);
+  const paden = strekenVan(teken);
+  if (!paden) { regioCache.set(teken, null); return null; }
+  const N = VAK * RES;
+  const cv = document.createElement('canvas');
+  cv.width = cv.height = N;
+  const c = cv.getContext('2d', { willReadFrequently: true });
+  c.font = `400 ${maat.grootte * RES}px ${GLYF_FONT}`;
+  c.fillStyle = '#000';
+  c.fillText(teken, maat.x * RES, maat.y * RES);
+  const inkt = c.getImageData(0, 0, N, N).data;
+  // Punten langs elke streek (in pixels).
+  const tmpSvg = svgEl('svg', { width: 0, height: 0, style: 'position:absolute' });
+  document.body.append(tmpSvg);
+  const punten = paden.map((d) => {
+    const el = tmpSvg.appendChild(svgEl('path', { d }));
+    const L = el.getTotalLength();
+    const n = Math.max(2, Math.ceil(L / 1.2));
+    const ps = Array.from({ length: n + 1 }, (_, i) => { const q = el.getPointAtLength((L * i) / n); return [q.x * RES, q.y * RES]; });
+    // Het lettertype tekent een streek vaak iets langer dan de lijn van de streekvolgorde: verleng hem aan beide kanten.
+    const verleng = (a, b) => {
+      const dx = a[0] - b[0], dy = a[1] - b[1], l = Math.hypot(dx, dy) || 1;
+      return Array.from({ length: 8 }, (_, i) => [a[0] + (dx / l) * (i + 1) * 1.2 * RES, a[1] + (dy / l) * (i + 1) * 1.2 * RES]);
+    };
+    const k = Math.min(3, ps.length - 1);
+    return [...ps, ...verleng(ps[0], ps[k]), ...verleng(ps[ps.length - 1], ps[ps.length - 1 - k])];
+  });
+  const lengtes = [...tmpSvg.children].map((el) => el.getTotalLength());
+  tmpSvg.remove();
+  // Elke inktpixel: welke streek ligt het dichtst bij?
+  const bij = new Int8Array(N * N).fill(-1);
+  for (let y = 0; y < N; y++) {
+    for (let x = 0; x < N; x++) {
+      if (inkt[(y * N + x) * 4 + 3] < 8) continue;
+      let best = 0, bestD = Infinity;
+      for (let k = 0; k < punten.length; k++) {
+        const ps = punten[k];
+        for (let j = 0; j < ps.length; j++) {
+          const dx = ps[j][0] - x, dy = ps[j][1] - y, dd = dx * dx + dy * dy;
+          if (dd < bestD) { bestD = dd; best = k; }
+        }
+      }
+      bij[y * N + x] = best;
+    }
+  }
+  // Een los stuk van het teken (niet verbonden met de rest) hoort meestal helemaal bij één streek:
+  // geef het dan in zijn geheel aan die streek, zodat er geen snippers bij een andere streek terechtkomen.
+  const gezien = new Uint8Array(N * N);
+  for (let i0 = 0; i0 < N * N; i0++) {
+    if (bij[i0] < 0 || gezien[i0]) continue;
+    const deel = [i0], tel = new Array(paden.length).fill(0);
+    gezien[i0] = 1;
+    for (let q = 0; q < deel.length; q++) {
+      const i = deel[q], x = i % N;
+      tel[bij[i]]++;
+      for (const j of [i - 1, i + 1, i - N, i + N]) {
+        if (j < 0 || j >= N * N || gezien[j] || bij[j] < 0) continue;
+        if ((j === i - 1 && x === 0) || (j === i + 1 && x === N - 1)) continue;
+        gezien[j] = 1; deel.push(j);
+      }
+    }
+    const top = tel.indexOf(Math.max(...tel));
+    if (tel[top] >= deel.length * 0.85) for (const i of deel) bij[i] = top;
+  }
+  const alfa = paden.map(() => new Uint8ClampedArray(N * N));
+  const start = paden.map(() => ({ d: Infinity, x: 0, y: 0 }));
+  for (let i = 0; i < N * N; i++) {
+    const k = bij[i];
+    if (k < 0) continue;
+    alfa[k][i] = inkt[i * 4 + 3];
+    // Het beginpunt van de streek op het teken zelf: het inktpunt het dichtst bij het begin van de streek.
+    const x = i % N, y = (i - x) / N, [sx, sy] = punten[k][0], ds = (sx - x) ** 2 + (sy - y) ** 2;
+    if (ds < start[k].d) start[k] = { d: ds, x: x / RES, y: y / RES };
+  }
+  // Laat aangrenzende streken een paar pixels overlappen, zodat er geen dunne naad zichtbaar is waar ze elkaar raken.
+  for (let i = 0; i < N * N; i++) {
+    if (bij[i] < 0) continue;
+    const x = i % N, y = (i - x) / N;
+    for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
+      const xx = x + dx, yy = y + dy;
+      if (xx < 0 || yy < 0 || xx >= N || yy >= N) continue;
+      const k = bij[yy * N + xx];
+      if (k >= 0 && k !== bij[i]) alfa[k][i] = inkt[i * 4 + 3];
+    }
+  }
+  // Ook de lichte randpixels (anti-aliasing) die net onder de drempel vielen: bij de buurpixel.
+  for (let i = 0; i < N * N; i++) {
+    const a = inkt[i * 4 + 3];
+    if (!a || bij[i] >= 0) continue;
+    const j = [i - 1, i + 1, i - N, i + N].find((j) => j >= 0 && j < N * N && bij[j] >= 0);
+    if (j != null) alfa[bij[j]][i] = a;
+  }
+  const urls = new Map();
+  const url = (k, kleur) => {
+    const sleutel = k + kleur;
+    if (!urls.has(sleutel)) {
+      const [r, g, b] = kleur.match(/[0-9a-f]{2}/gi).map((h) => parseInt(h, 16));
+      const img = c.createImageData(N, N);
+      for (let i = 0; i < N * N; i++) { const a = alfa[k][i]; if (a) { img.data[i * 4] = r; img.data[i * 4 + 1] = g; img.data[i * 4 + 2] = b; img.data[i * 4 + 3] = a; } }
+      c.clearRect(0, 0, N, N);
+      c.putImageData(img, 0, 0);
+      urls.set(sleutel, cv.toDataURL());
+    }
+    return urls.get(sleutel);
+  };
+  const regio = { maat, url, starts: start.map((p, k) => (p.d < Infinity ? p : { x: punten[k][0][0] / RES, y: punten[k][0][1] / RES })), lengtes, aantal: paden.length };
+  regioCache.set(teken, regio);
+  return regio;
+}
+// Kleuren uit de stijl (voor de plaatjes van de regio's).
+export function kleur(naam, reserve) {
+  const v = getComputedStyle(document.documentElement).getPropertyValue(naam).trim();
+  return /^#[0-9a-f]{6}$/i.test(v) ? v : reserve;
+}
+// Een nummer bij het begin van een streek, net linksboven het teken zelf.
+function nummerEl(i, p, klasse = 'sv-nr') {
+  const nr = svgEl('text', { x: Math.max(2, p.x - 6).toFixed(1), y: Math.max(8, p.y - 2).toFixed(1), class: klasse });
+  nr.textContent = String(i + 1);
+  return nr;
 }
 
 // ---------- Streekvolgorde als animatie ----------
@@ -97,36 +213,56 @@ export function streekVolgorde(teken, { grootte = 160, nummers = true, klein = f
   rooster(svg);
   wrap.append(svg);
   let timers = [];
-  // Het lettertype-teken staat er heel licht; daarna verschijnt het streek voor streek in het zwart.
-  const teken_ = (maat) => {
+  // Het lettertype-teken staat er heel licht. Dan verschijnt het streek voor streek: de streek die je nu ziet
+  // ontstaan is rood, daarna wordt hij zwart. Het eindbeeld is precies het teken uit het lettertype.
+  const teken_ = (regio) => {
     timers.forEach(clearTimeout); timers = [];
-    [...svg.querySelectorAll('.sv-glyf, .sv-glyf-licht, .sv-nr, defs')].forEach((x) => x.remove());
-    const paden = strekenVan(teken);
-    if (!paden) { svg.append(glyfEl(teken, maat)); return; }
+    [...svg.querySelectorAll('.sv-glyf, .sv-glyf-licht, .sv-nr, .sv-regio, defs')].forEach((x) => x.remove());
+    const maat = glyfCache.get(teken);
+    if (!regio) { if (maat) svg.append(glyfEl(teken, maat)); return; }
     const stil = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    svg.append(glyfEl(teken, maat, 'sv-glyf-licht'));
-    const { id, lijnen } = streekMasker(svg, paden);
-    const zwart = glyfEl(teken, maat);
-    zwart.setAttribute('mask', `url(#${id})`);
-    svg.append(zwart);
-    lijnen.forEach((p, i) => {
-      const len = p.getTotalLength() + GLYF_DIK;
-      p.style.strokeDasharray = `${len} ${len}`;
-      p.style.strokeDashoffset = stil ? 0 : len;
-      if (nummers) {
-        const start = p.getPointAtLength(0);
-        const nr = svgEl('text', { x: start.x - 7, y: start.y - 3, class: 'sv-nr' });
-        nr.textContent = String(i + 1);
-        nr.style.opacity = stil ? 1 : 0;
-        svg.append(nr);
-        if (!stil) timers.push(setTimeout(() => { nr.style.opacity = 1; }, i * 650 + 100));
-      }
-      if (!stil) timers.push(setTimeout(() => { p.style.transition = 'stroke-dashoffset .55s ease-in-out'; p.style.strokeDashoffset = 0; }, i * 650 + 120));
+    const zwart = kleur('--inkt', '#141414'), rood = kleur('--shu', '#d9443f');
+    svg.append(glyfEl(teken, regio.maat, 'sv-glyf-licht'));
+    if (stil) {
+      svg.append(glyfEl(teken, regio.maat));
+      if (nummers) regio.starts.forEach((p, i) => svg.append(nummerEl(i, p)));
+      return;
+    }
+    const paden = strekenVan(teken);
+    const defs = svgEl('defs');
+    svg.prepend(defs);
+    let t = 250;
+    paden.forEach((d, i) => {
+      const id = 'sv-b' + (++maskerNr);
+      const band = svgEl('path', { d, fill: 'none', stroke: '#fff', 'stroke-width': 30, 'stroke-linecap': 'round', 'stroke-linejoin': 'round' });
+      const masker = svgEl('mask', { id, maskUnits: 'userSpaceOnUse', x: -10, y: -10, width: VAK + 20, height: VAK + 20 });
+      masker.append(band);
+      defs.append(masker);
+      const img = svgEl('image', { href: regio.url(i, rood), x: 0, y: 0, width: VAK, height: VAK, class: 'sv-regio', mask: `url(#${id})`, preserveAspectRatio: 'none' });
+      img.style.opacity = 0;
+      svg.append(img);
+      const len = regio.lengtes[i] + 30;
+      band.style.strokeDasharray = `${len} ${len}`;
+      band.style.strokeDashoffset = len;
+      const duur = 300 + regio.lengtes[i] * 6;
+      const begin = t;
+      timers.push(setTimeout(() => {
+        img.style.opacity = 1;
+        if (nummers) svg.append(nummerEl(i, regio.starts[i]));
+        band.style.transition = `stroke-dashoffset ${duur}ms cubic-bezier(.45,.05,.55,.95)`;
+        band.style.strokeDashoffset = 0;
+      }, begin));
+      // Klaar met deze streek: helemaal zichtbaar, en zwart.
+      timers.push(setTimeout(() => { img.removeAttribute('mask'); img.setAttribute('href', regio.url(i, zwart)); }, begin + duur + 60));
+      t = begin + duur + 260;
     });
-    // Aan het eind het hele teken, zonder masker: dan is het precies het teken dat je ook groot ziet.
-    timers.push(setTimeout(() => zwart.removeAttribute('mask'), stil ? 0 : paden.length * 650 + 700));
+    // Aan het eind het scherpe lettertype-teken zelf (zelfde vorm, dus geen sprong).
+    timers.push(setTimeout(() => {
+      svg.append(glyfEl(teken, regio.maat));
+      [...svg.querySelectorAll('.sv-regio')].forEach((x) => x.remove());
+    }, t + 200));
   };
-  wrap.speel = () => glyfMaat(teken).then(teken_);
+  wrap.speel = () => glyfRegios(teken).then(teken_);
   wrap.speel();
   return wrap;
 }
@@ -134,7 +270,7 @@ export function streekVolgorde(teken, { grootte = 160, nummers = true, klein = f
 // ---------- Tekenvak ----------
 // opties.voorbeeld: het teken heel licht op de achtergrond (natekenen). onKlaar(streken) krijgt de getekende streken
 // als lijsten met punten in vak-coördinaten (0 tot 109).
-export function tekenVak({ teken, voorbeeld = false, onWijzig } = {}) {
+export function tekenVak({ teken, voorbeeld = false, nummers = false, onWijzig } = {}) {
   const wrap = h('div', { class: 'tekenvak' });
   const svg = svgEl('svg', { viewBox: `0 0 ${VAK} ${VAK}`, class: 'tv-svg', 'aria-label': 'Schrijf hier het teken met je vinger of muis', role: 'img' });
   rooster(svg);
@@ -143,7 +279,12 @@ export function tekenVak({ teken, voorbeeld = false, onWijzig } = {}) {
   const laagNakijk = svgEl('g', { class: 'tv-nakijk' });
   svg.append(laagVoorbeeld, laagInkt, laagNakijk);
   wrap.append(svg);
-  if (voorbeeld) glyfMaat(teken).then((maat) => laagVoorbeeld.append(glyfEl(teken, maat, 'sv-glyf-voorbeeld')));
+  if (voorbeeld) glyfRegios(teken).then((regio) => {
+    const maat = regio?.maat || glyfCache.get(teken);
+    if (maat) laagVoorbeeld.append(glyfEl(teken, maat, 'sv-glyf-voorbeeld'));
+    // Bij overtrekken: de nummers bij het begin van elke streek, zodat je ook de volgorde volgt.
+    if (nummers && regio) regio.starts.forEach((p, i) => laagVoorbeeld.append(nummerEl(i, p, 'sv-nr tv-voorbeeld-nr')));
+  });
 
   const streken = [];
   let huidig = null, pad = null;
@@ -181,6 +322,15 @@ export function tekenVak({ teken, voorbeeld = false, onWijzig } = {}) {
   svg.addEventListener('touchmove', (e) => e.preventDefault(), { passive: false });
 
   wrap.streken = streken;
+  // Ctrl+Z (of Cmd+Z): de laatste streek terug, zolang het vak op het scherm staat en nog niet is nagekeken.
+  const ongedaan = (e) => {
+    if (!wrap.isConnected) { document.removeEventListener('keydown', ongedaan, true); return; }
+    if ((e.ctrlKey || e.metaKey) && !e.shiftKey && e.key.toLowerCase() === 'z' && !wrap.classList.contains('is-klaar') && streken.length && !wrap.closest('[hidden]')) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      wrap.wisLaatste();
+    }
+  };
+  document.addEventListener('keydown', ongedaan, true);
   wrap.wisLaatste = () => { streken.pop(); laagInkt.lastChild?.remove(); onWijzig?.(streken.length); };
   wrap.wisAlles = () => { streken.length = 0; laagInkt.replaceChildren(); onWijzig?.(0); };
   // Na het nakijken: jouw eigen streken krijgen een kleur (goed, bijna, fout) en het nummer waarmee je ze schreef.

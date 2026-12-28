@@ -114,7 +114,14 @@ export function toetsStappen(stId, s = get(), { ttsOk = kanLuisteren(s) } = {}) 
   let ids = [...plek.st.ids];
   if (ids.length > 10) ids = ids.map((id) => ({ id, r: s.cards[id] ? currentR(s.cards[id], now) : 0 })).sort((a, b) => a.r - b.r).slice(0, 10).map((x) => x.id);
   // Twee rondes, elk in een andere richting en niet te raden: alles moet twee keer goed.
+  // Zonder meerkeuze: de andere kant op is horen (of de romaji zien) en het teken bedenken; maar twee tekens schrijf je echt.
+  const meerkeuze = Boolean(s.settings.meerkeuze);
+  let geschreven = 0;
   const richting = (it, ronde) => {
+    if (it.type === 'kana' && ronde === 0 && !meerkeuze) {
+      if (kanSchrijven(it) && geschreven < 2) { geschreven++; return ttsOk ? 'kana-dictee' : 'kana-schrijf'; }
+      return ttsOk ? 'kana-hoor' : 'kana-bedenk';
+    }
     if (it.type === 'kana') return ronde === 0 ? (ttsOk ? 'kana-listen' : 'kana-reverse') : 'kana-type';
     if (it.type === 'vocab') return ronde === 0 ? 'vocab-rev' : (ttsOk ? 'vocab-listen' : 'vocab-mc');
     return null;
@@ -141,7 +148,7 @@ export const hiraBasicDone = (s = get()) => HIRA_BASIC.every((id) => isIntroduce
 
 // ---------- Vaardigheidsmodel (Elo / Rasch) ----------
 // Kans op een goed antwoord = sigmoid(vaardigheid - moeilijkheid item + gemak van de oefenvorm).
-const FMT_EASE = { 'kana-schrijf': 0.1, 'kana-dictee': 0, 'kana-mc': 1.2, 'kana-reverse': 0.7, 'kana-listen': 0.4, 'kana-type': 0, 'vocab-mc': 1.0, 'vocab-rev': 0.7, 'vocab-listen': 0.4, 'vocab-read': 0, 'vocab-prod': -0.8, 'vocab-speak': -0.4, 'gram-kies': 0.6, 'gram-bet': 0.7, 'gram-zin': -0.2, contrast: 0.5, 'kana-bedenk': 0.3, 'kana-hoor': 0.2, 'vocab-bedenk': 0.3, 'vocab-hoor': 0.1, 'gram-typ': 0.1, 'gram-bedenk': 0.4 };
+const FMT_EASE = { 'kana-overtrek': 0.8, 'kana-schrijf': 0.1, 'kana-dictee': 0, 'kana-mc': 1.2, 'kana-reverse': 0.7, 'kana-listen': 0.4, 'kana-type': 0, 'vocab-mc': 1.0, 'vocab-rev': 0.7, 'vocab-listen': 0.4, 'vocab-read': 0, 'vocab-prod': -0.8, 'vocab-speak': -0.4, 'gram-kies': 0.6, 'gram-bet': 0.7, 'gram-zin': -0.2, contrast: 0.5, 'kana-bedenk': 0.3, 'kana-hoor': 0.2, 'vocab-bedenk': 0.3, 'vocab-hoor': 0.1, 'gram-typ': 0.1, 'gram-bedenk': 0.4 };
 const sigmoid = (x) => 1 / (1 + Math.exp(-x));
 function itemB(id, s) {
   if (s.skill.b[id] != null) return s.skill.b[id];
@@ -178,7 +185,10 @@ const kanLuisteren = (s) => Boolean(s.settings.tts && geluid());
 
 // ---------- Leertrap ----------
 // Een nieuw item is pas "geleerd in deze rit" als je het in elke richting één keer goed had. Fout? Dan komt dezelfde trede snel terug.
-// Zonder meerkeuze (standaard): zien en de klank typen, de klank zien en het teken schrijven, en horen en het teken schrijven.
+// Zonder meerkeuze (standaard), in de volgorde waarin je het kunt: eerst lezen (het teken zien en de klank typen),
+// dan het teken overtrekken met een licht voorbeeld (de beweging leren), en dan de andere kant op ophalen
+// (de klank horen, of de romaji zien, en het teken bedenken). Uit je hoofd schrijven en het dictee komen pas
+// bij het herhalen, als je de klank kent: wie de klank nog niet weet, kan hem ook niet opschrijven.
 // Met meerkeuze: zien en kiezen, horen en kiezen, de klank zien en het teken kiezen, en zien en typen.
 // Zonder geluid valt de luistertrede weg.
 export function leertrap(id, { ttsOk = kanLuisteren(get()), meerkeuze = Boolean(get().settings.meerkeuze) } = {}) {
@@ -186,7 +196,7 @@ export function leertrap(id, { ttsOk = kanLuisteren(get()), meerkeuze = Boolean(
   const hasKanji = it.type === 'vocab' && it.jp !== it.kana;
   if (it.type === 'kana') {
     if (meerkeuze) return ['kana-mc', ...(ttsOk ? ['kana-listen'] : []), 'kana-reverse', 'kana-type'];
-    return ['kana-type', ...(kanSchrijven(it) ? ['kana-schrijf', ...(ttsOk ? ['kana-dictee'] : [])] : [])];
+    return ['kana-type', ...(kanSchrijven(it) ? ['kana-overtrek'] : []), ttsOk ? 'kana-hoor' : 'kana-bedenk'];
   }
   if (it.type === 'vocab') {
     if (meerkeuze) return ['vocab-mc', ...(ttsOk ? ['vocab-listen'] : []), 'vocab-rev', hasKanji ? 'vocab-read' : 'vocab-prod'];
@@ -198,7 +208,7 @@ export function leertrap(id, { ttsOk = kanLuisteren(get()), meerkeuze = Boolean(
 export const kanSchrijven = (it) => it.type === 'kana' && [...it.kana].length === 1;
 
 // Zonder meerkeuze wordt elke kiesvorm een vorm waarin je het antwoord zelf ophaalt: typen, schrijven of eerst bedenken.
-const ZONDER_GOKKEN = { 'kana-mc': 'kana-type', contrast: 'kana-type', 'kana-reverse': 'kana-schrijf', 'kana-listen': 'kana-dictee', 'vocab-mc': 'vocab-bedenk', 'vocab-rev': 'vocab-prod', 'vocab-listen': 'vocab-hoor' };
+const ZONDER_GOKKEN = { 'kana-mc': 'kana-type', contrast: 'kana-type', 'kana-reverse': 'kana-bedenk', 'kana-listen': 'kana-hoor', 'vocab-mc': 'vocab-bedenk', 'vocab-rev': 'vocab-prod', 'vocab-listen': 'vocab-hoor' };
 
 // De oefenvorm voor een stap in de rit. Eén plek die alles beslist: vaste vorm (toets, verschil zien),
 // een trede van de leertrap, of de app kiest op basis van hoe goed je het kent.
@@ -211,8 +221,10 @@ export function oefenvorm(id, step = {}, s = get(), { ttsOk = kanLuisteren(s), m
   if (!fmt) ({ fmt, exIdx } = chooseFormat(id, s, { ttsOk, micOk }));
   if (!meerkeuze) fmt = ZONDER_GOKKEN[fmt] || fmt;
   // Schrijven kan alleen bij één teken; anders typen. Dictee zonder stem kan niet.
-  if ((fmt === 'kana-schrijf' || fmt === 'kana-dictee') && !kanSchrijven(it)) fmt = 'kana-type';
+  if (['kana-schrijf', 'kana-dictee', 'kana-overtrek'].includes(fmt) && !kanSchrijven(it)) fmt = 'kana-type';
   if (fmt === 'kana-dictee' && !ttsOk) fmt = 'kana-schrijf';
+  // Dictee pas als je de klank echt kent (een paar dagen onthouden); daarvoor eerst horen en bedenken.
+  if (fmt === 'kana-dictee' && !step.forceFmt && (s.cards[id]?.s || 0) < 1.5) fmt = ttsOk ? 'kana-hoor' : 'kana-bedenk';
   return { fmt, exIdx };
 }
 
@@ -224,7 +236,16 @@ export function chooseFormat(id, s = get(), opts = {}) {
   const tts = s.settings.tts && opts.ttsOk;
   const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
   let fmt;
-  if (it.type === 'kana') {
+  if (it.type === 'kana' && !s.settings.meerkeuze) {
+    // Lezen is het doel, dus dat komt het vaakst. Schrijven en het dictee komen erbij naarmate je het teken beter kent,
+    // maar nemen nooit de overhand (de rit begrenst het schrijven ook nog per rit).
+    const terug = tts ? 'kana-hoor' : 'kana-bedenk';
+    const kansen = learning || st < 1.5 ? [['kana-type', 6], [terug, 3], ['kana-schrijf', 1]]
+      : st < 6 ? [['kana-type', 5], ['kana-schrijf', 2.5], [terug, 1.5], ...(tts ? [['kana-dictee', 1]] : [])]
+      : [['kana-type', 4.5], ['kana-schrijf', 2], [terug, 1.5], ...(tts ? [['kana-dictee', 2]] : [])];
+    let r = Math.random() * kansen.reduce((t, [, w]) => t + w, 0);
+    fmt = kansen.find(([, w]) => (r -= w) < 0)?.[0] || 'kana-type';
+  } else if (it.type === 'kana') {
     // Wisselende oefenvormen: lezen, zelf typen, terugzoeken en luisteren, zodat je het op meer manieren kent.
     if (learning || st < 1.5) fmt = pick(['kana-mc', 'kana-reverse', 'kana-type', ...(tts ? ['kana-listen', 'kana-listen'] : [])]);
     else if (st < 6) fmt = pick(['kana-type', 'kana-type', 'kana-reverse', ...(tts ? ['kana-listen', 'kana-listen'] : ['kana-mc'])]);
