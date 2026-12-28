@@ -181,7 +181,8 @@ const nepSupabase = () => {
       resetPasswordForEmail: async () => ({ error: null }),
     },
     from: () => ({
-      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: rij(), error: null }) }) }),
+      // Een trage server (zoals op een telefoon): het antwoord komt pas na een halve seconde.
+      select: () => ({ eq: () => ({ maybeSingle: async () => { await new Promise((r) => setTimeout(r, 500)); return { data: rij(), error: null }; } }) }),
       upsert: async (r) => { localStorage.setItem('nep-rij', JSON.stringify({ data: r.data, updated_at: r.updated_at })); return { error: null }; },
     }),
   }) } });
@@ -229,6 +230,37 @@ async function accounts(browser, basis, toestel) {
   } catch (e) { ok(false, `${toestel}: accounts liep vast: ${e.message.split('\n')[0]}`); }
   ok(js.length === 0, `${toestel}: geen JavaScript-fouten bij accounts ${js.join(' | ')}`);
   await ctx.close();
+
+  // Inloggen op een ander apparaat (niets in deze browser), terwijl je account al begonnen is: nooit "Hoe ver ben je al?".
+  const ctx2 = await browser.newContext(toestel === 'telefoon' ? { ...devices['iPhone 12'] } : { viewport: { width: 1366, height: 900 } });
+  await ctx2.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => r.abort());
+  await ctx2.addInitScript(nepSupabase);
+  await ctx2.addInitScript(() => {
+    if (localStorage.getItem('nep-rij')) return;
+    const nu = Date.now();
+    localStorage.setItem('nep-rij', JSON.stringify({ data: { v: 1, profile: { name: '', onboarded: true, path: 'hira', createdAt: nu - 9e8, updatedAt: nu - 9e8 }, settings: {}, cards: {}, log: [], updatedAt: nu - 9e8 } }));
+  });
+  const p2 = await ctx2.newPage();
+  p2.setDefaultTimeout(5000);
+  const js2 = [];
+  p2.on('pageerror', (e) => js2.push(e.message));
+  try {
+    await p2.goto(basis + '/#/vandaag');
+    await p2.waitForSelector('.welkom .account-form');
+    let startGezien = false;
+    await p2.exposeFunction('zagStart', () => { startGezien = true; });
+    await p2.evaluate(() => new MutationObserver(() => { if (/Hoe ver ben je al/.test(document.getElementById('view').textContent)) window.zagStart(); }).observe(document.getElementById('view'), { childList: true, subtree: true }));
+    const tab = p2.getByRole('tab', { name: /Inloggen/ });
+    if (await tab.count()) await tab.click();
+    await p2.locator('.welkom input[type=email]').fill('test@example.com');
+    await p2.locator('.welkom input[type=password]').fill('geheim-wachtwoord');
+    await p2.locator('.welkom .account-form button[type=submit]').click();
+    await p2.waitForSelector('.vertrek');
+    await p2.waitForTimeout(300);
+    ok(!startGezien && p2.url().endsWith('#/vandaag'), `${toestel}: inloggen op een nieuw apparaat vraagt niet opnieuw hoe ver je bent`);
+  } catch (e) { ok(false, `${toestel}: inloggen op nieuw apparaat liep vast: ${e.message.split('\n')[0]}`); }
+  ok(js2.length === 0, `${toestel}: geen JavaScript-fouten bij inloggen op een nieuw apparaat ${js2.join(' | ')}`);
+  await ctx2.close();
 }
 
 (async () => {

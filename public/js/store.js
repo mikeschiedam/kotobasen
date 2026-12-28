@@ -45,7 +45,7 @@ const GAST = 'kotobasen:gast'; // los van de gegevens zelf (die staan onder key(
 const opslag = (u = uid) => (u === 'gast' ? sessionStorage : localStorage);
 export const isGast = () => uid === 'gast';
 
-export function loadLocal(u = 'local') {
+export function loadLocal(u = 'local', { stil = false } = {}) {
   uid = u;
   try {
     const raw = opslag(u).getItem(key(u));
@@ -55,7 +55,7 @@ export function loadLocal(u = 'local') {
     state = defaultState();
   }
   undoStack.length = 0;
-  emit();
+  if (!stil) emit();
   return state;
 }
 
@@ -193,13 +193,22 @@ export async function initBackend() {
   return sb;
 }
 
+// Zolang je voortgang na het inloggen nog van de server komt, weet de app niet of je al begonnen bent.
+// Dan toont hij geen startscherm ("Hoe ver ben je al?"), maar wacht hij even.
+let laden = false;
+export const isLaden = () => laden;
+
 // Bij inloggen: lokale gastvoortgang + opgeslagen accountvoortgang + server samenvoegen.
 async function adoptUser(id) {
+  laden = true;
+  try { await adoptUser_(id); } finally { laden = false; emit(); }
+}
+async function adoptUser_(id) {
   // Wat je als gast deed (deze tab) en oude voortgang van vóór de accounts (deze browser) neem je mee.
   const lees = (opsl, k) => { try { return JSON.parse(opsl.getItem(k) || 'null'); } catch { return null; } };
   const gasten = [lees(sessionStorage, key('gast')), lees(localStorage, key('local'))].filter((g) => g && (Object.keys(g.cards || {}).length || g.profile?.onboarded));
   sessionStorage.removeItem(GAST);
-  loadLocal(id);
+  loadLocal(id, { stil: true });
   let merged = state;
   for (const g of gasten) merged = merge(merged, g);
   if (gasten.length) { sessionStorage.removeItem(key('gast')); localStorage.removeItem(key('local')); }
@@ -210,11 +219,12 @@ async function adoptUser(id) {
     if (data?.data) merged = merge(merged, data.data);
     state = upgrade(merged);
     saveLocal();
+    laden = false;
     emit();
     await pushNow();
   } catch (e) {
     console.warn(e);
-    state = upgrade(merged); saveLocal(); emit();
+    state = upgrade(merged); saveLocal(); laden = false; emit();
     setSync('fout', 'Synchroniseren lukt nu niet. Je voortgang staat veilig in deze browser en wordt later verstuurd.');
   }
 }

@@ -1,5 +1,5 @@
 // Opstarten, navigatie, kopbalk en ongedaan maken.
-import { initBackend, get, subscribe, onSync, getSyncStatus, undo, canUndo, peekUndo, hasBackend, getSession, isGast } from './store.js';
+import { initBackend, get, subscribe, onSync, getSyncStatus, undo, canUndo, peekUndo, hasBackend, getSession, isGast, isLaden } from './store.js';
 import { nextNewItems, item, zetGeluid, buildSession } from './engine.js';
 import { sfx, ttsSupported, hasJapaneseVoice } from './audio.js';
 zetGeluid(() => ttsSupported() && hasJapaneseVoice());
@@ -30,6 +30,8 @@ const routes = {
   praten: renderPraten,
   voortgang: renderVoortgang,
   methode: renderMethode,
+  // Even wachten op je voortgang uit je account (direct na het inloggen).
+  laden: (el) => el.append(Object.assign(document.createElement('p'), { className: 'laden-melding', textContent: 'Je voortgang wordt opgehaald…', role: 'status' })),
 };
 
 export function go(path) { if (location.hash !== '#/' + path) location.hash = '#/' + path; else route(); }
@@ -43,6 +45,7 @@ function route() {
   let target = routes[name] ? name : 'vandaag';
   if (!heeftToegang()) { if (target !== 'methode' && target !== 'welkom') { history.replaceState(null, '', '#/welkom'); target = 'welkom'; } }
   else if (target === 'welkom' && (getSession() || !hasBackend())) target = 'vandaag';
+  else if (!s.profile.onboarded && isLaden() && !['instellingen', 'methode', 'welkom', 'start'].includes(target)) target = 'laden';
   else if (!s.profile.onboarded && !['instellingen', 'methode', 'welkom'].includes(target)) target = 'start';
   document.body.dataset.toegang = heeftToegang() ? (isGast() ? 'gast' : 'ja') : 'nee';
   renderGastBalk();
@@ -168,6 +171,8 @@ document.getElementById('gastbalk-knop')?.addEventListener('click', () => { sfx.
   subscribe(() => {
     // Wissel van account, samenvoegen na inloggen of gast worden: scherm verversen.
     const u = getSession()?.user?.id;
+    // Na het ophalen van je voortgang: van het wachtscherm naar waar je heen wilde (Vandaag, of het startscherm als je nog niet begonnen bent).
+    if (vorigeRoute === 'laden' && !isLaden()) { lastUser = u; lastGast = isGast(); route(); return; }
     if (u !== lastUser || isGast() !== lastGast) {
       const nuIngelogd = u && !lastUser;
       lastUser = u; lastGast = isGast();

@@ -1459,3 +1459,4 @@ body[data-toegang="nee"] .top { grid-template-columns: auto 1fr; }
 /* Verder blijft onderin beeld zolang de uitslag op het scherm staat: nooit eerst naar beneden scrollen. */
 .terugkoppeling .fb-verder { position: sticky; bottom: 0; z-index: 5; padding: 18px 0 12px; background: linear-gradient(to bottom, transparent, var(--zacht-goed) 40%); }
 .terugkoppeling.fout .fb-verder { background: linear-gradient(to bottom, transparent, var(--zacht-fout) 40%); }
+.laden-melding { text-align: center; color: var(--grijs, #6b6b68); padding: 30vh 0; }
