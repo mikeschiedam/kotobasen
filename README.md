@@ -1,8 +1,8 @@
 # Kotobasen (ことば線)
 
-Een webapp om elke dag een stukje Japans te leren: kana, je eerste 315 woorden en de basis van de grammatica. De app past zich aan jou aan. Hij plant herhalingen op het moment dat je iets bijna vergeet (FSRS), houdt bij welke tekens je door elkaar haalt en laat die naast elkaar zien, en maakt vragen moeilijker naarmate je beter wordt.
+Een webapp om Japans te leren tot en met niveau JLPT N5: alle kana, 783 woorden, 104 kanji en 56 grammaticalessen, met trainers, teksten, luisteroefeningen, een AI-leraar en een proefexamen. De app past zich aan jou aan. Hij plant herhalingen op het moment dat je iets bijna vergeet (FSRS), houdt bij welke tekens je door elkaar haalt en laat die naast elkaar zien, en maakt vragen moeilijker naarmate je beter wordt.
 
-Het ontwerp volgt een Japans spoorwegnet: elk leerpad is een lijn, elke les een station, en een dag oefenen is een rit met een treinkaartje aan het eind. Versie 5 is rustig en modern: wit en grijs, zwarte tekst en één rood accent. De vier lijnkleuren zijn gedempt en zie je alleen nog als klein kenmerk. Lettertype Geist voor de tekst, Zen Kaku Gothic New voor gedrukt Japans en Klee One voor handschrift. Kana staan in een vak met hulplijnen, zoals op oefenpapier.
+Het ontwerp volgt een Japans spoorwegnet: elk leerpad is een lijn, elke les een station, en een dag oefenen is een rit met een treinkaartje aan het eind. Versie 5 is rustig en modern: wit en grijs, zwarte tekst en één rood accent. De vijf lijnkleuren zijn gedempt en zie je alleen nog als klein kenmerk. Lettertype Geist voor de tekst, Zen Kaku Gothic New voor gedrukt Japans en Klee One voor handschrift. Kana staan in een vak met hulplijnen, zoals op oefenpapier.
 
 **Beginnen.** De eerste pagina vertelt wat de app is en wat hij doet, met daarnaast inloggen of een account maken. Pas daarna kies je hoe ver je al bent (bij nul beginnen, "ik ken hiragana al" of een korte niveautoets). Je kunt ook eerst rondkijken zonder account: dan staat er bovenin steeds een balk dat je voortgang **niet bewaard** wordt (alles staat alleen in dat tabblad). Maak je daarna een account, dan neem je mee wat je als gast deed.
 
@@ -15,6 +15,24 @@ Het ontwerp volgt een Japans spoorwegnet: elk leerpad is een lijn, elke les een 
 5. **Stevig.** Weet je een station na weken nog, dan krijgt het de status Stevig.
 
 De ezelsbruggetjes bij hiragana en katakana volgen de beelden uit de boeken *Learn Hiragana* en *Learn Katakana* van Tofugu, in het Nederlands. Leunt een beeld op een Engels woord, dan staat dat woord erbij (bv. key → ki). Ook de streepjes en het rondje (か→が, は→ぱ) hebben er een.
+
+**Kanji.** Vanaf ongeveer 40 woorden gaat de kanji-lijn open. Je leert een kanji altijd via woorden die je al kent: wat hij betekent, hoe je hem in zo'n woord leest, en de streekvolgorde. Zelf uit je hoofd schrijven komt terug bij het herhalen.
+
+**Oefenen.** Naast de dagelijkse rit is er de pagina Oefenen:
+
+| Onderdeel | Wat je doet |
+|---|---|
+| Les van een leraar (AI) | Acht opdrachten over één grammaticales. De leraar reageert op wat je typt of zegt, geeft eerst een hint en dan pas het antwoord, en beantwoordt je vragen. |
+| Gesprek voeren (AI) | Tien situaties met doelen (bestellen, de weg vragen, bij de dokter). Na afloop zie je welke doelen lukten en welke zinnen je kunt meenemen. |
+| Zelf zinnen maken (AI) | Van Nederlands naar Japans. Klopt je zin met het voorbeeld, dan weet de app dat zelf; is hij anders, dan kijkt de AI of hij ook goed is. |
+| Dagboek (AI) | Schrijf een paar zinnen en krijg ze verbeterd terug, met uitleg per punt. Je stukjes blijven bewaard. |
+| Vervoegen, Getallen en tijd, Partikels, Zinnen bouwen, Nazeggen | Korte reeksen van acht of tien, met steeds nieuwe vragen. |
+| Teksten | Zestien teksten van makkelijk naar examenniveau, met vragen. Tik op een zin voor de vertaling. |
+| Luisteren | Gesprekken met twee stemmen, in de vier vormen van het examen. Heeft een Japanse stem nodig (stap 6 of de stem van je apparaat). |
+| Eigen verhaal (AI) | Een verhaal met woorden die jij kent. |
+| Proefexamen N5 | Kort (ongeveer een half uur) of volledig, met klok en een geschatte uitslag per onderdeel. |
+
+Alleen het proefexamen werkt met antwoordkeuzes, omdat het echte examen dat ook doet. Op Voortgang zie je hoe ver je bent op weg naar N5 en wanneer je in jouw tempo alle stof gehad hebt.
 
 **Schrijven.** Je schrijft een kana met je vinger of muis in een vak met hulplijnen. De app koppelt elke streek die jij schreef aan de echte streek die er het meest op lijkt, los van hoe groot je schrijft. De vorm mag een beetje afwijken (dan krijg je een tip, bijvoorbeeld "streek 2 is te kort"), maar het aantal streken, de volgorde en de richting moeten kloppen. Daarna zie je **naast elkaar** wat jij schreef (jouw streken in groen, geel of rood, met jouw nummers) en hoe het moet (een animatie die je opnieuw kunt afspelen), met per fout een zin uitleg: welke streek mist, welke de verkeerde kant op ging, welke te hoog of te ver naar links staat, en of je de volgorde omdraaide. Met "Opnieuw oefenen tot het lukt" schrijf je het teken zo vaak als je wilt, met het voorbeeld ernaast (en desgewenst licht in het vak om na te tekenen); dat telt niet mee voor je herhalingen. Ook bij de uitleg van een nieuw teken kun je meteen "Zelf proberen". Vind je een antwoord toch goed, dan kies je "Toch goed rekenen". Het voorbeeld is overal hetzelfde strakke teken uit het lettertype (Zen Kaku Gothic New) als het grote teken in de les; de animatie laat dat teken streek voor streek verschijnen (de streek die nu ontstaat is rood, daarna zwart). Een verkeerde streek haal je weg met "Streek terug" of Ctrl+Z (Cmd+Z). Na "Klaar" verdwijnt het tekenvak, zodat de uitslag meteen in beeld staat, en blijft "Verder" onderin het scherm staan. De streekdata (volgorde, nummers en nakijken) komen van KanjiVG.
 
@@ -30,15 +48,15 @@ Het bord met de volgende halte bovenin is een knop: tik erop en je rijdt meteen 
 - Geen build-stap: gewone HTML, CSS en JavaScript.
 - Werkt meteen in je browser. Zonder Supabase staat je voortgang in die browser; met Supabase heb je een account nodig om hem te bewaren (rondkijken zonder account kan, maar dan wordt niets bewaard).
 - Met Supabase (gratis) kun je inloggen en op meerdere apparaten leren.
-- Met een Claude API-sleutel krijg je AI-hulp: een gesprekspartner om mee te praten (Praten), voorbeeldzinnen, uitleg bij fouten, ezelsbruggetjes en leesverhalen op jouw niveau.
+- Met een Claude API-sleutel krijg je AI-hulp: een leraar, een gesprekspartner, nakijken van je eigen zinnen en dagboek, voorbeeldzinnen, uitleg bij fouten, ezelsbruggetjes en leesverhalen op jouw niveau.
 
-Waarom de app zo werkt, lees je in [ONDERZOEK.md](ONDERZOEK.md).
+Waarom de app zo werkt, lees je in [ONDERZOEK.md](ONDERZOEK.md). Wat er nog op de lijst staat, lees je in [ROUTEKAART.md](ROUTEKAART.md).
 
 ---
 
 ## Zo zet je hem online (stap voor stap)
 
-Je hebt drie gratis accounts nodig: **GitHub**, **Cloudflare** en **Supabase**. Voor de AI-hulp ook een account bij **Anthropic** (betaald per gebruik, met Haiku kost het heel weinig).
+Je hebt drie gratis accounts nodig: **GitHub**, **Cloudflare** en **Supabase**. Voor de AI-hulp ook een account bij **Anthropic** (betaald per gebruik, zie stap 5 voor de kosten).
 
 Reken op een half uur als je dit voor het eerst doet.
 
@@ -100,7 +118,9 @@ Nu kun je op de welkomstpagina (of bij **Instellingen**) een account maken. Je k
 
 De app roept Claude aan via een klein stukje servercode (`src/worker.js` en `src/claude.js`). De API-sleutel staat alleen bij Cloudflare, nooit in de code van de website.
 
-1. Maak een API-sleutel op [console.anthropic.com](https://console.anthropic.com) onder **API Keys**. Zet daar ook meteen een maandlimiet bij **Limits**, bijvoorbeeld 5 dollar.
+1. Maak een API-sleutel op [console.anthropic.com](https://console.anthropic.com) onder **API Keys**. Zet daar ook meteen een maandlimiet bij **Limits**, bijvoorbeeld 10 dollar.
+
+   Let op: dit is een ander tegoed dan een abonnement of gebruikstegoed op claude.ai. De app gebruikt alleen tegoed van console.anthropic.com.
 2. Open in Cloudflare je project onder **Workers & Pages**, ga naar **Settings → Variables and Secrets** en klik **Add**:
    - Type **Secret**, naam `ANTHROPIC_API_KEY`, waarde: je sleutel.
 3. Voeg nog twee variabelen toe (type **Text**), met dezelfde waarden als in `js/config.js`:
@@ -110,9 +130,18 @@ De app roept Claude aan via een klein stukje servercode (`src/worker.js` en `src
    Dan mag alleen iemand die in jouw app is ingelogd de AI-hulp gebruiken. Laat je deze twee weg, dan kan iedereen die je site-adres kent de AI-hulp aanroepen op jouw kosten. Doe het dus wel.
 4. Variabelen die je in het dashboard toevoegt, gelden direct. Hoef je dus niets opnieuw te deployen.
 
-Testen: open in de app het tabblad **Praten**, kies een situatie en kijk of de gesprekspartner een eerste zin stuurt.
+Testen: open in de app **Oefenen → Gesprek voeren**, kies een situatie en kijk of de gesprekspartner een eerste zin stuurt.
 
-De app gebruikt het model Claude Haiku 5.5, het goedkoopste model. Een voorbeeldzin of uitleg kost een fractie van een cent.
+De app gebruikt twee modellen:
+
+| Waarvoor | Model | Kosten (schatting) |
+|---|---|---|
+| Gesprek, zin nakijken, voorbeeldzin, uitleg, ezelsbrug, verhaal | Claude Haiku 5.5 | een fractie van een cent per keer |
+| Les van een leraar, dagboek | Claude Opus 5.6 | een hele les ongeveer 10 tot 20 cent, een dagboekstukje 2 tot 5 cent |
+
+De bedragen zijn berekend uit de prijslijst, niet gemeten. Kijk na een week op console.anthropic.com wat je echt gebruikt.
+
+Wil je de les en het dagboek met een ander model, zet dan Text `AI_LES_MODEL` in Cloudflare, bijvoorbeeld `claude-haiku-5-5` (veel goedkoper, minder precieze uitleg). Het sterke model werkt alleen als je organisatie bij Anthropic de gewone bewaartermijn van 30 dagen heeft; dat is de standaard.
 
 ### Stap 6. Zet een natuurlijke Japanse stem aan (aanrader)
 
@@ -123,11 +152,11 @@ Kies **één** dienst (maak daar een account, vaak met een gratis hoeveelheid pe
 **Optie A. Azure AI Speech (stem Nanami)**
 1. Maak in de Azure-portal een resource **Speech** en kopieer de sleutel en de regio (bijvoorbeeld `westeurope`).
 2. Voeg toe: Secret `AZURE_TTS_KEY` (de sleutel) en Text `AZURE_TTS_REGION` (de regio).
-3. Wil je een andere stem, zet dan Text `AZURE_TTS_VOICE`, bijvoorbeeld `ja-JP-KeitaNeural` (man).
+3. Wil je een andere stem, zet dan Text `AZURE_TTS_VOICE`, bijvoorbeeld `ja-JP-AoiNeural`. De tweede spreker in luistergesprekken is `AZURE_TTS_VOICE_2` (standaard `ja-JP-KeitaNeural`, een man).
 
 **Optie B. Google Cloud Text-to-Speech**
 1. Zet in Google Cloud de API **Cloud Text-to-Speech** aan en maak een API-sleutel (beperk hem tot alleen die API).
-2. Voeg toe: Secret `GOOGLE_TTS_KEY`. Optioneel Text `GOOGLE_TTS_VOICE` (standaard `ja-JP-Neural2-B`).
+2. Voeg toe: Secret `GOOGLE_TTS_KEY`. Optioneel Text `GOOGLE_TTS_VOICE` (standaard `ja-JP-Neural2-B`) en `GOOGLE_TTS_VOICE_2` voor de tweede spreker (standaard `ja-JP-Neural2-C`).
 
 Zijn beide ingesteld, dan wint Azure. Wil je Google toch, zet dan Text `TTS_PROVIDER` op `google`.
 
@@ -155,17 +184,20 @@ npx wrangler deploy
 | `public/index.html` | De pagina zelf |
 | `public/css/style.css` | Alle vormgeving |
 | `public/js/config.js` | Jouw Supabase-gegevens |
-| `public/js/data/` | Kana met ezelsbruggetjes, woordenlijst, grammaticalessen |
+| `public/js/data/` | Alle lesstof: kana, woorden, kanji, grammatica, teksten en luistergesprekken |
+| `public/js/reeks.js`, `trainers.js`, `vervoegen.js`, `getallen.js` | De reeksen bij Oefenen en de regels voor vervoegen en getallen |
+| `public/js/examen.js`, `n5.js` | Het proefexamen samenstellen en nakijken, en de N5-meter |
+| `public/js/niveau.js` | Wat de AI over je niveau te horen krijgt (geen naam of e-mail) |
 | `public/js/srs.js` | Het herhaalschema (FSRS-6) |
 | `public/js/engine.js` | Het adaptieve deel: niveau, moeilijkheid, wat er vandaag komt |
 | `public/js/store.js` | Opslaan in de browser en synchroniseren met Supabase, ongedaan maken |
 | `public/js/audio.js` | Geluidseffecten (zelf gemaakt met Web Audio), voorlezen (serverstem met terugval op de browser) en spraakherkenning |
-| `public/js/views/` | De schermen (Vandaag, Lijnen, Praten, Voortgang, Instellingen, de rit) |
+| `public/js/views/` | De schermen (Vandaag, Lijnen, Oefenen en wat daaronder valt, Voortgang, Instellingen, de rit) |
 | `public/js/tips.js` | Korte tips die één keer verschijnen, op de plek waar je ze nodig hebt |
 | `public/js/schrijven.js` | Tekenvak, streekvolgorde als animatie en het nakijken van geschreven kana |
 | `public/js/ezelbeeld.js` | De tekeningen bij de ezelsbruggetjes |
 | `public/js/data/streken.js` | Streken van alle kana (uit KanjiVG) |
-| `tests/` | Automatische rooktest in een echte browser (Playwright) |
+| `tests/` | Controle van de lesstof, van de AI-taken en een test in een echte browser (Playwright) |
 | `src/worker.js`, `src/claude.js`, `src/tts.js` | Servercode voor de AI-hulp en de natuurlijke stem |
 | `wrangler.jsonc` | Instellingen voor Cloudflare |
 | `supabase/schema.sql` | De databasetabel met beveiliging |
@@ -177,6 +209,8 @@ Een rooktest klikt de app door op een telefoon en een laptop: alle pagina's, een
 ```bash
 cd tests && npm install && npx playwright install chromium && npm test
 ```
+
+Los te draaien, zonder browser: `node tests/inhoud.mjs` controleert alle lesstof (leeshulp, vervoegingen, antwoorden, teksten) en `node tests/ai.mjs` controleert de AI-taken met een nagebootste API. De browsertest kan ook in delen, bijvoorbeeld `node tests/rook.cjs telefoon nieuw`; de delen zijn `basis`, `nieuw`, `ai` en `accounts`. De AI-antwoorden in de tests zijn nagebootst: hoe goed de echte antwoorden zijn, zie je alleen door de app te gebruiken.
 
 ## Goed om te weten
 
@@ -190,7 +224,7 @@ cd tests && npm install && npx playwright install chromium && npm test
 - [supabase-js](https://github.com/supabase/supabase-js) (MIT) staat in `public/js/vendor/supabase.js`.
 - De FSRS-formules en standaardgewichten komen uit [ts-fsrs](https://github.com/open-spaced-repetition/ts-fsrs) (MIT).
 - Lettertypen via Google Fonts (SIL Open Font License): Geist, Zen Kaku Gothic New en Klee One.
-- De streken van de kana komen uit [KanjiVG](https://kanjivg.tagaini.net) van Ulrich Apel (CC BY-SA 3.0), in `public/js/data/streken.js`. Wie dat bestand verandert, deelt het onder dezelfde licentie.
+- De streken van de kana en kanji komen uit [KanjiVG](https://kanjivg.tagaini.net) van Ulrich Apel (CC BY-SA 3.0), in `public/js/data/streken.js` en `public/js/data/kanjistreken.js`. Wie die bestanden verandert, deelt ze onder dezelfde licentie.
 - Het logo (`public/assets/logo.svg`, `logo-wit.svg` voor donkere achtergronden en `icon.svg`) is voor deze app gemaakt. De letters zijn omgezet naar vormen uit Luckiest Guy en IPA Gothic (IPA Font License).
 - Luckiest Guy (Astigmatic, Apache License 2.0) zit alleen nog als omgezette vormen in het logo.
 - Geluiden, iconen, tekeningen bij de ezelsbruggetjes en lesteksten zijn voor deze app gemaakt.

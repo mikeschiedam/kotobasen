@@ -83,7 +83,8 @@ Om een tekst zonder hulp te kunnen volgen moet je ongeveer 95 tot 98% van de woo
 **Wat de app doet.**
 - Bij elk woord en elke voorbeeldzin kun je Japanse spraak horen, en sommige vragen zijn alleen te luisteren.
 - Zodra je ongeveer 30 woorden kent, kun je een leesverhaal laten maken dat vooral woorden gebruikt die jij kent, plus hooguit twee nieuwe. De vertaling staat er verborgen bij.
-- Bij **Praten** voer je gesprekken in het Japans met een AI-gesprekspartner (café, station, kennismaken, vrij). Die praat op jouw niveau, met woorden en grammatica die je al hebt geleerd, en geeft na elke beurt korte, vriendelijke feedback op wat je schreef. Dat is de output-hypothese in de praktijk: zelf moeten formuleren laat je opmerken wat je nog niet kunt. Fouten maken is hier zonder risico.
+- Onder **Oefenen** staan zestien teksten met vragen en 56 luisteropgaven die geen AI nodig hebben.
+- Bij **Gesprek voeren** praat je in het Japans met een AI-gesprekspartner in tien situaties, elk met een paar doelen. Die praat op jouw niveau, met woorden en grammatica die je al hebt geleerd, en geeft na elke beurt korte, vriendelijke feedback op wat je schreef. Dat is de output-hypothese in de praktijk: zelf moeten formuleren laat je opmerken wat je nog niet kunt. Fouten maken is hier zonder risico.
 - Uitspreekoefeningen met de microfoon kun je aanzetten, voor woorden die je al goed kent.
 - De app zegt er eerlijk bij dat luisteren naar en lezen van echt Japans het belangrijkste is, en dat de app je daar sneller klaar voor maakt.
 
@@ -98,12 +99,26 @@ Om een tekst zonder hulp te kunnen volgen moet je ongeveer 95 tot 98% van de woo
 
 ---
 
+## 8. Wat je nodig hebt voor JLPT N5
+
+**Wat we weten.** Het examen heeft drie delen: woorden en kanji (20 minuten), grammatica en lezen (40 minuten) en luisteren (30 minuten). Je slaagt met 80 van de 180 punten, en daarbinnen minstens 38 van 120 voor taal en lezen samen en minstens 19 van 60 voor luisteren. Wie nooit luistert, kan dus zakken met een volle woordenschat. Alles is meerkeuze; spreken en schrijven worden niet getoetst.
+
+Sinds 2010 bestaat er geen officiële lijst meer. Gangbare schattingen voor N5 zijn ongeveer 800 woorden, ongeveer 100 kanji en rond de 50 tot 80 grammaticapunten.
+
+**Wat de app doet.**
+- De lijnen dekken die schattingen: 783 woorden, 104 kanji en 56 grammaticalessen.
+- De N5-meter telt niet wat je ooit zag, maar wat je nu waarschijnlijk nog weet. Lezen en luisteren tellen pas mee als je het doet.
+- Het proefexamen heeft dezelfde drie delen en vraagvormen. Het aantal vragen per vorm is gekozen naar hoe het examen bekendstaat en is niet bij de bron nagekeken.
+- De uitslag is een schatting: het echte examen gebruikt een eigen puntenschaal.
+- Spreken en schrijven staan niet op het examen, maar zitten er wel in: zelf iets formuleren laat zien wat je nog niet kunt (zie 6).
+
+---
+
 ## Wat deze versie (nog) niet doet
 
-- **Kanji** als eigen leerlijn. Woorden worden wel met kanji en leeshulp (furigana) getoond.
-- **Een tracker voor onderdompeling** (uren luisteren en lezen bijhouden). Die stond in de keuze, maar is niet in deze eerste versie gekozen.
 - **Toonhoogte-accent** apart trainen. Je hoort het wel in de spraak, maar het accent wordt niet getoond of getoetst.
-- **Schrijven met de hand** oefenen en controleren.
+- **Een tracker voor onderdompeling** (uren luisteren en lezen buiten de app).
+- De rest van de plannen staat in [ROUTEKAART.md](ROUTEKAART.md).
 
 ## Bronnen
 
