@@ -5,7 +5,7 @@ import { bekendeStof } from '../niveau.js';
 import { bewaarOefening } from '../reeks.js';
 import { antwoordVeld } from '../antwoordveld.js';
 import { terugLink } from './oefenen.js';
-import { h, knop, rubyHTML, plainJP, readingJP, rondLuister, toast } from '../ui.js';
+import { h, knop, rubyHTML, plainJP, readingJP, rondLuister, toast, vul } from '../ui.js';
 import { sfx, speak, ttsSupported } from '../audio.js';
 import { askAI } from '../ai.js';
 
@@ -69,8 +69,8 @@ function toonGesprek(root) {
         onclick: () => { sfx.tap(); invoer.zet(plainJP(x.jp)); },
       }, h('span', { html: rubyHTML(x.jp) }), h('small', {}, x.nl))))));
     }
-    const bodem = lijst.lastElementChild;
-    bodem?.scrollIntoView({ block: 'nearest' });
+    // Je ziet het laatste bericht én het invoerveld.
+    invoer.el.scrollIntoView({ block: 'end' });
   }
 
   function bericht(b, i) {
@@ -135,7 +135,7 @@ function toonGesprek(root) {
       bewaarOefening({ s: 'praten', v: situatie.id, n, ok, ms: Date.now() - gesprek.start });
       gesprek.verslag = r;
       sfx.vertrek();
-      if (root.isConnected) toonVerslag(root);
+      if (lijst.isConnected) toonVerslag(root);
     } catch (e) {
       status.replaceChildren(h('div', { class: 'melding fout' }, e.message, ' ', knop('Opnieuw proberen', afronden, 'klein')));
       bezig = false; invoer.bezig(false); klaarKnop.disabled = false;
@@ -153,8 +153,7 @@ function toonGesprek(root) {
   }
 
   const vertaalAan = h('input', { type: 'checkbox', id: 'vertaalaan', onchange: (e) => { vertalingAan = e.target.checked; teken(); } });
-  root.replaceChildren(
-    h('div', { class: 'praten-kop' },
+  vul(root, h('div', { class: 'praten-kop' },
       h('div', {}, h('h1', {}, situatie.titel), h('p', { class: 'klein-tekst zacht' }, stof.aantal < 20 ? 'Je kent nog weinig woorden. Dat geeft niet: de gesprekspartner houdt het heel simpel.' : `Op jouw niveau, met woorden die je kent (${stof.aantal}).`)),
       h('div', { class: 'rij' },
         knop('Laatste beurt over', terugdraaien, 'klein'),

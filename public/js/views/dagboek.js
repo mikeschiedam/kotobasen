@@ -1,6 +1,6 @@
 // Dagboek: een paar zinnen in het Japans schrijven en ze verbeterd terugkrijgen. Je stukjes blijven bewaard in je account.
 import { get, update } from '../store.js';
-import { h, knop, rubyHTML, readingJP, rondLuister } from '../ui.js';
+import { h, knop, rubyHTML, readingJP, rondLuister, voegToe } from '../ui.js';
 import { sfx, speak, ttsSupported } from '../audio.js';
 import { askAI } from '../ai.js';
 import { bekendeStof } from '../niveau.js';
@@ -43,7 +43,7 @@ export function renderDagboek(root) {
     invoer.bezig(false);
   }
 
-  root.append(terugLink(), h('h1', { class: 'pagina-kop' }, 'Dagboek'),
+  voegToe(root, terugLink(), h('h1', { class: 'pagina-kop' }, 'Dagboek'),
     h('section', { class: 'bord dagboek-bord' }, h('p', {}, idee, ' ', h('button', { type: 'button', class: 'tekst-knop', onclick: () => { nr = (nr + 1) % VRAGEN.length; idee.textContent = VRAGEN[nr]; } }, 'Iets anders')),
       h('p', { class: 'klein-tekst zacht' }, 'Twee of drie zinnen is genoeg.'), invoer.el, status, uit),
     stukjes.length ? h('section', { class: 'bord dagboek-bord' }, h('h2', {}, 'Eerder geschreven'), stukjes.slice(0, 20).map((x) => h('details', { class: 'dagboek-oud' }, h('summary', {}, h('span', { class: 'zacht klein-tekst' }, new Date(x.t).toLocaleDateString('nl-NL', { day: 'numeric', month: 'short' })), ' ', h('span', { class: 'jp', lang: 'ja' }, x.tekst.slice(0, 40) + (x.tekst.length > 40 ? '…' : ''))), zinnen((x.beter || []).map(([jp, nl]) => ({ jp, nl })))))) : null);

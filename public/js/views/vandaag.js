@@ -55,7 +55,7 @@ export function renderVandaag(root) {
   const waar = h('section', { class: 'bord waar-bord' },
     h('h2', {}, 'Waar je bent'),
     h('div', { class: 'niveau-label' }, lv.label),
-    h('a', { class: 'n5-kort', href: '#/voortgang' }, h('span', {}, 'Op weg naar N5'), h('b', {}, Math.round(n5Stand(s).totaal * 100) + '%')),
+    h('a', { class: 'n5-kort', href: '#/voortgang' }, h('span', {}, 'Klaar voor N5'), h('b', {}, Math.round(n5Stand(s).totaal * 100) + '%')),
     h('ul', { class: 'waar-lijst' }, LINES.map((l) => waarRegel(l, s))));
 
   const st = streak(s);

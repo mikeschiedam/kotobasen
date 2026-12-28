@@ -293,7 +293,7 @@ a.bord:hover { transform: translate(-2px, -2px) rotate(-.5deg); box-shadow: var(
 .betekenis-groot { font-family: var(--f-fun); font-size: var(--t-xl); letter-spacing: .03em; }
 .zin-groot { font-family: var(--f-jp); font-size: clamp(1.4rem, 4.5vw, 2rem); line-height: 2.1; }
 .zin-groot rt { font-size: .45em; color: var(--inkt-2); }
-.gat { display: inline-block; min-width: 2.2em; border-bottom: var(--rand); margin: 0 .15em; text-align: center; }
+.gat { display: inline-block; min-width: 2.2em; border-bottom: 2px solid var(--grijs); margin: 0 .15em; text-align: center; }
 .gat.gevuld { border-bottom-color: var(--lijn); color: var(--lijn); }
 body.furi-nooit rt { visibility: hidden; }
 body.furi-hover ruby:not(:hover) rt { visibility: hidden; }

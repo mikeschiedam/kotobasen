@@ -1,10 +1,12 @@
 // Rooktest voor Kotobasen: start een kleine webserver op public/ en klikt de belangrijkste dingen door
 // op een telefoon en een laptop. Faalt (exit 1) bij een JavaScript-fout of als iets niet werkt zoals verwacht.
 // Draaien: cd tests && npm install && npx playwright install chromium && npm test
+// Een deel ervan: node rook.cjs telefoon nieuw   (toestellen: telefoon, laptop; delen: basis, nieuw, ai, accounts)
 const http = require('http');
 const fs = require('fs');
 const path = require('path');
 const { chromium, devices } = require('playwright');
+const { nepAi } = require('./nep-ai.cjs');
 
 const ROOT = path.join(__dirname, '..', 'public');
 const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml', '.png': 'image/png', '.json': 'application/json', '.webmanifest': 'application/manifest+json' };
@@ -14,6 +16,8 @@ const server = http.createServer((req, res) => {
   res.writeHead(200, { 'content-type': TYPES[path.extname(p)] || 'application/octet-stream' });
   fs.createReadStream(p).pipe(res);
 });
+
+const STILTE = (() => { const n = 400, b = Buffer.alloc(44 + n * 2); b.write('RIFF', 0); b.writeUInt32LE(36 + n * 2, 4); b.write('WAVEfmt ', 8); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22); b.writeUInt32LE(8000, 24); b.writeUInt32LE(16000, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34); b.write('data', 36); b.writeUInt32LE(n * 2, 40); return b; })();
 
 const fouten = [];
 const ok = (voorwaarde, wat) => { console.log(`${voorwaarde ? '  ok ' : '  FOUT'}  ${wat}`); if (!voorwaarde) fouten.push(wat); };
@@ -31,6 +35,9 @@ async function nieuweTab(browser, toestel, basis) {
   const ctx = await browser.newContext(toestel === 'telefoon' ? { ...devices['iPhone 12'] } : { viewport: { width: 1366, height: 900 } });
   await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => r.abort());
   await ctx.addInitScript(begin);
+  const ai = await nepAi(ctx, { stuk: (b) => b.task === 'nakijk' && /ばか/.test(b.given) });
+  // De natuurlijke stem, met een stilte van een twintigste seconde.
+  await ctx.route('**/api/tts**', (r) => (r.request().url().includes('ping') ? r.fulfill({ json: { ok: true } }) : r.fulfill({ contentType: 'audio/wav', body: STILTE })));
   await ctx.addInitScript(nepSupabase);
   const p = await ctx.newPage();
   p.setDefaultTimeout(5000);
@@ -38,7 +45,7 @@ async function nieuweTab(browser, toestel, basis) {
   p.on('pageerror', (e) => js.push(e.message));
   await p.goto(basis + '/#/vandaag');
   await p.waitForSelector('main .knop.hoofd');
-  return { ctx, p, js };
+  return { ctx, p, js, ai };
 }
 
 const startRit = (p, steps) => p.evaluate(async (steps) => {
@@ -47,7 +54,7 @@ const startRit = (p, steps) => p.evaluate(async (steps) => {
 }, steps);
 
 async function paginas(p, js, toestel) {
-  for (const r of ['vandaag', 'lijnen', 'voortgang', 'instellingen', 'lastig', 'praten']) {
+  for (const r of ['vandaag', 'lijnen', 'lijnen/kanji', 'voortgang', 'instellingen', 'lastig', 'oefenen', 'praten', 'lezen', 'teksten', 'luisteren', 'examen', 'leraar', 'dagboek']) {
     await p.goto(p.url().split('#')[0] + '#/' + r);
     await p.waitForTimeout(300);
     ok((await p.locator('main h1, main h2').count()) > 0, `${toestel}: pagina ${r} heeft een kop`);
@@ -263,27 +270,250 @@ async function accounts(browser, basis, toestel) {
   await ctx2.close();
 }
 
+// Iemand die al een tijd bezig is: alle kana, 260 woorden, 30 kanji en 20 lessen.
+const gevorderd = (p) => p.evaluate(async () => {
+  const [m, e, srs] = await Promise.all(['store', 'engine', 'srs'].map((x) => import(`/js/${x}.js`)));
+  const nu = Date.now();
+  const ids = [...Object.keys(e.KANA_BY_ID), ...Object.keys(e.VOCAB_BY_ID).slice(0, 260), ...Object.keys(e.KANJI_BY_ID).slice(0, 30), ...Object.keys(e.GRAMMAR_BY_ID).slice(0, 20).map((g) => 'g:' + g)];
+  m.update((s) => { ids.forEach((id, i) => { let c = srs.newCard(); for (let k = 0; k < 4; k++) c = srs.review(c, 3, nu - 864e5 * (20 - k * 5)); s.cards[id] = { ...c, due: nu + 864e5 * (i % 9 ? 5 : -1) }; }); });
+});
+const naarPagina = async (p, hash) => { await p.evaluate(async (x) => (await import('/js/ui.js')).naar(x), hash); await p.waitForTimeout(250); };
+const knop = (p, naam) => p.locator('main').getByRole('button', { name: naam, exact: true });
+const oefeningen = (p) => p.evaluate(async () => (await import('/js/store.js')).get().oefen || []);
+// Op de telefoon hoort een oefening in één scherm te passen.
+const past = async (p, toestel, wat) => { if (toestel === 'telefoon') ok(await p.evaluate(() => document.documentElement.scrollHeight <= innerHeight + 2), `${toestel}: ${wat} past op het scherm zonder scrollen`); };
+
+// Een hele reeks aflopen met opzettelijk foute antwoorden en zelf beoordelen.
+async function loopReeks(p, max = 60) {
+  for (let n = 0; n < max; n++) {
+    if (await p.locator('.einde, .uitslag').count()) return n;
+    const verder = p.locator('.terugkoppeling .fb-verder .knop.hoofd');
+    if (await verder.count()) await verder.click();
+    else if (await knop(p, 'Weet ik niet').count()) await knop(p, 'Weet ik niet').click();
+    else if (await p.locator('.oordeel-knop.is-ja').count()) { await p.locator('.oordeel-knop.is-ja').click(); await p.waitForTimeout(380); }
+    else await p.locator('.bedenk-blok .knop.hoofd').first().click();
+    await p.waitForTimeout(60);
+  }
+  return max;
+}
+
+async function kanji(p, toestel) {
+  await startRit(p, [{ kind: 'intro', id: 'j:一' }]);
+  await p.waitForSelector('.rit-vak');
+  ok(/一/.test(await p.locator('.rit-vak').innerText()), `${toestel}: een nieuwe kanji wordt voorgesteld`);
+  const ids = await p.evaluate(async () => { const e = await import('/js/engine.js'); return e.leertrap(Object.keys(e.KANJI_BY_ID)[0], { ttsOk: true, meerkeuze: false }); });
+  for (const fmt of ids) {
+    await startRit(p, [{ kind: 'ex', id: 'j:一', forceFmt: fmt }]);
+    await p.waitForTimeout(250);
+    ok(await p.locator('.rit-vak .kaart, .rit-vak .bord').count() > 0, `${toestel}: kanji-oefening ${fmt} opent`);
+    await past(p, toestel, `kanji-oefening ${fmt}`);
+  }
+}
+
+async function trainers(p, toestel) {
+  for (const soort of ['vervoegen', 'getallen', 'partikels', 'zinnen', 'nazeggen']) {
+    await naarPagina(p, 'train/' + soort);
+    if (await knop(p, 'Beginnen').count()) await knop(p, 'Beginnen').click();
+    await p.waitForSelector('.rit-scherm .kaart');
+    await past(p, toestel, `trainer ${soort}`);
+    const n = await loopReeks(p);
+    ok(n < 60 && (await oefeningen(p)).some((o) => o.s === soort), `${toestel}: trainer ${soort} loopt tot het eind en wordt bewaard`);
+  }
+}
+
+async function goedAntwoord(p, toestel) {
+  // Een goed antwoord typen in de trainer: de juiste vorm van een werkwoord telt.
+  await p.evaluate(async () => {
+    const [r, t] = await Promise.all([import('/js/reeks.js'), import('/js/trainers.js')]);
+    window.reeks = t.vervoegVragen(['ww-te'], 1);
+    r.startReeks(document.getElementById('view'), { titel: 'Proef', soort: 'proef', vragen: window.reeks });
+  });
+  await p.locator('.invoer').fill(await p.evaluate(() => window.reeks[0].goed[0]));
+  await p.keyboard.press('Enter');
+  await p.waitForSelector('.terugkoppeling');
+  ok(!(await p.locator('.terugkoppeling.fout').count()), `${toestel}: een goede vervoeging telt als goed`);
+}
+
+async function lezenEnLuisteren(p, toestel) {
+  await naarPagina(p, 'tekst/t1');
+  for (let i = 0; i < 10 && await knop(p, 'Toon antwoord').count(); i++) { await knop(p, 'Toon antwoord').click(); await knop(p, 'Ja').click(); }
+  ok((await oefeningen(p)).some((o) => o.s === 'lezen' && o.ok === o.n), `${toestel}: een tekst met vragen lezen wordt bewaard`);
+  await p.locator('.tekst-zin').first().click();
+  ok(await p.locator('.tekst-regels .vert').first().isVisible(), `${toestel}: tik op een zin geeft de vertaling`);
+  for (const soort of ['taak', 'punt', 'zeg', 'snel']) {
+    await naarPagina(p, 'luisteren/' + soort);
+    await p.waitForSelector('.bedenk-blok');
+    ok(await loopReeks(p) < 60, `${toestel}: luisteren (${soort}) loopt tot het eind`);
+  }
+}
+
+async function proefexamen(p, toestel) {
+  await naarPagina(p, 'examen');
+  await p.locator('main .kaartje').first().click();
+  for (let deel = 0; deel < 3; deel++) {
+    await knop(p, 'Begin').click();
+    for (let i = 0; i < 40; i++) {
+      await p.locator('.examen-keuzes .keuze').first().click();
+      if (!i && deel < 2) await past(p, toestel, `examenvraag in deel ${deel + 1}`);
+      const eind = await knop(p, 'Deel afronden').count();
+      await knop(p, eind ? 'Deel afronden' : 'Volgende').click();
+      if (eind) break;
+    }
+  }
+  await p.waitForSelector('.uitslag-balk');
+  const e = await p.evaluate(async () => (await import('/js/store.js')).get().examens?.at(-1));
+  ok(e && e.totaal >= 0 && e.totaal <= 180 && e.luister != null, `${toestel}: een kort proefexamen geeft een uitslag (${e?.totaal} van 180)`);
+  await knop(p, 'Klaar').click();
+  await p.waitForTimeout(200);
+  ok(await p.locator('.examen-lijst li').count() === 1, `${toestel}: het examen staat bij Eerder gemaakt`);
+  await naarPagina(p, 'voortgang');
+  ok(/Proefexamens: \d+ van 180/.test(await p.locator('.n5-bord').innerText()), `${toestel}: Voortgang toont de N5-meter met het examen`);
+}
+
+async function vandaagKlopt(p, toestel) {
+  await naarPagina(p, 'vandaag');
+  const t = await p.locator('main').innerText();
+  ok(/kanji/.test(t), `${toestel}: Vandaag telt ook kanji om te herhalen`);
+  ok(await p.locator('.daarna-bord li').count() <= 2 && await p.locator('.n5-kort').count() === 1, `${toestel}: Vandaag geeft hooguit twee tips en toont N5`);
+}
+
+// De AI-pagina's, met nagebootste antwoorden.
+async function leraar(p, toestel, ai) {
+  await naarPagina(p, 'leraar');
+  await knop(p, 'Begin de les').click();
+  await p.waitForSelector('.les-opdracht');
+  for (const antw of ['sushi wo tabemasu', 'sushi wo tabetai desu']) {
+    await p.locator('.praat-veld').fill(antw);
+    await p.keyboard.press('Enter');
+    await p.waitForFunction((n) => document.querySelectorAll('.bericht.ai').length > n, await p.locator('.bericht.ai').count() - 1 || 1);
+    await p.waitForTimeout(150);
+  }
+  ok(/すしをたべたいです/.test(await p.locator('.gesprek').innerText()), `${toestel}: romaji in de les wordt kana`);
+  ok(!(await p.locator('.praat-kana input').isChecked()), `${toestel}: vraagt de leraar om Nederlands, dan staat kana uit`);
+  await p.locator('.praat-veld').fill('Ik wil naar Japan gaan');
+  await p.keyboard.press('Enter');
+  await p.waitForSelector('text=Les klaar');
+  const o = (await oefeningen(p)).find((x) => x.s === 'les');
+  ok(o && o.n === 2 && o.ok === 1, `${toestel}: de les wordt bewaard; een herkansing telt niet als in één keer goed (${o?.ok} van ${o?.n})`);
+  const laatste = ai.filter((b) => b.task === 'les').at(-1);
+  ok(laatste.lesson.titel && laatste.known.length > 50 && laatste.history.length === 6, `${toestel}: de leraar krijgt de les, je woorden en het verloop mee`);
+  ok(!JSON.stringify(ai).includes('test@example.com'), `${toestel}: je e-mailadres gaat niet naar de AI`);
+}
+
+async function vertalen(p, toestel, ai) {
+  await p.evaluate(async () => {
+    const [r, t] = await Promise.all([import('/js/reeks.js'), import('/js/views/vertalen.js')]);
+    window.reeks = t.vertaalVragen(3);
+    r.startReeks(document.getElementById('view'), { titel: 'Proef', soort: 'vertalen', vragen: window.reeks });
+  });
+  await past(p, toestel, 'zelf zinnen maken');
+  const voor = ai.length;
+  await p.locator('.invoer').fill(await p.evaluate(() => window.reeks[0].spreek));
+  await p.keyboard.press('Enter');
+  await p.waitForSelector('.terugkoppeling');
+  ok(ai.length === voor && !(await p.locator('.terugkoppeling.fout').count()), `${toestel}: precies het voorbeeld is goed zonder AI`);
+  await p.locator('.fb-verder .knop.hoofd').click();
+  await p.locator('.invoer').fill('nihongo wo benkyou shimasu');
+  await p.keyboard.press('Enter');
+  await p.waitForSelector('.terugkoppeling');
+  ok(/Ook goed/.test(await p.locator('.terugkoppeling').innerText()), `${toestel}: een andere goede zin wordt door de AI goedgekeurd`);
+  await p.locator('.fb-verder .knop.hoofd').click();
+  await p.locator('.invoer').fill('baka');
+  await p.keyboard.press('Enter');
+  await p.waitForSelector('text=Klopt jouw zin ook?');
+  await knop(p, 'Nee').click();
+  await p.waitForSelector('.terugkoppeling.fout');
+  ok(true, `${toestel}: doet de AI het niet, dan oordeel je zelf met het voorbeeld erbij`);
+  // Wegklikken midden in een oefening: Enter mag de oude oefening niet terughalen.
+  await naarPagina(p, 'voortgang');
+  await p.keyboard.press('Enter');
+  await p.waitForTimeout(150);
+  ok(await p.locator('.rit-scherm').count() === 0, `${toestel}: Enter na het verlaten van een oefening doet niets`);
+}
+
+async function gesprek(p, toestel) {
+  await naarPagina(p, 'praten');
+  await p.getByRole('button', { name: /In het café/ }).click();
+  await p.waitForSelector('.bericht.ai');
+  for (let i = 1; i <= 3; i++) {
+    await p.locator('.praat-veld').fill('ko-hi- wo kudasai');
+    await p.keyboard.press('Enter');
+    await p.waitForFunction((n) => document.querySelectorAll('.bericht.ai').length > n, i);
+  }
+  ok(await p.locator('.praat-veld').evaluate((el) => { const r = el.getBoundingClientRect(); return r.top >= 0 && r.bottom <= innerHeight; }), `${toestel}: in een gesprek blijft het invoerveld in beeld`);
+  ok(!/null/.test(await p.locator('main').innerText()), `${toestel}: geen null in het gesprek`);
+  await knop(p, 'Klaar, kijk hoe het ging').click();
+  await p.waitForSelector('.doelen-af');
+  ok(await p.locator('.doelen-af .is-af').count() === 2, `${toestel}: na een gesprek zie je welke doelen lukten`);
+}
+
+async function dagboek(p, toestel) {
+  await naarPagina(p, 'dagboek');
+  await p.locator('.praat-veld').fill('kyou ha sushi wo tabemashita');
+  await knop(p, 'Laat verbeteren').click();
+  await p.waitForSelector('.verbetering');
+  ok(await p.locator('.punten li').count() === 1, `${toestel}: het dagboek geeft uitleg bij een verbetering`);
+  await naarPagina(p, 'oefenen'); await naarPagina(p, 'dagboek');
+  ok(await p.locator('.dagboek-oud').count() === 1, `${toestel}: je stukje blijft bewaard`);
+}
+
+// Wegklikken uit een rit: Enter mag hem op een andere pagina niet terughalen. En nergens staat een losse 'null'.
+async function wegklikken(p, toestel) {
+  await p.locator('main .vertrek .knop.hoofd').click();
+  await p.waitForSelector('.rit');
+  await naarPagina(p, 'voortgang');
+  await p.keyboard.press('Enter');
+  await p.waitForTimeout(150);
+  ok(await p.locator('.rit').count() === 0, `${toestel}: Enter na het verlaten van een rit doet niets`);
+  const fout = [];
+  for (const r of ['vandaag', 'lijnen', 'voortgang', 'oefenen', 'praten', 'lezen', 'teksten', 'tekst/t2', 'luisteren', 'luisteren/zeg', 'examen', 'leraar', 'dagboek', 'train/vervoegen', 'lastig', 'instellingen']) {
+    await naarPagina(p, r);
+    if (/\b(null|undefined|NaN)\b/.test(await p.locator('main').innerText())) fout.push(r);
+  }
+  ok(!fout.length, `${toestel}: nergens staat null of undefined op de pagina ${fout.join(', ')}`);
+}
+
+const DELEN = {
+  async basis(browser, basis, toestel) {
+    const { ctx, p, js } = await nieuweTab(browser, toestel, basis);
+    for (const test of [paginas, heleRit]) await test(p, js, toestel);
+    await proeven(p, js, toestel, basis, [bovenrand, ritBalk, leertrapVolgorde, schrijven]);
+    await ctx.close();
+  },
+  async nieuw(browser, basis, toestel) {
+    const { ctx, p, js } = await nieuweTab(browser, toestel, basis);
+    await gevorderd(p);
+    await proeven(p, js, toestel, basis, [wegklikken, vandaagKlopt, kanji, goedAntwoord, trainers, lezenEnLuisteren, proefexamen]);
+    await ctx.close();
+  },
+  async ai(browser, basis, toestel) {
+    const { ctx, p, js, ai } = await nieuweTab(browser, toestel, basis);
+    await gevorderd(p);
+    await proeven(p, js, toestel, basis, [leraar, vertalen, gesprek, dagboek], ai);
+    await ctx.close();
+  },
+  accounts,
+};
+async function proeven(p, js, toestel, basis, tests, extra) {
+  for (const test of tests) {
+    await naarPagina(p, 'vandaag'); await p.waitForSelector('main .vertrek .knop.hoofd');
+    try { await test(p, toestel, extra); } catch (e) { ok(false, `${toestel}: ${test.name} liep vast: ${e.message.split('\n')[0]}`); if (process.env.BEELD) await p.screenshot({ path: `${process.env.BEELD}/vast-${toestel}-${test.name}.png` }); }
+  }
+  ok(js.length === 0, `${toestel}: geen JavaScript-fouten ${[...new Set(js)].join(' | ')}`);
+}
+
 (async () => {
   await new Promise((r) => server.listen(0, '127.0.0.1', r));
   const basis = `http://127.0.0.1:${server.address().port}`;
+  const wil = process.argv.slice(2);
+  const kies = (alle) => { const x = alle.filter((n) => wil.includes(n)); return x.length ? x : alle; };
   const browser = await chromium.launch();
   try {
-    for (const toestel of ['telefoon', 'laptop']) {
-      console.log(toestel);
-      const { ctx, p, js } = await nieuweTab(browser, toestel, basis);
-      for (const test of [paginas, heleRit]) await test(p, js, toestel);
-      for (const test of [bovenrand, ritBalk, leertrapVolgorde, schrijven]) {
-        await p.goto(basis + '/#/vandaag'); await p.waitForSelector('main .knop.hoofd');
-        try { await test(p, toestel); } catch (e) { ok(false, `${toestel}: ${test.name} liep vast: ${e.message.split('\n')[0]}`); }
-      }
-      ok(js.length === 0, `${toestel}: geen JavaScript-fouten ${js.join(' | ')}`);
-      await ctx.close();
-      await accounts(browser, basis, toestel);
-    }
+    for (const deel of kies(Object.keys(DELEN))) await Promise.all(kies(['telefoon', 'laptop']).map((toestel) => DELEN[deel](browser, basis, toestel)));
   } finally {
     await browser.close();
     server.close();
   }
-  console.log(fouten.length ? `\n${fouten.length} fout(en)` : '\nAlles goed');
+  console.log(fouten.length ? `\n${fouten.length} fout(en):\n${fouten.join('\n')}` : '\nAlles goed');
   process.exit(fouten.length ? 1 : 0);
 })();

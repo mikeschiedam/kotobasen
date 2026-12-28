@@ -1,7 +1,7 @@
 // Oefenen: alles naast de dagelijkse rit. Trainers, een leraar, lezen, luisteren en het proefexamen, op één pagina.
 import { get } from '../store.js';
 import { h, knop, naar } from '../ui.js';
-import { sfx, ttsSupported, hasJapaneseVoice } from '../audio.js';
+import { sfx, ttsSupported, hasJapaneseVoice, stemKlaar } from '../audio.js';
 import { isIntroduced, knownWordsCount } from '../engine.js';
 import { TEKSTEN } from '../data/teksten.js';
 import { startReeks } from '../reeks.js';
@@ -42,7 +42,7 @@ export function aanraders(s = get(), max = 2) {
   const uit = [];
   const wil = (id, naam, reden, soort, elke, mag) => { const d = sinds(soort, s); if (mag && d >= elke) uit.push({ id, naam, reden, nood: d / elke }); };
   const vormen = VORMEN.filter((v) => les(v.les));
-  wil('train/vervoegen', 'Vervoegen', vormen.length ? `Je kent de les over ${vormen[vormen.length - 1].naam}` : '', 'vervoegen', 2, vormen.length > 0);
+  wil('train/vervoegen', 'Vervoegen', 'De vormen uit je lessen, door elkaar', 'vervoegen', 2, vormen.length > 0);
   wil('luisteren', 'Luisteren', 'Een derde van het examen', 'luister', 2, klank && woorden >= 120);
   wil('teksten', 'Een tekst lezen', 'Je kent genoeg woorden voor een korte tekst', 'lezen', 3, woorden >= 80);
   wil('train/getallen', 'Getallen en tijd', 'Komt elke keer terug, ook op het examen', 'getallen', 4, woorden >= 60);
@@ -76,8 +76,7 @@ export function renderTrain(root, [soort]) {
   if (soort === 'partikels') return draai('Partikels', () => partikelVragen(10));
   if (soort === 'zinnen') return draai('Zinnen bouwen', () => zinVragen(8));
   if (soort === 'nazeggen') {
-    if (!(ttsSupported() && hasJapaneseVoice())) { root.append(...geenStem('Nazeggen')); return; }
-    return draai('Nazeggen', () => nazegVragen(8));
+    return metStem(root, 'Nazeggen', () => draai('Nazeggen', () => nazegVragen(8)));
   }
   if (soort === 'getallen') {
     keuze.getallen ||= new Set(GETAL_SOORTEN.map((x) => x.id));
@@ -106,4 +105,9 @@ function kiezer(root, { titel, uitleg, set, opties, start }) {
 }
 
 export const terugLink = (naarWat = 'oefenen', label = 'Oefenen') => h('p', { class: 'terug-link' }, h('a', { href: '#/' + naarWat }, '‹ ' + label));
-export const geenStem = (titel) => [terugLink(), h('h1', {}, titel), h('p', { class: 'melding' }, 'Hiervoor is een Japanse stem nodig, en die is op dit apparaat niet gevonden. In de README staat hoe je de natuurlijke stem instelt. Op een telefoon kun je ook bij de spraakinstellingen Japans toevoegen.')];
+// Pas beslissen of er een stem is als de server heeft geantwoord; anders zegt de pagina na herladen onterecht van niet.
+export async function metStem(root, titel, maak) {
+  if (!hasJapaneseVoice()) { const plek = h('p', { class: 'klein-tekst zacht' }, 'Even geduld…'); root.append(plek); await stemKlaar; if (!root.contains(plek)) return; plek.remove(); }
+  if (ttsSupported() && hasJapaneseVoice()) maak(); else root.append(...geenStem(titel));
+}
+const geenStem = (titel) => [terugLink(), h('h1', {}, titel), h('p', { class: 'melding' }, 'Hiervoor is een Japanse stem nodig, en die is op dit apparaat niet gevonden. In de README staat hoe je de natuurlijke stem instelt. Op een telefoon kun je ook bij de spraakinstellingen Japans toevoegen.')];

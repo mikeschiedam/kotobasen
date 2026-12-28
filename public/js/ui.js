@@ -31,6 +31,11 @@ export function h(tag, attrs = {}, ...kids) {
   return el;
 }
 
+// Een element opnieuw vullen of aanvullen, waarbij null en false gewoon niets zijn (append zou er tekst van maken).
+const echt = (kids) => kids.flat(Infinity).filter((k) => k != null && k !== false);
+export const vul = (el, ...kids) => el.replaceChildren(...echt(kids));
+export const voegToe = (el, ...kids) => el.append(...echt(kids));
+
 export const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // "学生[がくせい]です" -> HTML met <ruby>.

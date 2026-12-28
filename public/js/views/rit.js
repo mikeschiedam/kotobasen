@@ -34,6 +34,8 @@ export function startRit(root, steps, { titel = 'Rit van vandaag', terug = 'vand
 }
 
 function stop() { document.removeEventListener('keydown', toetsen); if (rit) rit.klaar = true; }
+// Ga je tijdens een rit naar een andere pagina, dan is de rit voorbij: Enter mag hem daar niet terughalen.
+window.addEventListener('hashchange', stop);
 
 // ---------- Stationstoets ----------
 // Toetsstappen hebben step.toets = stationId. Alles in één keer goed (100%) = station behaald.
@@ -180,7 +182,7 @@ async function volgende() {
     rit.pauze = true;
     await (ev.soort === 'nietgehaald' ? toonUitslag(ev) : toonAankomst(ev));
     rit.pauze = false;
-    if (!rit.root.isConnected) return;
+    if (!rit.root.isConnected || rit.klaar) return;
   }
   render();
 }

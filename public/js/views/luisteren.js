@@ -1,10 +1,10 @@
 // Luisteren: gesprekken met twee stemmen, in de vier vormen van het examen. Je bedenkt het antwoord zelf, zonder opties.
 import { get } from '../store.js';
-import { h, rubyHTML, readingJP, rondLuister } from '../ui.js';
-import { sfx, speelGesprek, speak, stil, ttsSupported, hasJapaneseVoice } from '../audio.js';
+import { h, rubyHTML, readingJP, rondLuister, voegToe } from '../ui.js';
+import { sfx, speelGesprek, speak, stil } from '../audio.js';
 import { TAAK, PUNT, ZEG, SNEL } from '../data/luister.js';
 import { startReeks, schud } from '../reeks.js';
-import { terugLink, geenStem } from './oefenen.js';
+import { terugLink, metStem } from './oefenen.js';
 
 export const LUISTERSOORTEN = [
   { id: 'taak', naam: 'Wat moet er gebeuren?', sub: 'Een gesprek waarin iemand iets gaat doen', lijst: TAAK, n: 5 },
@@ -17,8 +17,9 @@ let stop = null;
 export const stopGeluid = () => { stop?.(); stop = null; };
 window.addEventListener('hashchange', () => { if (stop) { stopGeluid(); stil(); } });
 
-export function renderLuisteren(root, [soort]) {
-  if (!(ttsSupported() && hasJapaneseVoice())) { root.append(...geenStem('Luisteren')); return; }
+export function renderLuisteren(root, [soort]) { metStem(root, 'Luisteren', () => toon(root, soort)); }
+
+function toon(root, soort) {
   const sl = LUISTERSOORTEN.find((x) => x.id === soort);
   if (sl) {
     // Eerst wat je nog niet (lang niet) hoorde.
@@ -68,7 +69,7 @@ function luisterVraag(soort, x) {
         stop = speelGesprek(regels, { rate, onend: () => { stop = null; knopSpeel.textContent = 'Nog een keer'; } });
       };
       knopSpeel.addEventListener('click', () => speel());
-      blok.append(h('p', { class: 'bedenk-hint' }, gesprek ? 'Luister naar het gesprek en bedenk het antwoord, in het Nederlands of Japans.' : 'Zeg het hardop in het Japans en kijk dan pas.'),
+      voegToe(blok, h('p', { class: 'bedenk-hint' }, gesprek ? 'Luister naar het gesprek en bedenk het antwoord, in het Nederlands of Japans.' : 'Zeg het hardop in het Japans en kijk dan pas.'),
         regels.length ? h('div', { class: 'rij knoppen-midden' }, knopSpeel, h('button', { type: 'button', class: 'knop stil', onclick: () => speel(0.7) }, 'Langzamer')) : null,
         h('div', { class: 'rij knoppen-midden', style: { marginTop: '12px' } }, h('button', { type: 'button', class: 'knop hoofd', onclick: draai }, 'Toon antwoord')));
       if (regels.length) setTimeout(() => { if (blok.isConnected) speel(); }, 350);

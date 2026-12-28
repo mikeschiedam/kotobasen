@@ -2,7 +2,7 @@
 import { get } from '../store.js';
 import { GRAMMAR, GRAMMAR_BY_ID } from '../data/grammar.js';
 import { isIntroduced } from '../engine.js';
-import { h, knop, rubyHTML, readingJP, naar, rondLuister } from '../ui.js';
+import { h, knop, rubyHTML, readingJP, naar, rondLuister, voegToe } from '../ui.js';
 import { sfx, speak, ttsSupported } from '../audio.js';
 import { askAI } from '../ai.js';
 import { bekendeStof } from '../niveau.js';
@@ -26,7 +26,7 @@ function toonKeuze(root) {
   // Eerst de les die je het laatst leerde en nog niet met de leraar deed.
   const nu = [...gehad].reverse().find((g) => !vorige(g.id)) || gehad[gehad.length - 1] || GRAMMAR[0];
   const kaart = (g) => { const v = vorige(g.id); return h('li', {}, h('a', { href: '#/leraar/' + g.id, onclick: () => { sfx.tap(); if (les?.g.id === g.id && les.klaar) les = null; } }, h('span', { class: 'ol-naam', lang: 'ja' }, g.titel), h('span', { class: 'ol-sub' }, g.kort), v ? h('span', { class: 'ol-stand' }, `${v.ok} van ${v.n}`) : null)); };
-  root.append(terugLink(), h('h1', { class: 'pagina-kop' }, 'Les van een leraar'),
+  voegToe(root, terugLink(), h('h1', { class: 'pagina-kop' }, 'Les van een leraar'),
     h('section', { class: 'bord', style: { marginBottom: '16px' } }, h('p', { class: 'zacht klein-tekst' }, 'Nu het nuttigst'), h('h2', { lang: 'ja' }, nu.titel), h('p', {}, nu.kort),
       h('p', { class: 'klein-tekst zacht' }, `${AANTAL} opdrachten, ongeveer tien minuten. Je mag altijd iets terugvragen.`),
       knop('Begin de les', () => { if (les?.g.id === nu.id && les.klaar) les = null; naar('leraar/' + nu.id); }, 'hoofd')),
@@ -53,7 +53,8 @@ function toonLes(root) {
     const nr = Math.min(AANTAL, les.beurten.filter((b) => b.rol === 'ai').pop()?.r.nummer || 1);
     stand.textContent = les.klaar ? 'Les klaar' : `Opdracht ${nr} van ${AANTAL}`;
     invoer.el.hidden = Boolean(les.klaar); weetniet.hidden = Boolean(les.klaar);
-    lijst.lastElementChild?.scrollIntoView({ block: 'nearest' });
+    // Je ziet het laatste bericht én het invoerveld.
+    (les.klaar ? lijst.lastElementChild : invoer.el)?.scrollIntoView({ block: les.klaar ? 'nearest' : 'end' });
   }
 
   async function vraag() {
@@ -81,7 +82,7 @@ function toonLes(root) {
       status.replaceChildren(h('div', { class: 'melding fout' }, err.message, ' ', knop('Opnieuw proberen', vraag, 'klein')));
     }
     invoer.bezig(false); weetniet.disabled = false;
-    if (root.isConnected) { teken(); if (!les.klaar) invoer.focus(); }
+    if (lijst.isConnected) { teken(); if (!les.klaar) invoer.focus(); }
   }
 
   function klaar() {

@@ -1,6 +1,6 @@
 // Proefexamen N5: drie delen met een klok, vragen zoals op het echte examen, en een geschatte uitslag.
 import { get, update } from '../store.js';
-import { h, knop, rubyHTML, readingJP, plainJP, naar, formatDuur } from '../ui.js';
+import { h, knop, rubyHTML, readingJP, plainJP, naar, formatDuur, vul } from '../ui.js';
 import { sfx, speelGesprek, stil, ttsSupported, hasJapaneseVoice, stemKlaar } from '../audio.js';
 import { maakExamen, kijkNa, VORM, DEELNAAM, GRENS, GROEPNAAM, GROEPLINK } from '../examen.js';
 import { terugLink } from './oefenen.js';
@@ -32,7 +32,7 @@ function toonBegin(root) {
     toonPauze(root);
   };
   const opties = (soort, tekst) => { const v = VORM[soort]; const min = Object.values(v.min).reduce((a, b) => a + b); return h('button', { type: 'button', class: 'kaartje', onclick: () => { sfx.tap(); begin(soort); } }, h('b', {}, `${v.naam}, ongeveer ${min} minuten`), h('span', {}, tekst)); };
-  root.replaceChildren(terugLink(), h('h1', { class: 'pagina-kop' }, 'Proefexamen N5'),
+  vul(root, terugLink(), h('h1', { class: 'pagina-kop' }, 'Proefexamen N5'),
     h('p', {}, 'Dezelfde opbouw als het echte examen: woorden, grammatica en lezen, luisteren. Alleen hier kies je uit antwoorden, omdat het examen dat ook doet. Je ziet pas aan het eind wat goed was.'),
     h('div', { class: 'kaartjes kaartjes-vier' }, opties('kort', 'Een snelle peiling, ook halverwege nuttig.'), opties('vol', 'Net als op de examendag. Je kunt tussen de delen pauze nemen.')),
     h('p', { class: 'klein-tekst zacht', style: { marginTop: '16px' } }, `Geslaagd is ${GRENS.totaal} van de 180 punten, met minstens ${GRENS.taal} van 120 voor taal en lezen en ${GRENS.luister} van 60 voor luisteren. Het echte examen gebruikt een eigen puntenschaal; de uitslag hier is een schatting.`),

@@ -27,6 +27,8 @@ document.addEventListener('keydown', (e) => {
   e.preventDefault(); enter();
 });
 export function zetEnter(el, fn) { wortel = el; enter = fn; }
+// Ga je weg uit een oefening, dan mag Enter op de volgende pagina niets meer met de oude doen.
+window.addEventListener('hashchange', () => { enter = null; });
 
 // Een invoerveld met live omzetting naar kana.
 export function kanaVeld({ placeholder = 'Typ in romaji, het wordt kana', kana = true, modus } = {}) {
