@@ -113,22 +113,13 @@ export function tekenVak({ teken, voorbeeld = false, onWijzig } = {}) {
   wrap.streken = streken;
   wrap.wisLaatste = () => { streken.pop(); laagInkt.lastChild?.remove(); onWijzig?.(streken.length); };
   wrap.wisAlles = () => { streken.length = 0; laagInkt.replaceChildren(); onWijzig?.(0); };
-  // Na het nakijken: het goede teken eroverheen, met per streek een kleur (goed of niet goed) en een nummer.
+  // Na het nakijken: jouw eigen streken krijgen een kleur (goed, bijna, fout) en het nummer waarmee je ze schreef.
+  // Het goede voorbeeld staat ernaast in de terugkoppeling, niet eroverheen.
   wrap.toonNakijk = (uitslag) => {
     wrap.classList.add('is-klaar');
-    laagNakijk.replaceChildren();
-    (strekenVan(teken) || []).forEach((d, i) => {
-      const goed = uitslag?.perStreek?.[i]?.goed;
-      laagNakijk.append(svgEl('path', { d, class: 'tv-juist' + (goed === false ? ' is-mis' : goed ? ' is-goed' : '') }));
-      const tmp = svgEl('path', { d });
-      laagNakijk.append(tmp);
-      const s0 = tmp.getPointAtLength(0);
-      tmp.remove();
-      const nr = svgEl('text', { x: s0.x - 5, y: s0.y - 3, class: 'sv-nr' });
-      nr.textContent = String(i + 1);
-      laagNakijk.append(nr);
-    });
+    kleurStreken(laagInkt, laagNakijk, streken, uitslag);
   };
+  wrap.opnieuw = () => { wrap.classList.remove('is-klaar'); laagNakijk.replaceChildren(); wrap.wisAlles(); };
   return wrap;
 }
 
@@ -170,36 +161,207 @@ const kader = (lijsten) => {
 };
 const gemAfstand = (a, b) => a.reduce((t, p, i) => t + Math.hypot(p[0] - b[i][0], p[1] - b[i][1]), 0) / a.length;
 
+// Jouw streken in kleur, met het nummer waarmee je ze schreef bij het begin.
+function kleurStreken(laagInkt, laagNakijk, streken, uitslag) {
+  laagNakijk.replaceChildren();
+  [...laagInkt.children].forEach((pad, j) => {
+    const st = uitslag?.jouw?.[j] || 'mis';
+    pad.setAttribute('class', 'tv-jij is-' + st);
+    const p0 = streken[j]?.[0];
+    if (p0) {
+      const nr = svgEl('text', { x: p0[0] - 6, y: p0[1] - 3, class: 'sv-nr tv-nr is-' + st });
+      nr.textContent = String(j + 1);
+      laagNakijk.append(nr);
+    }
+  });
+}
+
+// Vergelijk je streken met de echte. Elke getekende streek wordt gekoppeld aan de echte streek die er het best op lijkt,
+// zodat we ook zien of je de goede volgorde aanhield en of je de goede kant op schreef.
+// Je tekening wordt eerst geschaald en verschoven naar het vak van het voorbeeld: groot of klein schrijven maakt niet uit.
+export const GOED = 15;  // gemiddelde afstand (in vak-eenheden van 109) waaronder een streek netjes is
+export const BIJNA = 23; // daaronder lijkt hij er genoeg op om goed te rekenen
+
+function afstanden(a, b) {
+  const A = resample(a), B = resample(b);
+  return { vooruit: gemAfstand(A, B), achteruit: gemAfstand([...A].reverse(), B) };
+}
+const lengte = (pts) => pts.reduce((t, p, i) => (i ? t + Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]) : 0), 0);
+const midden = (pts) => [pts.reduce((t, p) => t + p[0], 0) / pts.length, pts.reduce((t, p) => t + p[1], 0) / pts.length];
+
+// Beste koppeling: elke echte streek krijgt hoogstens één getekende streek, zo dat de totale afstand het kleinst is.
+function koppel(kosten, n, m) {
+  if (Math.max(n, m) > 7) { // gulzig, voor de zekerheid; kana hebben er nooit zo veel
+    const bezet = new Set();
+    return kosten.map((rij) => { let best = -1; rij.forEach((c, j) => { if (!bezet.has(j) && (best < 0 || c < rij[best])) best = j; }); if (best >= 0) bezet.add(best); return best; });
+  }
+  let beste = null, besteKosten = Infinity;
+  const kies = (i, gebruikt, toewijzing, totaal) => {
+    if (totaal >= besteKosten) return;
+    if (i === n) { besteKosten = totaal; beste = [...toewijzing]; return; }
+    const overN = n - i, vrij = m - gebruikt.size;
+    for (let j = 0; j < m; j++) if (!gebruikt.has(j)) { gebruikt.add(j); toewijzing.push(j); kies(i + 1, gebruikt, toewijzing, totaal + kosten[i][j]); toewijzing.pop(); gebruikt.delete(j); }
+    if (vrij < overN) { toewijzing.push(-1); kies(i + 1, gebruikt, toewijzing, totaal + 60); toewijzing.pop(); } // streek ontbreekt
+  };
+  kies(0, new Set(), [], 0);
+  return beste;
+}
+
 export function nakijken(teken, getekend) {
   const paden = strekenVan(teken);
   if (!paden) return { ok: false, onbekend: true };
   const voorbeeld = paden.map(padPunten);
-  const uitslag = { ok: false, aantal: getekend.length, verwacht: paden.length, perStreek: [] };
-  if (!getekend.length) return uitslag;
-  // Schalen: het grootste van breedte en hoogte gelijk maken, en de middens op elkaar.
+  const n = paden.length, m = getekend.length;
+  const u = { ok: false, aantal: m, verwacht: n, perStreek: [], jouw: Array(m).fill('extra'), volgordeFout: false, omgekeerd: false, punten: [] };
+  if (!m) return u;
   const kv = kader(voorbeeld), kj = kader(getekend);
   const schaal = Math.max(kv.w, kv.h, 20) / Math.max(kj.w, kj.h, 8);
   const genorm = getekend.map((l) => l.map(([x, y]) => [kv.cx + (x - kj.cx) * schaal, kv.cy + (y - kj.cy) * schaal]));
-  const GRENS = 17; // gemiddelde afstand in vak-eenheden (van 109) waaronder een streek goed is
-  paden.forEach((_, i) => {
-    const jij = genorm[i];
-    if (!jij) { uitslag.perStreek.push({ goed: false, reden: 'mist' }); return; }
-    const a = resample(jij), b = resample(voorbeeld[i]);
-    const vooruit = gemAfstand(a, b), achteruit = gemAfstand([...a].reverse(), b);
-    const goed = vooruit < GRENS;
-    uitslag.perStreek.push({ goed, afstand: vooruit, omgekeerd: !goed && achteruit < GRENS });
+
+  const af = voorbeeld.map((v) => genorm.map((g) => afstanden(g, v)));
+  const kosten = af.map((rij) => rij.map((d) => Math.min(d.vooruit, d.achteruit + 4)));
+  const toewijzing = koppel(kosten, n, m);
+
+  toewijzing.forEach((j, i) => {
+    if (j < 0) { u.perStreek.push({ status: 'mist', goed: false }); return; }
+    const d = af[i][j];
+    const omgekeerd = d.achteruit + 4 < d.vooruit && d.achteruit < BIJNA;
+    const afstand = omgekeerd ? d.achteruit : d.vooruit;
+    const status = afstand < GOED ? 'goed' : afstand < BIJNA ? 'bijna' : 'mis';
+    const r = { status: omgekeerd ? 'omgekeerd' : status, goed: !omgekeerd && status !== 'mis', j, afstand };
+    if (r.status === 'mis') r.reden = waarom(genorm[j], voorbeeld[i]);
+    if (r.status === 'bijna') r.reden = waarom(genorm[j], voorbeeld[i], true);
+    u.perStreek.push(r);
+    u.jouw[j] = r.goed ? (r.j === i ? status : 'volgorde') : r.status === 'omgekeerd' ? 'omgekeerd' : 'mis';
   });
-  uitslag.ok = getekend.length === paden.length && uitslag.perStreek.every((x) => x.goed);
-  uitslag.omgekeerd = uitslag.perStreek.some((x) => x.omgekeerd);
-  return uitslag;
+  u.omgekeerd = u.perStreek.some((r) => r.status === 'omgekeerd');
+  // Volgorde alleen beoordelen als het aantal klopt; anders schuift alles op en zegt het niets.
+  u.volgordeFout = n === m && u.perStreek.some((r, i) => r.j != null && r.j >= 0 && r.j !== i);
+  u.vormGoed = n === m && u.perStreek.every((r) => r.goed);
+  u.ok = u.vormGoed && !u.volgordeFout;
+  u.netjes = u.ok && u.perStreek.every((r) => r.status === 'goed');
+  u.punten = uitlegPunten(u);
+  return u;
 }
 
-// Korte uitleg bij de uitslag, in gewone taal.
+// Waarom een streek niet klopt, in gewone woorden: plek, lengte of vorm.
+function waarom(jij, echt, zacht = false) {
+  const [jx, jy] = midden(jij), [ex, ey] = midden(echt);
+  const dx = jx - ex, dy = jy - ey;
+  const ver = zacht ? 9 : 13;
+  const kanten = [];
+  if (dy < -ver) kanten.push('te hoog'); else if (dy > ver) kanten.push('te laag');
+  if (dx < -ver) kanten.push('te ver naar links'); else if (dx > ver) kanten.push('te ver naar rechts');
+  if (kanten.length) return 'staat ' + kanten.join(' en ');
+  const lj = lengte(jij), le = lengte(echt);
+  if (lj < le * (zacht ? 0.75 : 0.6)) return 'is te kort';
+  if (lj > le * (zacht ? 1.3 : 1.6)) return 'is te lang';
+  return zacht ? 'mag iets netter (kijk naar de bocht)' : 'heeft een andere vorm';
+}
+
+const rang = (k) => ['eerste', 'tweede', 'derde', 'vierde', 'vijfde', 'zesde', 'zevende'][k] || `${k + 1}e`;
+function uitlegPunten(u) {
+  const out = [];
+  if (u.aantal < u.verwacht) out.push({ soort: 'fout', tekst: `Dit teken heeft ${u.verwacht} streken; jij schreef er ${u.aantal}.` });
+  if (u.aantal > u.verwacht) out.push({ soort: 'fout', tekst: `Dit teken heeft ${u.verwacht} ${u.verwacht === 1 ? 'streek' : 'streken'}; jij schreef er ${u.aantal}. Zet je pen pas neer als een streek klaar is.` });
+  u.perStreek.forEach((r, i) => {
+    const nr = `Streek ${i + 1}`;
+    if (r.status === 'mist') out.push({ soort: 'fout', tekst: `${nr} mist.` });
+    else if (r.status === 'omgekeerd') out.push({ soort: 'fout', tekst: `${nr} schreef je de verkeerde kant op. Begin bij het nummer.` });
+    else if (r.status === 'mis') out.push({ soort: 'fout', tekst: `${nr} ${r.reden}.` });
+  });
+  if (u.volgordeFout) {
+    const verkeerd = u.perStreek.map((r, i) => (r.j >= 0 && r.j !== i && r.goed ? `streek ${i + 1} schreef je als ${rang(r.j)}` : null)).filter(Boolean);
+    out.push({ soort: 'fout', tekst: `De volgorde klopt niet: ${verkeerd.join(', ') || 'de streken staan in een andere volgorde'}. Schrijf van boven naar beneden en van links naar rechts.` });
+  }
+  if (u.ok) {
+    const bijna = u.perStreek.map((r, i) => (r.status === 'bijna' ? `streek ${i + 1} ${r.reden}` : null)).filter(Boolean);
+    out.unshift({ soort: 'goed', tekst: u.netjes ? 'Alle streken kloppen, in de goede volgorde en richting.' : 'Goed: het aantal, de volgorde en de richting kloppen.' });
+    if (bijna.length) out.push({ soort: 'tip', tekst: `Tip: ${bijna.join('; ')}.` });
+  }
+  return out;
+}
+
+// Korte samenvatting in één zin (voor plekken zonder ruimte voor een lijstje).
 export function nakijkTekst(u) {
-  if (u.onbekend) return '';
-  if (u.ok) return 'Alle streken kloppen.';
-  if (u.aantal !== u.verwacht) return `Dit teken heeft ${u.verwacht} ${u.verwacht === 1 ? 'streek' : 'streken'}; jij schreef er ${u.aantal}.`;
-  if (u.omgekeerd) return 'De vorm klopt bijna, maar minstens één streek ging de verkeerde kant op. Kijk naar de nummers: die staan waar een streek begint.';
-  const mis = u.perStreek.map((x, i) => (x.goed ? null : i + 1)).filter(Boolean);
-  return `Streek ${mis.join(' en ')} ${mis.length === 1 ? 'zit' : 'zitten'} nog niet goed. De rode lijnen laten zien hoe het moet.`;
+  if (!u || u.onbekend) return '';
+  return (u.punten || []).map((p) => p.tekst).join(' ');
+}
+
+// Naast elkaar: wat jij schreef (in kleur, met jouw volgorde) en hoe het moet (animatie, opnieuw af te spelen).
+export function vergelijking(teken, getekend, uitslag, { grootte = 132 } = {}) {
+  const jij = svgEl('svg', { viewBox: `0 0 ${VAK} ${VAK}`, width: grootte, height: grootte, class: 'vg-svg', role: 'img', 'aria-label': 'Wat jij schreef' });
+  rooster(jij);
+  const laagInkt = svgEl('g', { class: 'tv-inkt' }), laagNr = svgEl('g');
+  jij.append(laagInkt, laagNr);
+  const dPad = (pts) => pts.map(([x, y], i) => `${i ? 'L' : 'M'}${x.toFixed(1)} ${y.toFixed(1)}`).join('');
+  for (const st of getekend || []) laagInkt.append(svgEl('path', { d: dPad(st) }));
+  if (uitslag) kleurStreken(laagInkt, laagNr, getekend || [], uitslag);
+  const voorbeeld = streekVolgorde(teken, { grootte });
+  const speel = h('button', { type: 'button', class: 'knop klein stil vg-speel', onclick: () => voorbeeld.speel() }, '↻ Opnieuw afspelen');
+  const lijst = uitslag?.punten?.length ? h('ul', { class: 'vg-punten' }, uitslag.punten.map((p) => h('li', { class: 'is-' + p.soort }, p.tekst))) : null;
+  return h('div', { class: 'vergelijk' },
+    h('div', { class: 'vg-paar' },
+      h('figure', { class: 'vg-vak' }, getekend?.length ? jij : h('div', { class: 'vg-leeg', style: { width: grootte + 'px', height: grootte + 'px' } }, 'Niets geschreven'), h('figcaption', {}, 'Jij')),
+      h('figure', { class: 'vg-vak' }, voorbeeld, h('figcaption', {}, 'Zo schrijf je het', speel))),
+    getekend?.length ? h('p', { class: 'vg-legenda klein-tekst zacht' }, h('span', { class: 'vg-stip is-goed' }), 'goed ', h('span', { class: 'vg-stip is-bijna' }), 'bijna ', h('span', { class: 'vg-stip is-mis' }), 'nog niet goed') : null,
+    lijst);
+}
+
+// Oefenlus: net zo vaak schrijven als je wilt, met het voorbeeld ernaast. Telt niet mee voor je herhalingen.
+export function oefenLus(teken, { naam = teken } = {}) {
+  if (document.querySelector('.oefenlus')) return;
+  const vorigFocus = document.activeElement;
+  let goedOpRij = 0;
+  let metHulp = false;
+  const voorbeeld = streekVolgorde(teken, { grootte: 120 });
+  const teller = h('span', { class: 'tv-teller' });
+  const reeks = h('p', { class: 'ol-reeks', 'aria-live': 'polite' }, 'Schrijf het teken. De volgorde telt mee.');
+  const uitkomst = h('div', { class: 'ol-uitkomst', 'aria-live': 'polite' });
+  let vak;
+  const vakPlek = h('div', { class: 'ol-vakplek' });
+  const nieuwVak = () => {
+    vak = tekenVak({ teken, voorbeeld: metHulp, onWijzig: (k) => { teller.textContent = k ? `${k} ${k === 1 ? 'streek' : 'streken'}` : ''; } });
+    vakPlek.replaceChildren(vak);
+    uitkomst.replaceChildren();
+    teller.textContent = '';
+    controleer.hidden = false; nogEens.hidden = true;
+  };
+  const controleer = h('button', { type: 'button', class: 'knop hoofd', onclick: async () => {
+    if (!vak.streken.length) { reeks.textContent = 'Schrijf eerst het teken.'; return; }
+    await laadStreken();
+    const u = nakijken(teken, vak.streken);
+    vak.toonNakijk(u);
+    goedOpRij = u.ok ? goedOpRij + 1 : 0;
+    reeks.textContent = u.ok ? (goedOpRij > 1 ? `Goed, ${goedOpRij} keer op rij!` : 'Goed!') : 'Nog niet goed. Kijk wat er anders moet en probeer het opnieuw.';
+    reeks.className = 'ol-reeks ' + (u.ok ? 'is-goed' : 'is-fout');
+    uitkomst.replaceChildren(vergelijking(teken, vak.streken, u, { grootte: 110 }));
+    controleer.hidden = true; nogEens.hidden = false; nogEens.focus();
+  } }, 'Controleer');
+  const nogEens = h('button', { type: 'button', class: 'knop hoofd', hidden: true, onclick: () => { nieuwVak(); reeks.textContent = 'Nog een keer.'; reeks.className = 'ol-reeks'; } }, 'Nog een keer schrijven');
+  const hulp = h('label', { class: 'ol-hulp' }, h('input', { type: 'checkbox', onchange: (e) => { metHulp = e.target.checked; nieuwVak(); } }), ' Voorbeeld licht in het vak (natekenen)');
+  const sluit = () => { document.removeEventListener('keydown', toets, true); scherm.remove(); vorigFocus?.focus?.({ preventScroll: true }); };
+  const kaart = h('div', { class: 'ol-kaart', role: 'dialog', 'aria-modal': 'true', 'aria-labelledby': 'ol-titel' },
+    h('div', { class: 'ol-kop' }, h('h2', { id: 'ol-titel' }, 'Oefen ', h('span', { lang: 'ja' }, teken), ' ', h('span', { class: 'zacht' }, naam)),
+      h('button', { type: 'button', class: 'ol-sluit', 'aria-label': 'Sluiten', onclick: sluit }, '×')),
+    h('div', { class: 'ol-raam' },
+      h('div', { class: 'ol-voorbeeld' }, voorbeeld, h('button', { type: 'button', class: 'knop klein stil', onclick: () => voorbeeld.speel() }, '↻ Afspelen')),
+      h('div', { class: 'ol-schrijf' }, vakPlek,
+        h('div', { class: 'tv-acties' }, teller,
+          h('button', { type: 'button', class: 'knop klein stil', onclick: () => vak.wisLaatste() }, 'Streek terug'),
+          h('button', { type: 'button', class: 'knop klein stil', onclick: () => vak.wisAlles() }, 'Wis')))),
+    hulp, reeks,
+    h('div', { class: 'rij knoppen-midden' }, controleer, nogEens, h('button', { type: 'button', class: 'knop', onclick: sluit }, 'Klaar met oefenen')),
+    uitkomst);
+  const scherm = h('div', { class: 'oefenlus' }, kaart);
+  function toets(e) {
+    if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); sluit(); }
+    else if (e.key === 'Enter' && e.target.tagName !== 'BUTTON') { e.preventDefault(); e.stopPropagation(); (controleer.hidden ? nogEens : controleer).click(); }
+    else e.stopPropagation();
+  }
+  document.addEventListener('keydown', toets, true);
+  scherm.addEventListener('click', (e) => { if (e.target === scherm) sluit(); });
+  document.body.append(scherm);
+  nieuwVak();
+  laadStreken();
 }

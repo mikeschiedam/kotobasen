@@ -9,7 +9,8 @@ const oog = (x, y, r = 2.2) => `<circle class="eb-stip" cx="${x}" cy="${y}" r="$
 
 const BEELD = {
   h: {
-    a: { s: '<path class="eb-lijn eb-streep" d="M28 98 54 10l26 88M38 66h32"/>' },
+    // De verstopte A: lang, open aan de onderkant en in de accentkleur, zodat je hem echt ziet.
+    a: { s: '<path class="eb-lijn eb-accentlijn eb-a" d="M22 106 54 4l32 102M35 68h38"/>' },
     i: { s: golf(100), v: oog(26, 38) + oog(79, 48) + '<path class="eb-lijn" d="M22 44q4 3 8 0M76 54q4 3 7 0"/>' },
     u: { a: [0], s: '<path class="eb-lijn eb-streep" d="M36 46v22q0 28 24 28t24-28V46"/>', v: '<path class="eb-vlak" d="M45 3h16v11H45z"/><path class="eb-lijn" d="M38 15h30"/>' },
     e: { a: [0], s: '<ellipse class="eb-vlak" cx="93" cy="92" rx="6" ry="8"/>', v: oog(60, 47) },

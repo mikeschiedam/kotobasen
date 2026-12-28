@@ -1,4 +1,4 @@
-// Lijnen: de leerpaden als treinlijnen met stations. Je kiest zelf welk station je nu leert of oefent.
+// Lijnen: de leerpaden met hun stations. Tik op een station: het klapt open met de stof en wat je nu kunt doen.
 import { get } from '../store.js';
 import { LINES, stations, stationProgress, stationStatus, item, isIntroduced, knownWordsCount, buildSession, vocabReady } from '../engine.js';
 import { currentR } from '../srs.js';
@@ -6,9 +6,8 @@ import { h, knop, code, wordHTML, toast, naar } from '../ui.js';
 import { tip } from '../tips.js';
 import { startRit } from './rit.js';
 import { speak } from '../audio.js';
-import { renderStadskaart } from '../stadskaart.js';
-
-let naarDetail = false;
+// Plek van het aangeklikte station op het scherm, zodat het na het openklappen niet wegspringt.
+let anker = null;
 export function renderLijnen(root, [lijnId = 'hira', stationId] = []) {
   const s = get();
   const lijn = LINES.find((l) => l.id === lijnId) || LINES[0];
@@ -16,34 +15,38 @@ export function renderLijnen(root, [lijnId = 'hira', stationId] = []) {
   root.append(h('h1', { class: 'pagina-kop' }, 'Lijnen'));
   { const t = tip('lijnen'); if (t) root.append(t); }
   const sts = stations(lijn.id);
-  // De netkaart alleen op een groot scherm. Op de telefoon gaat het om: waar ben ik en wat kan ik nu doen.
-  if (!matchMedia('(max-width: 720px)').matches) {
-    const kaart = renderStadskaart(s, { focus: lijn.id, stationId: (sts.find((x) => x.id === stationId) || {}).id });
-    kaart.classList.add('lijnen-kaart');
-    kaart.addEventListener('click', (e) => { if (e.target.closest('.sk-halte')) naarDetail = true; });
-    root.append(kaart);
-  }
   root.append(h('div', { class: 'tabs', role: 'tablist' }, LINES.map((l) =>
-    h('button', { class: 'tab', role: 'tab', 'aria-selected': String(l.id === lijn.id), style: { '--lijn': l.kleur }, onclick: () => { naar('lijnen/' + l.id); } },
+    h('button', { class: 'tab', role: 'tab', 'aria-selected': String(l.id === lijn.id), style: { '--lijn': l.kleur }, onclick: () => { anker = null; naar('lijnen/' + l.id); } },
       code(l.code, stations(l.id).length, l.kleur), h('span', { class: 'tab-lang' }, l.naam), h('span', { class: 'tab-kort' }, l.naam.replace('-lijn', ''))))));
 
   const status = sts.map((st) => stationStatus(lijn.id, st, s));
-  // Standaard: het station waar je nu bent (eerste dat nog niet behaald is).
+  // Standaard open: het station waar je nu bent (eerste dat nog niet behaald is). '~' = alles dicht.
   const nu = Math.max(0, status.findIndex((x) => x !== 'behaald' && x !== 'stevig'));
-  const gekozen = sts.find((x) => x.id === stationId) || sts[nu];
+  const gekozen = stationId === '~' ? null : sts.find((x) => x.id === stationId) || sts[nu];
 
+  // Eén lijst: het gekozen station klapt open met de stof en wat je kunt doen. Geen kaart, geen sprongen.
+  let open = null;
   const lijst = h('ol', { class: 'stationslijst' }, sts.map((st, i) => {
     const p = stationProgress(st.ids, s);
     const info = statusTekst(status[i], p, lijn, st, i, sts, s);
-    return h('li', {}, h('button', { type: 'button', class: 'station-knop is-' + status[i], 'aria-current': String(st === gekozen), onclick: () => { if (matchMedia('(max-width: 900px)').matches) naarDetail = true; naar(`lijnen/${lijn.id}/${encodeURIComponent(st.id)}`); } },
+    const isOpen = st === gekozen;
+    const knopEl = h('button', { type: 'button', class: 'station-knop is-' + status[i], 'aria-expanded': String(isOpen), 'aria-current': String(isOpen),
+      onclick: (e) => { anker = { id: st.id, top: e.currentTarget.getBoundingClientRect().top }; naar(`lijnen/${lijn.id}/${isOpen ? '~' : encodeURIComponent(st.id)}`); } },
       code(lijn.code, i + 1, lijn.kleur),
       h('span', {}, h('span', { class: 'station-naam', lang: lijn.id === 'gram' ? 'ja' : null }, st.naam), info ? h('span', { class: 'station-info' }, info) : null),
-      status[i] === 'behaald' || status[i] === 'stevig' ? h('span', { class: 'station-vink', title: status[i] === 'stevig' ? 'Behaald en stevig' : 'Behaald', html: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' }) : null));
+      status[i] === 'behaald' || status[i] === 'stevig' ? h('span', { class: 'station-vink', title: status[i] === 'stevig' ? 'Behaald en stevig' : 'Behaald', html: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' }) : null,
+      h('span', { class: 'station-pijl', 'aria-hidden': 'true' }));
+    const li = h('li', { class: isOpen ? 'is-open' : null, 'data-station': st.id }, knopEl, isOpen ? stationDetail(root, lijn, st, i, sts, s, status[i]) : null);
+    if (isOpen) open = li;
+    return li;
   }));
-
-  const detail = stationDetail(root, lijn, gekozen, sts.indexOf(gekozen), sts, s, status[sts.indexOf(gekozen)]);
-  root.append(h('div', { class: 'lijn-layout' }, lijst, detail));
-  if (naarDetail) { naarDetail = false; requestAnimationFrame(() => detail.scrollIntoView({ behavior: 'smooth', block: 'start' })); }
+  root.append(lijst);
+  // Het aangeklikte station blijft op dezelfde hoogte staan, ook als er erboven iets dichtklapt.
+  if (anker) {
+    const li = lijst.querySelector(`[data-station="${CSS.escape(anker.id)}"]`);
+    if (li) window.scrollBy(0, li.getBoundingClientRect().top - anker.top);
+    anker = null;
+  } else if (open && stationId && stationId !== '~') requestAnimationFrame(() => open.scrollIntoView({ block: 'nearest' }));
 }
 
 const STATUS_LABEL = { dicht: 'Dicht', open: 'Open', leren: 'Bezig', toets: 'Toets klaar', behaald: 'Behaald', stevig: 'Stevig' };
@@ -70,11 +73,8 @@ function slotReden(lijnId, st, s, vorige) {
 function stationDetail(root, lijn, st, idx, sts, s, status) {
   const p = stationProgress(st.ids, s);
   // Compact: code, naam en status op één regel; daaronder de stof en wat je kunt doen.
-  const bord = h('section', { class: 'bord stationsbord is-compact', 'aria-live': 'polite', style: { '--lijn': lijn.kleur } },
-    h('div', { class: 'sb-kop' },
-      code(lijn.code, idx + 1, status === 'dicht' ? 'var(--lijnkl)' : lijn.kleur),
-      h('div', { class: 'sb-titel' }, h('div', { class: 'jp sb-naam', lang: 'ja' }, st.naam), st.sub ? h('div', { class: 'sb-sub' }, st.sub) : null),
-      h('span', { class: 'status-pil is-' + status }, STATUS_LABEL[status])),
+  const bord = h('section', { class: 'stationsbord is-compact is-ingeklapt', style: { '--lijn': lijn.kleur } },
+    st.sub ? h('p', { class: 'sb-sub' }, st.sub) : null,
   );
   const inhoud = h('div', { class: 'stationsbord-inhoud' });
   bord.append(inhoud);

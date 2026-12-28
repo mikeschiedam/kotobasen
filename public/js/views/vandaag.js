@@ -33,7 +33,6 @@ export function renderVandaag(root) {
     h('p', { class: 'vertrek-datum' }, new Date().toLocaleDateString('nl-NL', { weekday: 'long', day: 'numeric', month: 'long' })),
     h('h1', { id: 'vb-titel' }, leeg ? 'Alles gedaan' : dag.reviews ? 'Nog een rit' : 'Rit van vandaag'),
     leeg ? h('p', { class: 'vertrek-samen' }, 'Je herhalingen staan morgen weer klaar.') : h('p', { class: 'vertrek-samen' }, samen),
-    leeg ? slapendeTrein() : null,
     tip('rit'),
     leeg ? knop('Leer 5 nieuwe dingen', extra, 'hoofd groot') : knop('Instappen', () => startRit(root, buildSession()), 'hoofd groot'),
     leeg ? null : h('ol', { class: 'haltes', 'aria-label': 'Onderweg' },
@@ -122,20 +121,3 @@ function laatsteDagen(n) {
 }
 const knowsEnoughToRead = (s) => knownWordsCount(s) >= 30;
 
-// Lege toestand: de trein slaapt in de remise tot je herhalingen weer klaarstaan.
-function slapendeTrein() {
-  const svg = `<svg viewBox="0 0 340 130" role="img" aria-label="Een trein die slaapt in de remise">
-    <path d="M10 118h320" stroke="#15123a" stroke-width="6" stroke-linecap="round"/><path d="M10 118h320" stroke="#8a86b4" stroke-width="2" stroke-dasharray="3 9"/>
-    <g stroke="#15123a" stroke-width="4" stroke-linejoin="round">
-      <path d="M18 44h200c14 0 22 6 30 20l10 40H18z" fill="#f3f4fa"/>
-      <path d="M18 84h242l6 20H18z" fill="#3a7bff"/>
-      <path d="M32 54h40v22H32zM84 54h40v22H84zM136 54h40v22h-40z" fill="#cdeefa"/>
-      <path d="M190 54h36c8 0 12 4 16 12l4 10h-56z" fill="#cdeefa"/>
-      <circle cx="62" cy="112" r="10" fill="#cfcce6"/><circle cx="150" cy="112" r="10" fill="#cfcce6"/><circle cx="238" cy="112" r="10" fill="#cfcce6"/>
-    </g>
-    <path d="M200 64q6 6 12 0M222 64q6 6 12 0" fill="none" stroke="#15123a" stroke-width="3.5" stroke-linecap="round"/>
-    <path d="M226 76q6 5 12 0" fill="none" stroke="#15123a" stroke-width="3" stroke-linecap="round"/>
-    <path d="M196 92h56" stroke="#ffd43b" stroke-width="5" stroke-linecap="round"/>
-  </svg><span class="vb-zzz" aria-hidden="true"><i>z</i><i>z</i><i>Z</i></span>`;
-  return h('div', { class: 'vb-slaap', html: svg });
-}

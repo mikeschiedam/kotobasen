@@ -18,18 +18,20 @@ const server = http.createServer((req, res) => {
 const fouten = [];
 const ok = (voorwaarde, wat) => { console.log(`${voorwaarde ? '  ok ' : '  FOUT'}  ${wat}`); if (!voorwaarde) fouten.push(wat); };
 
-// Een gebruiker die al begonnen is, zonder netwerk (geen Google Fonts en geen Supabase nodig).
+// Een ingelogde gebruiker die al begonnen is, zonder netwerk (geen Google Fonts; Supabase is nagebootst, zie nepSupabase).
 const begin = () => {
   if (sessionStorage.getItem('rook')) return;
   sessionStorage.setItem('rook', '1');
   const nu = Date.now();
-  localStorage.setItem('kotobasen:v1:local', JSON.stringify({ v: 1, profile: { name: 'Test', onboarded: true, path: 'kana', createdAt: nu, updatedAt: nu } }));
+  sessionStorage.setItem('nep-sessie', JSON.stringify({ user: { id: 'u1', email: 'test@example.com' } }));
+  localStorage.setItem('nep-rij', JSON.stringify({ data: { v: 1, profile: { name: 'Test', onboarded: true, path: 'kana', createdAt: nu, updatedAt: nu } }, updated_at: new Date(nu).toISOString() }));
 };
 
 async function nieuweTab(browser, toestel, basis) {
   const ctx = await browser.newContext(toestel === 'telefoon' ? { ...devices['iPhone 12'] } : { viewport: { width: 1366, height: 900 } });
   await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => r.abort());
   await ctx.addInitScript(begin);
+  await ctx.addInitScript(nepSupabase);
   const p = await ctx.newPage();
   p.setDefaultTimeout(5000);
   const js = [];
@@ -99,8 +101,8 @@ async function schrijven(p, toestel) {
   await startRit(p, [{ kind: 'ex', id: 'h:ka', forceFmt: 'kana-schrijf' }, { kind: 'ex', id: 'h:ka', forceFmt: 'kana-schrijf' }]);
   await p.waitForSelector('.tv-svg');
   await p.waitForTimeout(300);
-  const strekenNaarScherm = async () => {
-    const box = await p.locator('.tv-svg').boundingBox();
+  const strekenNaarScherm = async (vak = '.rit-vak .tv-svg') => {
+    const box = await p.locator(vak).boundingBox();
     const paden = await p.evaluate(async () => (await import('/js/data/streken.js')).STREKEN['か']);
     const pts = await p.evaluate((paden) => paden.map((d) => {
       const el = document.createElementNS('http://www.w3.org/2000/svg', 'path'); el.setAttribute('d', d);
@@ -117,14 +119,96 @@ async function schrijven(p, toestel) {
   await p.getByRole('button', { name: /Klaar/ }).click();
   await p.waitForSelector('.terugkoppeling');
   ok(!(await p.locator('.terugkoppeling.fout').count()), `${toestel}: か goed geschreven wordt goed gerekend`);
+  ok(await p.locator('.terugkoppeling .vergelijk .vg-vak').count() === 2, `${toestel}: jij en het voorbeeld staan naast elkaar`);
+  // De oefenlus: streken in de verkeerde volgorde worden afgekeurd, met uitleg.
+  await p.getByRole('button', { name: /Nog eens schrijven/ }).click();
+  await p.waitForSelector('.oefenlus .tv-svg');
+  const omgezet = await strekenNaarScherm('.oefenlus .tv-svg');
+  for (const st of [omgezet[1], omgezet[0], omgezet[2]]) {
+    await p.mouse.move(...st[0]); await p.mouse.down();
+    for (const q of st.slice(1)) await p.mouse.move(...q, { steps: 2 });
+    await p.mouse.up();
+  }
+  await p.locator('.oefenlus').getByRole('button', { name: 'Controleer' }).click();
+  await p.waitForSelector('.oefenlus .vg-punten');
+  ok(/volgorde klopt niet/.test(await p.locator('.oefenlus .vg-punten').innerText()), `${toestel}: verkeerde volgorde wordt uitgelegd`);
+  await p.keyboard.press('Escape');
+  ok(!(await p.locator('.oefenlus').count()), `${toestel}: oefenlus sluit met Escape`);
   await p.locator('.terugkoppeling .knop.hoofd').first().click();
   await p.waitForSelector('.tv-svg');
-  const box = await p.locator('.tv-svg').boundingBox();
+  const box = await p.locator('.rit-vak .tv-svg').boundingBox();
   await p.mouse.move(box.x + 20, box.y + 20); await p.mouse.down();
   await p.mouse.move(box.x + box.width - 20, box.y + box.height - 20, { steps: 8 }); await p.mouse.up();
   await p.getByRole('button', { name: /Klaar/ }).click();
   await p.waitForSelector('.terugkoppeling');
   ok(await p.locator('.terugkoppeling.fout').count() === 1, `${toestel}: één streep in plaats van か wordt fout gerekend`);
+}
+
+// Met accounts aan (een nep-Supabase zonder netwerk): eerst welkom, dan rondkijken als gast of inloggen, en pas daarna kiezen waar je instapt.
+const nepSupabase = () => {
+  const luisteraars = [];
+  let sessie = JSON.parse(sessionStorage.getItem('nep-sessie') || 'null');
+  const zet = (s, ev) => { sessie = s; sessionStorage.setItem('nep-sessie', JSON.stringify(s)); setTimeout(() => luisteraars.forEach((f) => f(ev, s)), 0); };
+  const rij = () => JSON.parse(localStorage.getItem('nep-rij') || 'null');
+  // Vastgezet, zodat de meegeleverde echte bibliotheek (js/vendor/supabase.js) hem niet overschrijft.
+  Object.defineProperty(window, 'supabase', { configurable: false, writable: false, value: { createClient: () => ({
+    auth: {
+      getSession: async () => ({ data: { session: sessie } }),
+      onAuthStateChange: (f) => { luisteraars.push(f); return { data: { subscription: { unsubscribe() {} } } }; },
+      signInWithPassword: async ({ email }) => { const s = { user: { id: 'u1', email } }; zet(s, 'SIGNED_IN'); return { data: { session: s }, error: null }; },
+      signUp: async ({ email }) => { const s = { user: { id: 'u1', email } }; zet(s, 'SIGNED_IN'); return { data: { session: s, user: s.user }, error: null }; },
+      signOut: async () => { zet(null, 'SIGNED_OUT'); return { error: null }; },
+      resetPasswordForEmail: async () => ({ error: null }),
+    },
+    from: () => ({
+      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: rij(), error: null }) }) }),
+      upsert: async (r) => { localStorage.setItem('nep-rij', JSON.stringify({ data: r.data, updated_at: r.updated_at })); return { error: null }; },
+    }),
+  }) } });
+};
+
+async function accounts(browser, basis, toestel) {
+  const ctx = await browser.newContext(toestel === 'telefoon' ? { ...devices['iPhone 12'] } : { viewport: { width: 1366, height: 900 } });
+  await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/, (r) => r.abort());
+  await ctx.addInitScript(nepSupabase);
+  const p = await ctx.newPage();
+  p.setDefaultTimeout(5000);
+  const js = [];
+  p.on('pageerror', (e) => js.push(e.message));
+  try {
+    await p.goto(basis + '/#/vandaag');
+    await p.waitForSelector('.welkom');
+    ok(p.url().endsWith('#/welkom'), `${toestel}: zonder account kom je op de welkomstpagina`);
+    ok(!(await p.getByText('Ik begin bij nul').count()), `${toestel}: welkom vraagt nog niet hoe ver je bent`);
+    await p.getByRole('button', { name: /rondkijken zonder account/i }).click();
+    await p.waitForSelector('text=Hoe ver ben je al?');
+    ok(await p.locator('#gastbalk').isVisible(), `${toestel}: als gast staat er dat niets bewaard wordt`);
+    await p.getByRole('button', { name: /Ik begin bij nul/ }).click();
+    await p.waitForSelector('.vertrek');
+    ok((await p.evaluate(() => localStorage.getItem('kotobasen:v1:local'))) === null, `${toestel}: gast schrijft niets in localStorage`);
+    await p.locator('#gastbalk-knop').click();
+    await p.waitForSelector('.welkom .account-form');
+    await p.locator('.welkom input[type=email]').fill('test@example.com');
+    await p.locator('.welkom input[type=password]').fill('geheim-wachtwoord');
+    await p.locator('.welkom .account-form button[type=submit]').click();
+    await p.waitForSelector('.vertrek');
+    ok(p.url().endsWith('#/vandaag') && !(await p.locator('#gastbalk').isVisible()), `${toestel}: na een account maken ga je verder waar je als gast was`);
+    await p.reload();
+    await p.waitForSelector('.vertrek');
+    ok(true, `${toestel}: na herladen blijf je ingelogd en hoef je niet opnieuw te kiezen`);
+    await p.goto(basis + '/#/lijnen/hira/~'); // alles dicht, dan kan er boven het station niets inklappen
+    await p.waitForSelector('.stationslijst');
+    await p.evaluate(() => window.scrollTo(0, 200));
+    const knop = p.locator('.station-knop').nth(3);
+    const voor = (await knop.boundingBox()).y;
+    await knop.click();
+    await p.waitForTimeout(250);
+    const na = (await p.locator('.station-knop').nth(3).boundingBox()).y;
+    ok(Math.abs(na - voor) < 4 && (await p.evaluate(() => window.scrollY)) > 0, `${toestel}: een station openen springt niet naar boven (${Math.round(voor)} → ${Math.round(na)})`);
+    ok(await p.locator('.stationslijst li.is-open').count() === 1, `${toestel}: het station klapt open in de lijst`);
+  } catch (e) { ok(false, `${toestel}: accounts liep vast: ${e.message.split('\n')[0]}`); }
+  ok(js.length === 0, `${toestel}: geen JavaScript-fouten bij accounts ${js.join(' | ')}`);
+  await ctx.close();
 }
 
 (async () => {
@@ -142,6 +226,7 @@ async function schrijven(p, toestel) {
       }
       ok(js.length === 0, `${toestel}: geen JavaScript-fouten ${js.join(' | ')}`);
       await ctx.close();
+      await accounts(browser, basis, toestel);
     }
   } finally {
     await browser.close();

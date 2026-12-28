@@ -1,5 +1,5 @@
 // Opstarten, navigatie, kopbalk en ongedaan maken.
-import { initBackend, get, subscribe, onSync, getSyncStatus, undo, canUndo, peekUndo, hasBackend, getSession } from './store.js';
+import { initBackend, get, subscribe, onSync, getSyncStatus, undo, canUndo, peekUndo, hasBackend, getSession, isGast } from './store.js';
 import { nextNewItems, item, zetGeluid, buildSession } from './engine.js';
 import { sfx, ttsSupported, hasJapaneseVoice } from './audio.js';
 zetGeluid(() => ttsSupported() && hasJapaneseVoice());
@@ -9,6 +9,7 @@ import { renderLijnen } from './views/lijnen.js';
 import { renderLastig } from './views/lastig.js';
 import { renderInstellingen } from './views/instellingen.js';
 import { renderStart } from './views/start.js';
+import { renderWelkom } from './views/welkom.js';
 import { renderLes } from './views/les.js';
 import { renderLezen, renderMethode } from './views/lezen.js';
 import { renderPraten } from './views/praten.js';
@@ -23,6 +24,7 @@ const routes = {
   lastig: renderLastig,
   instellingen: renderInstellingen,
   start: renderStart,
+  welkom: renderWelkom,
   les: renderLes,
   lezen: renderLezen,
   praten: renderPraten,
@@ -32,11 +34,18 @@ const routes = {
 
 export function go(path) { if (location.hash !== '#/' + path) location.hash = '#/' + path; else route(); }
 
+// Zonder account (en niet als gast) zie je eerst de welkomstpagina. Met een account of als gast kies je daarna waar je instapt.
+export const heeftToegang = () => !hasBackend() || Boolean(getSession()) || isGast();
+let vorigeRoute = '';
 function route() {
   const [name, ...rest] = (location.hash.replace(/^#\/?/, '') || 'vandaag').split('/');
   const s = get();
   let target = routes[name] ? name : 'vandaag';
-  if (!s.profile.onboarded && target !== 'instellingen' && target !== 'methode') target = 'start';
+  if (!heeftToegang()) { if (target !== 'methode' && target !== 'welkom') { history.replaceState(null, '', '#/welkom'); target = 'welkom'; } }
+  else if (target === 'welkom' && (getSession() || !hasBackend())) target = 'vandaag';
+  else if (!s.profile.onboarded && !['instellingen', 'methode', 'welkom'].includes(target)) target = 'start';
+  document.body.dataset.toegang = heeftToegang() ? (isGast() ? 'gast' : 'ja') : 'nee';
+  renderGastBalk();
   const navNaam = target === 'lastig' ? 'voortgang' : target;
   document.querySelectorAll('[data-nav]').forEach((a) => { if (a.dataset.nav === navNaam) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   view.innerHTML = '';
@@ -44,7 +53,9 @@ function route() {
   view.className = 'view-' + target;
   routes[target](view, rest.map(decodeURIComponent));
   view.focus({ preventScroll: true });
-  window.scrollTo(0, 0);
+  // Binnen dezelfde pagina (bijvoorbeeld een andere lijn of een ander station kiezen) blijft je plek staan.
+  if (target !== vorigeRoute) window.scrollTo(0, 0);
+  vorigeRoute = target;
   applyBodyPrefs();
   updateLED();
 }
@@ -104,7 +115,7 @@ document.getElementById('led').addEventListener('click', () => {
 
 function renderSync(st) {
   const b = document.getElementById('sync');
-  const labels = { lokaal: 'Alleen deze browser', uitgelogd: 'Niet ingelogd', bezig: 'Opslaan…', ok: 'Opgeslagen', fout: 'Niet opgeslagen', offline: 'Offline' };
+  const labels = { lokaal: 'Alleen deze browser', uitgelogd: 'Niet ingelogd', gast: 'Wordt niet bewaard', bezig: 'Opslaan…', ok: 'Opgeslagen', fout: 'Niet opgeslagen', offline: 'Offline' };
   b.dataset.state = st.state;
   b.querySelector('.sync-tekst').textContent = labels[st.state] || st.state;
   b.title = st.msg || (st.state === 'lokaal' ? 'Je voortgang staat in deze browser. Koppel Supabase om in te loggen en op meerdere apparaten te leren.' : labels[st.state]);
@@ -133,11 +144,19 @@ document.getElementById('sync').addEventListener('click', () => {
   sfx.tap();
   const st = getSyncStatus();
   if (!hasBackend()) toast('Je voortgang staat alleen in deze browser. Zie de README om accounts aan te zetten.');
-  else if (!getSession()) go('instellingen');
+  else if (!getSession()) go('welkom');
   else toast(st.msg || 'Je voortgang is opgeslagen in je account.');
 });
 
 window.addEventListener('hashchange', route);
+
+// Als gast: altijd zichtbaar dat er niets bewaard wordt, met één tik naar een account.
+function renderGastBalk() {
+  const balk = document.getElementById('gastbalk');
+  if (!balk) return;
+  balk.hidden = !isGast();
+}
+document.getElementById('gastbalk-knop')?.addEventListener('click', () => { sfx.tap(); go('welkom'); });
 
 (async function boot() {
   onSync(renderSync);
@@ -145,10 +164,16 @@ window.addEventListener('hashchange', route);
   catch (e) { console.error(e); toast('Inloggen kon niet worden gestart. Je leert nu lokaal verder.', { fout: true }); }
   renderSync(getSyncStatus());
   let lastUser = getSession()?.user?.id;
+  let lastGast = isGast();
   subscribe(() => {
-    // Wissel van account of samenvoegen na inloggen: scherm verversen.
+    // Wissel van account, samenvoegen na inloggen of gast worden: scherm verversen.
     const u = getSession()?.user?.id;
-    if (u !== lastUser) { lastUser = u; if (!isRitActief()) route(); }
+    if (u !== lastUser || isGast() !== lastGast) {
+      const nuIngelogd = u && !lastUser;
+      lastUser = u; lastGast = isGast();
+      if (nuIngelogd && location.hash.startsWith('#/welkom')) location.hash = '#/vandaag';
+      else if (!isRitActief()) route();
+    }
   });
   route();
 })();

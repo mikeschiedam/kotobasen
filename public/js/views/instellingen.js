@@ -1,5 +1,6 @@
 // Instellingen en account. Elke wijziging is direct zichtbaar en kan ongedaan gemaakt worden.
-import { get, update, replaceAll, defaultState, hasBackend, getSession, signIn, signUp, signOut, resetPassword, getSyncStatus, pushNow } from '../store.js';
+import { get, update, replaceAll, defaultState, hasBackend, getSession, signOut, getSyncStatus, pushNow, isGast, stopGast } from '../store.js';
+import { accountFormulier } from './account.js';
 import { h, knop, toast, naar } from '../ui.js';
 import { sfx, speak, ttsSupported, hasJapaneseVoice, stemSoort, stemNaam, micSupported } from '../audio.js';
 
@@ -97,52 +98,15 @@ function account() {
       h('p', { class: 'klein-tekst zacht' }, sync.msg || 'Je voortgang wordt automatisch opgeslagen in je account.'),
       h('div', { class: 'rij' },
         knop('Nu opslaan', async () => { await pushNow(); toast(getSyncStatus().state === 'ok' ? 'Opgeslagen in je account.' : getSyncStatus().msg, { fout: getSyncStatus().state !== 'ok' }); }, 'klein'),
-        knop('Uitloggen', async () => { await signOut(); toast('Je bent uitgelogd.'); naar('vandaag'); }, 'klein')));
+        knop('Uitloggen', async () => { await signOut(); toast('Je bent uitgelogd.'); naar('welkom'); }, 'klein')));
     return box;
   }
-  box.append(h('p', { class: 'klein-tekst' }, 'Log in om je voortgang te bewaren en op elk apparaat verder te gaan. Wat je al hebt geleerd zonder account, neem je mee.'));
-  const email = h('input', { class: 'veld', type: 'email', autocomplete: 'email', required: true, id: 'acc-email' });
-  const pw = h('input', { class: 'veld', type: 'password', autocomplete: 'current-password', minlength: 8, required: true, id: 'acc-pw' });
-  const melding = h('div', { 'aria-live': 'polite' });
-  const bezig = (b, txt) => { b.disabled = true; b.dataset.label = b.textContent; b.innerHTML = `<span class="laden"></span> ${txt}`; };
-  const klaar = (b) => { b.disabled = false; b.textContent = b.dataset.label; };
-  const fout = (e) => melding.replaceChildren(h('p', { class: 'melding fout' }, vertaalFout(e.message)));
-  const inlog = knop('Inloggen', async (e) => {
-    const b = e.currentTarget; if (!email.value || !pw.value) { fout({ message: 'Vul je e-mailadres en wachtwoord in.' }); return; }
-    bezig(b, 'Inloggen…');
-    try { await signIn(email.value.trim(), pw.value); toast('Ingelogd. Je voortgang wordt samengevoegd.'); naar('vandaag'); }
-    catch (err) { fout(err); } finally { klaar(b); }
-  }, 'hoofd');
-  const reg = knop('Account maken', async (e) => {
-    const b = e.currentTarget; if (!email.value || pw.value.length < 8) { fout({ message: 'Kies een wachtwoord van minstens 8 tekens.' }); return; }
-    bezig(b, 'Account maken…');
-    try {
-      const r = await signUp(email.value.trim(), pw.value);
-      if (!r.session) melding.replaceChildren(h('p', { class: 'melding' }, 'Bijna klaar: open de bevestigingsmail die we je stuurden en klik op de link. Daarna kun je hier inloggen.'));
-      else { toast('Account gemaakt en ingelogd.'); naar('vandaag'); }
-    } catch (err) { fout(err); } finally { klaar(b); }
-  });
-  const vergeten = knop('Wachtwoord vergeten', async () => {
-    if (!email.value) { fout({ message: 'Vul eerst je e-mailadres in.' }); return; }
-    try { await resetPassword(email.value.trim()); melding.replaceChildren(h('p', { class: 'melding' }, 'Als dit adres bij ons bekend is, staat er een mail klaar om je wachtwoord opnieuw in te stellen.')); }
-    catch (err) { fout(err); }
-  }, 'stil');
-  box.append(
-    h('label', { class: 'naam-veld', for: 'acc-email' }, 'E-mailadres', email),
-    h('label', { class: 'naam-veld', for: 'acc-pw' }, 'Wachtwoord (minstens 8 tekens)', pw),
-    h('div', { class: 'rij' }, inlog, reg, vergeten), melding);
-  pw.addEventListener('keydown', (e) => { if (e.key === 'Enter') inlog.click(); });
+  if (isGast()) box.append(h('p', { class: 'melding' }, 'Je kijkt rond zonder account: je voortgang wordt niet bewaard. Maak een account om hem te bewaren; wat je nu deed, neem je mee.'));
+  else box.append(h('p', { class: 'klein-tekst' }, 'Log in om je voortgang te bewaren en op elk apparaat verder te gaan.'));
+  box.append(accountFormulier({ modus: isGast() ? 'maken' : 'inloggen', id: 'inst' }));
+  if (isGast()) box.append(knop('Stoppen met rondkijken', () => { stopGast(); naar('welkom'); }, 'stil klein'));
   return box;
 }
-function vertaalFout(m) {
-  if (/invalid login/i.test(m)) return 'E-mailadres of wachtwoord klopt niet.';
-  if (/already registered|already exists/i.test(m)) return 'Er bestaat al een account met dit e-mailadres. Log in, of vraag een nieuw wachtwoord aan.';
-  if (/email not confirmed/i.test(m)) return 'Je e-mailadres is nog niet bevestigd. Klik eerst op de link in de bevestigingsmail.';
-  if (/rate limit/i.test(m)) return 'Te veel pogingen achter elkaar. Wacht een paar minuten en probeer het opnieuw.';
-  if (/fetch|network/i.test(m)) return 'Geen verbinding met de server. Controleer je internet.';
-  return m;
-}
-
 // ---------- Bouwstenen ----------
 function rij(label, uitleg, control) {
   if (!control) return null;

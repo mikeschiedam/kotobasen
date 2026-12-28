@@ -1,4 +1,6 @@
-// Toestand van de app: lokaal opgeslagen (offline-kopie) en, als je bent ingelogd, gesynchroniseerd met Supabase.
+// Toestand van de app. Met een account: een offline-kopie in deze browser, gesynchroniseerd met Supabase.
+// Als gast (rondkijken zonder account) staat alles alleen in deze tab (sessionStorage) en is het weg als je hem sluit.
+// Zonder Supabase-configuratie werkt de app zoals vroeger: alles in deze browser.
 import { CONFIG } from './config.js';
 
 const PREFIX = 'kotobasen:v1:';
@@ -14,7 +16,7 @@ export function defaultState() {
   const now = Date.now();
   return {
     v: 1,
-    profile: { name: '', onboarded: false, path: null, createdAt: now, updatedAt: now },
+    profile: { name: '', onboarded: false, path: null, createdAt: now, updatedAt: 0 },
     settings: {
       newPerDay: 10, retention: 0.9, sound: true, volume: 0.6, tts: true, mic: false,
       furigana: 'altijd', handschrift: false, focus: 'gebalanceerd', maxReviews: 120, meerkeuze: false, updatedAt: now,
@@ -39,10 +41,14 @@ export const today = (d = new Date()) => {
 
 function key(u = uid) { return PREFIX + u; }
 
+const GAST = 'kotobasen:gast'; // los van de gegevens zelf (die staan onder key('gast'))
+const opslag = (u = uid) => (u === 'gast' ? sessionStorage : localStorage);
+export const isGast = () => uid === 'gast';
+
 export function loadLocal(u = 'local') {
   uid = u;
   try {
-    const raw = localStorage.getItem(key(u));
+    const raw = opslag(u).getItem(key(u));
     state = raw ? upgrade(JSON.parse(raw)) : defaultState();
   } catch (e) {
     console.warn('Kon lokale voortgang niet lezen', e);
@@ -69,7 +75,7 @@ export const get = () => state;
 export const currentUid = () => uid;
 
 function saveLocal() {
-  try { localStorage.setItem(key(), JSON.stringify(state)); }
+  try { opslag().setItem(key(), JSON.stringify(state)); }
   catch (e) { console.warn('Opslaan in deze browser mislukt', e); }
 }
 
@@ -120,6 +126,11 @@ export function merge(a, b) {
   const out = upgrade(a);
   const newer = (x, y) => ((x?.updatedAt || 0) >= (y?.updatedAt || 0) ? x : y);
   out.profile = { ...newer(a.profile, b.profile) };
+  // Een lege (nieuwe) toestand mag een account dat al begonnen is niet terugzetten naar "kies waar je instapt".
+  const leeg = (x) => !Object.keys(x.cards || {}).length;
+  for (const [x, y] of [[a, b], [b, a]]) {
+    if (x.profile?.onboarded && !y.profile?.onboarded && leeg(y)) out.profile = { ...x.profile };
+  }
   out.settings = { ...newer(a.settings, b.settings) };
   out.skill = structuredClone(newer(a.skill, b.skill));
   out.cards = { ...a.cards };
@@ -169,12 +180,13 @@ export async function initBackend() {
   const { data } = await sb.auth.getSession();
   session = data.session;
   if (session) await adoptUser(session.user.id);
+  else if (sessionStorage.getItem(GAST)) { loadLocal('gast'); setSync('gast'); }
   else { loadLocal('local'); setSync('uitgelogd'); }
   sb.auth.onAuthStateChange(async (event, s) => {
     const prev = session?.user?.id;
     session = s;
     if (event === 'SIGNED_IN' && s && s.user.id !== prev) await adoptUser(s.user.id);
-    if (event === 'SIGNED_OUT') { loadLocal('local'); setSync('uitgelogd'); }
+    if (event === 'SIGNED_OUT') { sessionStorage.removeItem(GAST); loadLocal('local'); setSync('uitgelogd'); }
   });
   window.addEventListener('online', () => pushNow());
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') pushNow(); });
@@ -183,14 +195,14 @@ export async function initBackend() {
 
 // Bij inloggen: lokale gastvoortgang + opgeslagen accountvoortgang + server samenvoegen.
 async function adoptUser(id) {
-  const guestRaw = localStorage.getItem(key('local'));
-  const guest = guestRaw ? JSON.parse(guestRaw) : null;
+  // Wat je als gast deed (deze tab) en oude voortgang van vóór de accounts (deze browser) neem je mee.
+  const lees = (opsl, k) => { try { return JSON.parse(opsl.getItem(k) || 'null'); } catch { return null; } };
+  const gasten = [lees(sessionStorage, key('gast')), lees(localStorage, key('local'))].filter((g) => g && (Object.keys(g.cards || {}).length || g.profile?.onboarded));
+  sessionStorage.removeItem(GAST);
   loadLocal(id);
   let merged = state;
-  if (guest && Object.keys(guest.cards || {}).length) {
-    merged = merge(merged, guest);
-    localStorage.removeItem(key('local'));
-  }
+  for (const g of gasten) merged = merge(merged, g);
+  if (gasten.length) { sessionStorage.removeItem(key('gast')); localStorage.removeItem(key('local')); }
   setSync('bezig');
   try {
     const { data, error } = await sb.from('progress').select('data, updated_at').eq('user_id', id).maybeSingle();
@@ -245,4 +257,20 @@ export async function accessToken() {
   if (!sb) return null;
   const { data } = await sb.auth.getSession();
   return data.session?.access_token || null;
+}
+
+// Rondkijken zonder account: niets wordt bewaard buiten deze tab.
+export function startGast() {
+  sessionStorage.setItem(GAST, '1');
+  // Oude voortgang van vóór de accounts staat nog in deze browser: laat die zien, maar sla niets meer op in localStorage.
+  const oud = localStorage.getItem(key('local'));
+  if (oud && !sessionStorage.getItem(key('gast'))) sessionStorage.setItem(key('gast'), oud);
+  loadLocal('gast');
+  setSync('gast');
+}
+export function stopGast() {
+  sessionStorage.removeItem(GAST);
+  sessionStorage.removeItem(key('gast'));
+  loadLocal('local');
+  setSync(hasBackend() ? 'uitgelogd' : 'lokaal');
 }

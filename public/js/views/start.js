@@ -1,5 +1,5 @@
-// Start: kennismaken, een instappunt kiezen en (optioneel) een korte, adaptieve plaatsingstoets.
-import { get, update } from '../store.js';
+// Start (na een account maken, of als gast): kiezen waar je instapt, of een korte, adaptieve plaatsingstoets.
+import { get, update, isGast, getSession } from '../store.js';
 import { stations, item, applyPlacement, kanaDistractors, vocabDistractors, shuffle } from '../engine.js';
 import { h, knop, wordHTML, rubyHTML, toast, naar } from '../ui.js';
 import { sfx } from '../audio.js';
@@ -12,18 +12,11 @@ export function renderStart(root) {
   const bewaarNaam = () => update((st) => { st.profile.name = naam.value.trim().slice(0, 40); st.profile.updatedAt = Date.now(); }, { silent: true });
 
   root.append(h('div', { class: 'start' },
-    h('div', { class: 'start-held' },
-      h('div', {},
-        h('h1', {}, 'Japans leren, één rit per dag'),
-        h('p', {}, 'Elke dag zet de app een korte rit voor je klaar: wat je bijna vergeet, plus een beetje nieuwe stof. Hoe beter je iets kent, hoe moeilijker de vraag. Waar je vaak struikelt, krijg je extra hulp.'),
-        h('p', { class: 'klein-tekst zacht' }, 'Je leert hier de basis: kana, de eerste woorden en zinsbouw. Daarnaast is luisteren naar echt Japans (podcasts, video’s) het belangrijkste wat je kunt doen.')),
-      h('div', { class: 'groot-bord', 'aria-hidden': 'true' },
-        h('div', { class: 'jp', lang: 'ja' }, 'しゅっぱつ'),
-        h('div', { class: 'streep' }),
-        h('div', { class: 'stationsbord-buren' }, h('span', {}, '← nul'), h('span', {}, 'Japans →')),
-        h('div', { class: 'nl' }, 'shuppatsu: vertrek'))),
+    h('p', { class: 'start-stap' }, isGast() ? 'Rondkijken zonder account' : getSession() ? 'Je account is klaar' : 'Beginnen'),
+    h('h1', {}, 'Hoe ver ben je al?'),
+    h('p', { class: 'start-intro' }, 'Kies waar je begint. Weet je het niet zeker, doe dan de korte toets: die stopt zodra hij weet waar je staat.'),
+    isGast() ? h('p', { class: 'melding' }, 'Je kijkt rond zonder account. Wat je hier kiest en leert, wordt niet bewaard.') : null,
     h('label', { class: 'naam-veld', for: 'naam' }, 'Hoe mogen we je noemen?', naam),
-    h('h2', {}, 'Waar stap je in?'),
     h('div', { class: 'kaartjes' },
       kaartje('Ik begin bij nul', 'Je begint met de eerste vijf hiragana. Binnen een paar weken lees je alle kana.', 'var(--lijn-hira)', () => {
         bewaarNaam(); applyPlacement([], 'nul'); sfx.vertrek(); naar('vandaag');

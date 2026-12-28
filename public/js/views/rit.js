@@ -7,7 +7,7 @@ import {
 } from '../engine.js';
 import { toonAankomst, blaadjes } from '../aankomst.js';
 import { ezelFor, UITSPRAAK, toKatakana } from '../data/kana.js';
-import { tekenVak, nakijken, nakijkTekst, laadStreken, streekVolgorde } from '../schrijven.js';
+import { tekenVak, nakijken, laadStreken, streekVolgorde, vergelijking, oefenLus } from '../schrijven.js';
 import { ezelBeeldEl } from '../ezelbeeld.js';
 import { tip } from '../tips.js';
 import { romajiToKana, romajiMatches, kanaMatches, normKana, distance, romajiVarianten, kanaToRomaji } from '../kana-util.js';
@@ -140,14 +140,12 @@ function render() {
 function balk() {
   const done = rit.i, total = rit.steps.length;
   const p = total ? done / total : 0;
-  // Het scherm wordt per vraag opnieuw opgebouwd: zet de trein eerst waar hij stond en laat hem dan naar de nieuwe plek rijden.
+  // Het scherm wordt per vraag opnieuw opgebouwd: zet de balk eerst waar hij stond en laat hem dan aangroeien.
   const van = rit.vorigeP ?? p;
   rit.vorigeP = p;
   const spoor = h('div', { class: 'spoor', role: 'progressbar', 'aria-valuemin': 0, 'aria-valuemax': total, 'aria-valuenow': done, 'aria-label': 'Voortgang van de rit', style: { '--p': van } },
       h('span', { class: 'spoor-bed', 'aria-hidden': 'true' }),
-      h('span', { class: 'gereden', 'aria-hidden': 'true' }),
-      h('span', { class: 'spoor-eind', 'aria-hidden': 'true', html: EINDBORD_SVG }),
-      h('span', { class: 'trein', 'aria-hidden': 'true', html: TREIN_SVG }));
+      h('span', { class: 'gereden', 'aria-hidden': 'true' }));
   if (van !== p) requestAnimationFrame(() => requestAnimationFrame(() => spoor.style.setProperty('--p', p)));
   return h('div', { class: 'rit-balk' },
     h('strong', {}, rit.titel),
@@ -163,40 +161,6 @@ function stoppen() {
   if (rit.goed + rit.fout === 0) { naar(rit.terug || 'vandaag'); return; }
   renderEinde(true);
 }
-// Het treintje boven de voortgang: een stuurwagen met schuine neus en een rijtuig erachter, op een spoor met dwarsliggers.
-// Kleuren volgen de lijn van wat je oefent (--lijn).
-const TREIN_SVG = `<svg viewBox="0 0 100 38" focusable="false">
-  <g stroke="var(--inkt)" stroke-linejoin="round" stroke-linecap="round">
-    <path d="M63 9.5 69 3.5 75 9.5" fill="none" stroke-width="1.6"/><path d="M65 3.5h8" stroke-width="1.8"/>
-    <rect x="44" y="18" width="8" height="5" fill="var(--inkt)" stroke-width="1"/>
-    <g class="tr-bak">
-      <rect x="2" y="9" width="44" height="23" rx="4" fill="#fff" stroke-width="2"/>
-      <path d="M3 22.5h42v4.5H3z" fill="var(--lijn)" stroke="none"/>
-      <path d="M3 13.5h42" stroke="var(--lijn)" stroke-width="1.2" opacity=".5"/>
-      <g fill="#cdeefa" stroke-width="1.4"><rect x="6" y="13" width="6" height="6" rx="1.2"/><rect x="15" y="13" width="6" height="6" rx="1.2"/><rect x="27" y="13" width="6" height="6" rx="1.2"/><rect x="36" y="13" width="6" height="6" rx="1.2"/></g>
-      <path d="M22.5 12.5v15.5h3.5V12.5z" fill="#eef1fb" stroke-width="1.2"/>
-    </g>
-    <g class="tr-kop">
-      <path d="M50 9h26c9 0 15 5 19.5 12.5l2 4c1.4 3-.4 6.5-4 6.5H50z" fill="#fff" stroke-width="2"/>
-      <path d="M51 22.5h45.6l1 2.4c.3.7.4 1.4.3 2.1H51z" fill="var(--lijn)" stroke="none"/>
-      <g fill="#cdeefa" stroke-width="1.4"><rect x="54" y="13" width="6" height="6" rx="1.2"/><rect x="63" y="13" width="6" height="6" rx="1.2"/>
-        <path d="M78 12.5h1.5c5.5 0 9.6 2.8 12.6 7.5H78z"/></g>
-      <path d="M71.5 12.5v15.5H75V12.5z" fill="#eef1fb" stroke-width="1.2"/>
-      <path d="M80.5 14l3 4.5" stroke="#fff" stroke-width="1.4" opacity=".9"/>
-      <circle cx="94.6" cy="28.4" r="1.7" fill="var(--geleide)" stroke-width="1"/>
-    </g>
-    <path d="M4 32h92" stroke-width="2.4"/>
-    <g fill="var(--inkt)" stroke="none"><circle cx="10" cy="34.5" r="3.4"/><circle cx="18" cy="34.5" r="3.4"/><circle cx="30" cy="34.5" r="3.4"/><circle cx="38" cy="34.5" r="3.4"/>
-      <circle cx="57" cy="34.5" r="3.4"/><circle cx="65" cy="34.5" r="3.4"/><circle cx="80" cy="34.5" r="3.4"/><circle cx="88" cy="34.5" r="3.4"/></g>
-    <g fill="#cfcce6" stroke="none"><circle cx="10" cy="34.5" r="1.2"/><circle cx="18" cy="34.5" r="1.2"/><circle cx="30" cy="34.5" r="1.2"/><circle cx="38" cy="34.5" r="1.2"/>
-      <circle cx="57" cy="34.5" r="1.2"/><circle cx="65" cy="34.5" r="1.2"/><circle cx="80" cy="34.5" r="1.2"/><circle cx="88" cy="34.5" r="1.2"/></g>
-  </g>
-</svg>`;
-// Eindhalte aan het eind van het spoor: een paaltje met een stationsbordje.
-const EINDBORD_SVG = `<svg viewBox="0 0 22 40" focusable="false"><g stroke="var(--inkt)" stroke-linejoin="round">
-  <path d="M11 14v24" stroke-width="2.4"/><rect x="1.5" y="3" width="19" height="12" rx="2.5" fill="#fff" stroke-width="2"/>
-  <path d="M2.5 11h17" stroke="var(--lijn)" stroke-width="3"/><circle cx="11" cy="7.4" r="2" fill="var(--inkt)" stroke="none"/></g></svg>`;
-
 function reeksPil(n, nieuw = true) {
   const el = h('span', { class: 'reeks' + (n >= 10 ? ' groot' : ''), title: 'Goede antwoorden op rij' }, `${n} op rij`);
   if (!nieuw) el.style.animation = 'none';
@@ -262,8 +226,10 @@ function introKana(card, it) {
       andere ? h('div', { class: 'uitleg-blok' }, h('h3', {}, 'Zelfde klank in hiragana'), h('p', { class: 'jp groot-jp', lang: 'ja' }, andere)) : null,
       volgorde ? h('div', { class: 'uitleg-blok schrijf-uitleg' }, h('h3', {}, 'Zo schrijf je het'),
         h('div', { class: 'schrijf-rij' }, volgorde,
-          h('div', {}, h('p', { class: 'klein-tekst' }, 'De nummers staan waar een streek begint. Schrijf van boven naar beneden en van links naar rechts.'),
-            knop('Nog een keer', () => volgorde.speel(), 'klein')))) : null,
+          h('div', {}, h('p', { class: 'klein-tekst' }, 'Het nummer staat waar een streek begint. Schrijf van boven naar beneden en van links naar rechts.'),
+            h('div', { class: 'rij' },
+              knop('↻ Opnieuw afspelen', () => volgorde.speel(), 'klein'),
+              knop('Zelf proberen', () => oefenLus(it.kana, { naam: it.romaji }), 'klein'))))) : null,
     ),
   ));
   card.append(h('div', { class: 'rij', style: { marginTop: '16px' } }, knop(['Begrepen, oefenen', h('span', { class: 'toets' }, 'Enter')], doorNaOefening, 'hoofd')));
@@ -601,6 +567,7 @@ function schrijven(ctx, { dictee = false } = {}) {
     const u = nakijken(it.kana, vak.streken);
     vak.toonNakijk(u);
     ctx.schrijfUitslag = u;
+    ctx.schrijfStreken = vak.streken.map((st) => st.map((p) => [...p]));
     beantwoord(ctx, u.ok, { geschreven: true, bijna: !u.ok && u.aantal === u.verwacht, ezel: true });
   };
   blok.append(eersteTip || '', vak,
@@ -778,7 +745,6 @@ function beantwoord(ctx, ok, info = {}) {
   const reeksPlek = rit.root.querySelector('.reeks-plek');
   if (reeksPlek) reeksPlek.replaceChildren(...(rit.reeks >= 3 ? [reeksPil(rit.reeks)] : []));
   if (ok && rit.reeks >= 5 && rit.reeks % 5 === 0) setTimeout(() => sfx.reeks(), 250);
-  if (ok) rit.root.querySelector('.spoor .trein')?.classList.add('hup');
   ctx.naAntwoord?.();
   ctx.kaart.classList.toggle('is-fout', !ok);
 
@@ -817,8 +783,10 @@ function beantwoord(ctx, ok, info = {}) {
     fb.append(h('p', { class: 'juist-antwoord' }, h('span', { class: 'jp', lang: 'ja' }, it.kana), ' is ', h('b', {}, it.romaji),
       !ok && info.gegeven && info.gegeven !== it.kana ? h('span', { class: 'zacht' }, `. Jij koos ${info.gegeven} (${KANA_BY_ID[Object.keys(KANA_BY_ID).find((k) => KANA_BY_ID[k].kana === info.gegeven)]?.romaji || '?'}).`) : null,
       !ok && info.getypt ? h('span', { class: 'zacht' }, `. Jij typte "${info.getypt}".`) : null));
-    if (info.geschreven && ctx.schrijfUitslag) fb.append(h('p', { class: 'nakijk-tekst' }, nakijkTekst(ctx.schrijfUitslag)));
-    if (info.geschreven && !ok) fb.append(h('div', { class: 'fb-volgorde' }, streekVolgorde(it.kana, { grootte: 96, klein: true }), h('span', { class: 'zacht klein-tekst' }, 'Zo schrijf je het')));
+    // Schrijven: wat jij schreef en hoe het moet, naast elkaar, met uitleg per streek. Daarna kun je blijven oefenen.
+    if (info.geschreven) fb.append(vergelijking(it.kana, ctx.schrijfStreken || [], ctx.schrijfUitslag || null, { grootte: 112 }),
+      h('div', { class: 'rij fb-oefen' }, knop(ok ? 'Nog eens schrijven' : 'Opnieuw oefenen tot het lukt', () => oefenLus(it.kana, { naam: it.romaji }), 'klein')));
+    else if (!ok && [...it.kana].length === 1) fb.append(h('div', { class: 'rij fb-oefen' }, knop('Schrijven oefenen', () => oefenLus(it.kana, { naam: it.romaji }), 'klein stil')));
     if (!ok && info.ezel) {
       const eigen = get().notes?.[it.id]?.tekst;
       fb.append(h('div', { class: 'ezel-herinnering' }, eigen ? null : ezelBeeld(it, 64), h('p', {}, eigen || ezelFor(it))));
