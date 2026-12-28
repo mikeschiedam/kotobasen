@@ -1435,3 +1435,14 @@ body[data-toegang="nee"] .top { grid-template-columns: auto 1fr; }
   body:has(.rit-scherm) .gastbalk { display: none; }
 }
 .eb-a { stroke-width: 2.6; stroke-dasharray: 6 4; opacity: .85; }
+/* Plaatjes bij de ezelsbruggetjes: extra onderdelen */
+.eb-wit { fill: var(--bord); stroke: #8a8a86; stroke-width: 1.6; stroke-linejoin: round; }
+.eb-dik { stroke-width: 2.6; }
+.eb-rood { fill: var(--shu); stroke: none; }
+.eb-rood.eb-zacht { opacity: .35; }
+.eb-label { font-family: var(--f-ui); font-weight: 700; font-size: 15px; fill: var(--shu); text-anchor: middle; }
+.eb-label.eb-klein { font-size: 9px; }
+.eb-label.eb-zwart { fill: var(--inkt); }
+.eb-label.eb-grijs { fill: #8a8a86; }
+.eb-label.eb-wit-tekst { fill: #fff; }
+.eb-label.eb-groot { font-size: 26px; }
