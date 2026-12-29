@@ -49,7 +49,7 @@ export function toonAankomst({ lijn, sts, idx, soort = 'bereikt' }) {
     const nog = sts.length - 1 - idx;
     const code = lijn.code + String(idx + 1);
     const titel = soort === 'eind' ? 'Eindstation!' : soort === 'stevig' ? 'Station stevig!' : 'Station bereikt!';
-    const tekst = soort === 'eind' ? `Laatste stationstoets gehaald met 100%. Je hebt de hele ${lijn.naam} gereden.${lijn.id === 'hira' ? ' Hoofdstuk 2 begint: katakana.' : lijn.id === 'kata' ? ' Hoofdstuk 3 begint: je eerste woorden.' : ''}`
+    const tekst = soort === 'eind' ? `Laatste stationstoets gehaald met 100%. Je hebt de hele ${lijn.naam} gereden.${lijn.id === 'hira' ? ' Hoofdstuk 2 begint: je eerste woorden.' : lijn.id === 'kata' ? ' Hoofdstuk 4 begint: zinnen maken.' : ''}`
       : soort === 'stevig' ? `Alles van ${st.naam} zit nu stevig in je geheugen. Het station krijgt een gouden ster op de kaart.`
         : `Stationstoets van ${st.naam} gehaald met 100%.${volgende ? ` ${volgende.naam} is nu open.` : ''} Nog ${nog} ${nog === 1 ? 'station' : 'stations'} tot het eindpunt.`;
 

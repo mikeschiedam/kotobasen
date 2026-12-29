@@ -46,6 +46,7 @@ Conclusie: ezelsbruggetjes helpen je over de eerste drempel, en daarna doet herh
 **Wat de app doet.**
 - Elk kana heeft een Nederlands ezelsbruggetje en een uitspraakuitleg voor Nederlandstaligen. De ezelsbruggetjes volgen de beelden uit de boeken *Learn Hiragana* en *Learn Katakana* van Tofugu, in eigen Nederlandse woorden; de tekeningen erbij zijn zelf gemaakt (het echte teken, met eromheen het beeld en het belangrijke deel in rood). Beeld plus klank is precies wat Matsunaga onderzocht.
 - Bij de introductie kun je meteen je eigen ezelsbruggetje opschrijven; dat zie je daarna in plaats van het standaardbeeld, omdat zelf bedachte beelden beter blijven hangen.
+- Na hiragana komen eerst 40 woorden die je ermee kunt lezen, en dan pas katakana. Zo gebruik je de tekens meteen, en katakana (vooral leenwoorden) heeft minder haast.
 - Hiragana en katakana leer je na elkaar, niet door elkaar. Afwisselen helpt om dingen uit elkaar te houden die je al een beetje kent, maar twee tekens voor dezelfde klank tegelijk leren geeft vooral verwarring en meer werk per dag. Dat is een keuze van de app, geen harde uitkomst uit onderzoek.
 - Je leert elk kana ook schrijven, in de goede streekvolgorde (animatie bij de introductie, daarna overtrekken, en schrijven en dictee bij het herhalen, als je de klank al herkent). Schrijven dwingt je de vorm zelf op te halen in plaats van te herkennen, en die moeite is wat het geheugen versterkt (zie "ophalen versterkt" hierboven).
 - Kana komen per rij binnen (あいうえお, dan かきくけこ), in kleine porties.

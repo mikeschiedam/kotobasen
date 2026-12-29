@@ -154,7 +154,7 @@ async function kanaVormen(p, toestel) {
   ok(/^4 goed/.test(await p.locator('.teller').innerText()), `${toestel}: vlot lezen gaat vanzelf door en telt een fout niet als goed`);
 }
 
-// Hoofdstukken: eerst alle hiragana, dan katakana. En schrijven is iets anders dan lezen.
+// Hoofdstukken: eerst alle hiragana, dan woorden, dan katakana. En schrijven is iets anders dan lezen.
 async function hoofdstukken(p, toestel) {
   const r = await p.evaluate(async () => {
     const [m, e, srs] = await Promise.all([import('/js/store.js'), import('/js/engine.js'), import('/js/srs.js')]);
@@ -168,8 +168,13 @@ async function hoofdstukken(p, toestel) {
     // Bezig met hiragana, terwijl er al katakana en woorden begonnen waren.
     zet(2, 0, [...e.stations('kata')[0].ids, ...e.stations('woord')[0].ids]);
     uit.een = soorten(); uit.status = e.stationStatus('kata', e.stations('kata')[0]);
-    zet(99, 0); uit.twee = [...new Set(e.nextNewItems(8).map((x) => x.slice(0, 2)))].join();
-    zet(99, 99); uit.drie = e.nextNewItems(8).map((x) => x.slice(0, 2)); uit.n = e.hoofdstuk().n;
+    const nieuw = () => [...new Set(e.nextNewItems(8).map((x) => x.slice(0, 2)))].join();
+    zet(99, 0); uit.twee = nieuw(); uit.n2 = e.hoofdstuk().n;
+    const veertig = [...e.stations('woord')[0].ids, ...e.stations('woord')[1].ids];
+    zet(99, 0); m.update((s) => { for (const id of veertig) s.cards[id] = srs.review(srs.newCard(), 3, nu); for (const st of e.stations('woord').slice(0, 2)) s.behaald[st.id] = { t: 1 }; });
+    uit.drie = nieuw(); uit.n3 = e.hoofdstuk().n;
+    zet(99, 99); m.update((s) => { for (const id of veertig) s.cards[id] = srs.review(srs.newCard(), 3, nu); for (const st of e.stations('woord').slice(0, 2)) s.behaald[st.id] = { t: 1 }; });
+    uit.vier = nieuw(); uit.n4 = e.hoofdstuk().n;
     zet(1, 0); const id = e.stations('hira')[0].ids[0], voor = m.get().cards[id];
     e.recordAnswer({ id, fmt: 'kana-overtrek', ok: true, ms: 3000 }); uit.overtrek = JSON.stringify(m.get().cards[id]) === JSON.stringify(voor);
     e.recordAnswer({ id, fmt: 'kana-dictee', ok: false, ms: 3000 }); const na = m.get().cards[id]; uit.fout = na.s === voor.s && na.lapses === voor.lapses && na.w.reps === 1;
@@ -178,8 +183,9 @@ async function hoofdstukken(p, toestel) {
     return uit;
   });
   ok(r.een === 'h:' && r.status === 'dicht', `${toestel}: tijdens hiragana komt er niets anders langs, ook niet wat al begonnen was (${r.een})`);
-  ok(r.twee === 'k:', `${toestel}: na alle hiragana komt katakana, nog geen woorden (${r.twee})`);
-  ok(r.n === 3 && r.drie.length > 0 && r.drie.every((x) => x === 'v:'), `${toestel}: na alle kana komen de eerste woorden (${r.drie.length})`);
+  ok(r.n2 === 2 && r.twee === 'v:', `${toestel}: na alle hiragana komen de eerste woorden, nog geen katakana (${r.twee})`);
+  ok(r.n3 === 3 && r.drie === 'k:', `${toestel}: na 40 woorden komt katakana, en even geen nieuwe woorden (${r.drie})`);
+  ok(r.n4 === 4 && /g:/.test(r.vier) && /v:/.test(r.vier), `${toestel}: na alle katakana komen zinnen en weer woorden (${r.vier})`);
   ok(r.overtrek && r.fout, `${toestel}: overtrekken en fout schrijven veranderen niets aan hoe goed je leest`);
   ok(r.dag1 > 0 && r.dag1 < 0.15, `${toestel}: een net geleerd teken staat niet meteen vol (${Math.round(r.dag1 * 100)}%)`);
 }

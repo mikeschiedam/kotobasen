@@ -15,8 +15,8 @@ export const domainOf = (id) => (id.startsWith('v:') ? 'vocab' : id.startsWith('
 
 export const LINES = [
   { id: 'hira', naam: 'Hiragana-lijn', code: 'H', kleur: 'var(--lijn-hira)' },
-  { id: 'kata', naam: 'Katakana-lijn', code: 'K', kleur: 'var(--lijn-kata)' },
   { id: 'woord', naam: 'Woorden-lijn', code: 'W', kleur: 'var(--lijn-woord)' },
+  { id: 'kata', naam: 'Katakana-lijn', code: 'K', kleur: 'var(--lijn-kata)' },
   { id: 'gram', naam: 'Grammatica-lijn', code: 'G', kleur: 'var(--lijn-gram)' },
   { id: 'kanji', naam: 'Kanji-lijn', code: 'J', kleur: 'var(--lijn-kanji)' },
 ];
@@ -66,21 +66,22 @@ export function stationProgress(ids, s = get()) {
 // dichte lijn hoort staat stil: geen nieuwe stof, geen herhalingen, geen toets. Het gaat verder zodra de lijn opengaat.
 export const HOOFDSTUKKEN = [
   { n: 1, lijn: 'hira', naam: 'Hiragana' },
-  { n: 2, lijn: 'kata', naam: 'Katakana', opent: 'als je alle hiragana-toetsen hebt gehaald' },
-  { n: 3, lijn: 'woord', naam: 'Eerste woorden', opent: 'als je alle katakana-toetsen hebt gehaald' },
-  { n: 4, lijn: 'gram', naam: 'Zinnen maken', opent: 'bij 40 woorden', woorden: 40 },
-  { n: 5, lijn: 'kanji', naam: 'Kanji', opent: 'bij 100 woorden', woorden: 100 },
+  { n: 2, lijn: 'woord', naam: 'Eerste woorden', opent: 'als je alle hiragana-toetsen hebt gehaald' },
+  { n: 3, lijn: 'kata', naam: 'Katakana', opent: 'als je 40 woorden kent' },
+  { n: 4, lijn: 'gram', naam: 'Zinnen maken', opent: 'als je alle katakana-toetsen hebt gehaald' },
+  { n: 5, lijn: 'kanji', naam: 'Kanji', opent: 'bij 100 woorden' },
 ];
+// Zoveel woorden (allemaal in hiragana te lezen) voordat katakana begint. En wie er al veel meer kent, hoeft niet terug.
+const WOORDEN_VOOR_KATA = 40, VER_GEVORDERD = 150;
 const lijnKlaar = (lijn, s) => { const b = behaaldMap(s); return stations(lijn).every((st) => b[st.id]); };
 export function lijnOpen(lijn, s = get()) {
   if (lijn === 'hira') return true;
-  // Wie al veel verder is (na de plaatsingstoets, of van vóór de hoofdstukken) hoeft niet terug.
-  const woorden = knownWordsCount(s);
-  if (woorden >= 40 && (lijn === 'kata' || lijn === 'woord' || lijn === 'gram')) return true;
-  if (lijn === 'kata') return lijnKlaar('hira', s);
-  if (lijn === 'woord') return lijnKlaar('hira', s) && lijnKlaar('kata', s);
-  if (lijn === 'kanji') return woorden >= 100 || (woorden >= 40 && KANJI.some((k) => isIntroduced(k.id, s)));
-  return false;
+  const woorden = knownWordsCount(s), ver = woorden >= VER_GEVORDERD;
+  if (lijn === 'woord') return ver || lijnKlaar('hira', s);
+  // Wie katakana al kent (plaatsingstoets) houdt die lijn, ook met weinig woorden.
+  if (lijn === 'kata') return ver || lijnKlaar('kata', s) || (woorden >= WOORDEN_VOOR_KATA && lijnKlaar('hira', s));
+  if (lijn === 'gram') return ver || (woorden >= WOORDEN_VOOR_KATA && lijnKlaar('kata', s));
+  return lijnOpen('gram', s) && (woorden >= 100 || KANJI.some((k) => isIntroduced(k.id, s)));
 }
 // Waar je nu bent: het verste hoofdstuk dat open is.
 export const hoofdstuk = (s = get()) => HOOFDSTUKKEN.filter((x) => lijnOpen(x.lijn, s)).at(-1);
@@ -475,8 +476,9 @@ export function nextNewItems(n, s = get()) {
   const take = (id) => { if (out.length < n && !out.includes(id) && mag(id)) out.push(id); };
   // Kana in de volgorde van de stations: eerst alle hiragana, dan alle katakana.
   const kq = KANA.filter((k) => mag(k.id)).sort((a, b) => (a.script === b.script ? 0 : a.script === 'h' ? -1 : 1)).map((k) => k.id);
-  // Hoofdstuk 1 en 2: alleen tekens, een hele rij tegelijk. De volgende rij komt na de toets van deze.
-  if (!lijnOpen('woord', s)) return rowChunk(kq, n, true);
+  // Hoofdstuk 1 en 3 zijn tekenhoofdstukken: alleen die tekens nieuw, een hele rij tegelijk. De volgende rij komt na de toets.
+  const tekens = !lijnOpen('woord', s) || (lijnOpen('kata', s) && !lijnKlaar('kata', s) && !lijnOpen('gram', s));
+  if (tekens) return rowChunk(kq, n, true);
   const vocabQueue = () => VOCAB.filter((v) => mag(v.id) && vocabReady(v, s)).map((v) => v.id);
   // Grammatica: hooguit één nieuwe les per dag, zodra er genoeg woorden zijn.
   const gramToday = s.log.some((e) => e.id.startsWith('g:') && e.t > startOfDay() && s.cards[e.id]?.reps === 1);
