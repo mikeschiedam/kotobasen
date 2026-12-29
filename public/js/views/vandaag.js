@@ -1,10 +1,10 @@
 // Vandaag: één grote knop om in te stappen, met in één regel wat je te wachten staat. Opzij: waar je bent en je week.
 import { get, today } from '../store.js';
 import { buildSession, newQuota, dueCards, nextNewItems, item, streak, topConfusions, troubleItems, LINES, HOOFDSTUKKEN, hoofdstuk, toetsKlaar, schrijfDue, stations, isBehaald, stationStatus } from '../engine.js';
-import { h, knop, code, naar } from '../ui.js';
+import { h, knop, code } from '../ui.js';
 import { startRit } from './rit.js';
 import { tip } from '../tips.js';
-import { aanraders } from './oefenen.js';
+import { aanraders, flashTegel } from './oefenen.js';
 import { n5Stand } from '../n5.js';
 
 export function renderVandaag(root) {
@@ -46,7 +46,6 @@ export function renderVandaag(root) {
       regels.map(([soort, wat, n]) => h('li', {}, h('span', { class: 'halte-soort' }, soort), h('span', { class: 'halte-wat' }, wat), h('span', { class: 'halte-n' }, String(n))))),
     h('div', { class: 'vertrek-extra' },
       leeg ? null : knop('Extra nieuwe stof', extra, 'stil'),
-      Object.keys(s.cards).length >= 5 ? knop('Door elkaar oefenen', () => naar('mix'), 'stil') : null,
       q.quota <= 0 && !leeg ? h('span', { class: 'klein-tekst zacht', title: q.reden || null }, 'Dagdoel nieuwe stof gehaald') : null),
   );
 
@@ -72,7 +71,7 @@ export function renderVandaag(root) {
   const zij = h('div', { class: 'zijkolom' }, waar, week,
     lastig ? h('a', { class: 'bord lastig-link', href: '#/lastig' }, h('strong', {}, `${lastig} lastige ${lastig === 1 ? 'punt' : 'punten'}`), h('span', {}, 'Bekijk en oefen gericht')) : null);
 
-  root.append(h('div', { class: 'vandaag' }, h('div', { class: 'hoofdkolom' }, bord, daarna), zij));
+  root.append(h('div', { class: 'vandaag' }, h('div', { class: 'hoofdkolom' }, bord, flashTegel(s), daarna), zij));
   root.append(h('p', { class: 'klein-tekst zacht', style: { marginTop: '32px' } }, h('a', { href: '#/methode' }, 'Lees over de methode')));
 }
 

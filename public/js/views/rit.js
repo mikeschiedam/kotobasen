@@ -26,7 +26,7 @@ const schrijfTeken = (it) => (it.type === 'kanji' ? it.jp : it.kana);
 const schriftNaam = (it) => (it.type === 'kanji' ? 'kanji' : it.script === 'h' ? 'hiragana' : 'katakana');
 const soortNaam = { 'kana-mc': 'Lezen', 'kana-type': 'Lezen en typen', 'kana-reverse': 'Herkennen', 'kana-listen': 'Luisteren', 'vocab-mc': 'Betekenis', 'vocab-rev': 'Welk woord?', 'vocab-listen': 'Luisteren', 'vocab-read': 'Lezing typen', 'vocab-prod': 'Zelf zeggen', 'vocab-speak': 'Uitspreken', 'gram-kies': 'Grammatica', 'gram-zin': 'Zin bouwen', 'gram-bet': 'Grammatica', contrast: 'Verschil zien', 'kana-schrijf': 'Schrijven', 'kana-dictee': 'Dictee', 'kana-overtrek': 'Natekenen', 'kana-zoek': 'Zoeken', 'kana-woord': 'Woord lezen', 'vocab-bedenk': 'Betekenis', 'vocab-hoor': 'Luisteren', 'gram-typ': 'Grammatica', 'gram-bedenk': 'Grammatica', 'gram-vorm': 'Vorm maken', 'kanji-mc': 'Betekenis', 'kanji-bedenk': 'Betekenis', 'kanji-lees': 'Lezen in een woord', 'kanji-overtrek': 'Natekenen', 'kanji-schrijf': 'Schrijven' };
 
-// Met `einde` is het een stapel flitskaarten (Door elkaar): fout komt één keer terug in dezelfde vorm, en de uitslag is van die pagina.
+// Met `einde` is het een stapel flitskaarten (Flashcards): fout komt één keer terug in dezelfde vorm, en de uitslag is van die pagina.
 export function startRit(root, steps, { titel = 'Rit van vandaag', terug = 'vandaag', einde = null } = {}) {
   rit = { root, steps: [...steps], i: 0, titel, terug, einde, uitslag: [], start: Date.now(), goed: 0, fout: 0, nieuw: 0, herhaal: {}, geschiedenis: [], klaar: false, reeks: 0, besteReeks: 0, wachtrij: [], gevierd: new Set(), toetsen: {} };
   telToetsen();
@@ -60,7 +60,7 @@ function renderToetsStart(card, step) {
     h('div', { class: 'kaart-midden' },
       h('div', { class: 'toets-bord', lang: 'ja' }, st?.naam || ''),
       tip('toets'),
-      h('p', { class: 'toets-uitleg' }, `${step.aantal} vragen. Alles goed = station behaald${volgendSt ? ` en ${volgendSt.naam} gaat open` : ''}.${step.oud ? ' Tussendoor komt oude stof; die telt niet mee.' : ''}`),
+      h('p', { class: 'toets-uitleg' }, `${step.aantal} vragen. Alles goed = station behaald${volgendSt ? ` en ${volgendSt.naam} gaat open` : ''}.`),
       h('div', { class: 'rij', style: { justifyContent: 'center' } }, knop(['Start de toets', h('span', { class: 'toets' }, 'Enter')], volgende_, 'hoofd')))));
   rit.onEnter = volgende_;
   function volgende_() { volgende(); }
@@ -990,24 +990,26 @@ function renderEinde(vroeg = false) {
   const foutloos = !vroeg && totaal >= 5 && rit.fout === 0;
   const wrap = h('div', { class: 'rit' }, h('div', { class: 'bord einde' + (foutloos ? ' foutloos' : '') }));
   const box = wrap.firstChild;
-  if (verdientStempel) {
-    const regel = totaal ? `${totaal} antwoorden, ${Math.round((rit.goed / totaal) * 100)}% goed` : '';
-    const st = h('div', { class: 'rit-kaartje' + (nieuwStempel ? ' is-nieuw' : ''), html: kaartjeSVG(today(), { titel: rit.titel || 'Rit van vandaag', regel }) });
-    box.append(st);
-    if (nieuwStempel) { setTimeout(() => sfx.tap(), 580); setTimeout(() => sfx.stempel(), 850); setTimeout(() => sfx.vertrek(), 1300); }
-  }
+  // Vaste volgorde: kop, kaartje met stempel, cijfers, wat je nu kunt doen.
   if (foutloos) box.append(h('div', { class: 'foutloos-lint' }, 'Alles goed!'));
-  box.append(h('h1', {}, totaal === 0 ? 'Er stond niets klaar' : vroeg ? 'Je bent uitgestapt' : foutloos ? 'Foutloos gereden' : 'Rit voltooid'));
+  box.append(h('h1', {}, totaal === 0 ? 'Er stond niets klaar' : vroeg ? 'Tussenstop' : foutloos ? 'Foutloos gereden' : 'Rit voltooid'));
+  if (verdientStempel) {
+    const regel = `${totaal} ${totaal === 1 ? 'antwoord' : 'antwoorden'}, ${Math.round((rit.goed / totaal) * 100)}% goed`;
+    box.append(h('div', { class: 'rit-kaartje is-nieuw', html: kaartjeSVG(today(), { titel: rit.titel || 'Rit van vandaag', regel }) }));
+    setTimeout(() => { if (box.isConnected) sfx.stempel(); }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 1050); // als de stempel het papier raakt
+    if (nieuwStempel) setTimeout(() => { if (box.isConnected) sfx.vertrek(); }, 1700);
+  }
   if (totaal) {
+    const cijfer = (waarde, naam) => h('div', {}, h('b', {}, waarde), h('span', {}, naam));
     box.append(h('div', { class: 'cijfers' },
-      h('div', {}, h('b', {}, String(totaal)), h('span', {}, 'antwoorden')),
-      h('div', {}, h('b', {}, Math.round((rit.goed / totaal) * 100) + '%'), h('span', {}, 'goed')),
-      h('div', {}, h('b', {}, String(rit.nieuw)), h('span', {}, 'nieuw geleerd')),
-      h('div', {}, h('b', {}, String(rit.besteReeks)), h('span', {}, 'langste reeks')),
-      h('div', {}, h('b', {}, formatDuur(Date.now() - rit.start).replace(' minuten', ' min').replace(' minuut', ' min')), h('span', {}, 'onderweg'))));
-    box.append(h('p', { style: { margin: '0 auto 16px' } }, eindAdvies(rit.goed / totaal)));
+      cijfer(Math.round((rit.goed / totaal) * 100) + '%', 'goed'),
+      cijfer(String(totaal), totaal === 1 ? 'antwoord' : 'antwoorden'),
+      cijfer(String(rit.nieuw), 'nieuw geleerd'),
+      cijfer(String(rit.besteReeks), 'langste reeks'),
+      cijfer(formatDuur(Date.now() - rit.start).replace(' minuten', ' min').replace(' minuut', ' min'), 'onderweg')));
+    box.append(h('p', { class: 'einde-tekst' }, vroeg ? 'Wat je deed is bewaard. Stap weer in wanneer je wilt.' : eindAdvies(rit.goed / totaal)));
   } else {
-    box.append(h('p', { style: { margin: '0 auto 16px' } }, 'Kom later terug, of leer extra nieuwe stof vanaf de pagina Vandaag.'));
+    box.append(h('p', { class: 'einde-tekst' }, 'Kom later terug, of leer extra nieuwe stof vanaf de pagina Vandaag.'));
   }
   if (vroeg && !verdientStempel && totaal > 0) box.append(h('p', { class: 'zacht klein-tekst', style: { margin: '0 auto 16px' } }, 'Een stempel krijg je na een volledige rit of na tien antwoorden op een dag.'));
   box.append(h('div', { class: 'rij', style: { justifyContent: 'center' } }, knop((rit.terug || 'vandaag') === 'vandaag' ? 'Terug naar Vandaag' : 'Terug', () => { naar(rit.terug || 'vandaag'); }, 'hoofd')));

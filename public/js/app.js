@@ -27,7 +27,7 @@ import { isRitActief, ritUndo, startRit } from './views/rit.js';
 
 const view = document.getElementById('view');
 // Bij welke knop in het menu hoort een pagina?
-const NAV = { lastig: 'voortgang', les: 'lijnen', ...Object.fromEntries(['train', 'teksten', 'tekst', 'luisteren', 'examen', 'leraar', 'vertalen', 'dagboek', 'praten', 'lezen', 'mix'].map((x) => [x, 'oefenen'])) };
+const NAV = { lastig: 'voortgang', les: 'lijnen', ...Object.fromEntries(['train', 'teksten', 'tekst', 'luisteren', 'examen', 'leraar', 'vertalen', 'dagboek', 'praten', 'lezen', 'flashcards'].map((x) => [x, 'oefenen'])) };
 
 const routes = {
   vandaag: renderVandaag,
@@ -49,7 +49,7 @@ const routes = {
   vertalen: renderVertalen,
   dagboek: renderDagboek,
   voortgang: renderVoortgang,
-  mix: renderMix,
+  flashcards: renderMix,
   methode: renderMethode,
   // Even wachten op je voortgang uit je account (direct na het inloggen).
   laden: (el) => el.append(Object.assign(document.createElement('p'), { className: 'laden-melding', textContent: 'Je voortgang wordt opgehaald…', role: 'status' })),

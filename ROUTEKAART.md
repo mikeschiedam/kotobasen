@@ -15,8 +15,8 @@ Bijgewerkt op 28 december 2026.
 - [x] Kana: meer herkennen voor je schrijft (kiezen op gehoor, zoeken, woorden lezen), plus vier tekenoefeningen bij Oefenen, waaronder vlot lezen op tijd
 - [x] Vijf hoofdstukken na elkaar (hiragana, eerste woorden, katakana, zinnen, kanji); wat later komt staat stil
 - [x] Lezen en schrijven van kana apart bijgehouden, met een strenger cijfer voor hoe stevig het zit
-- [x] Door elkaar: eigen stapels flitskaarten (kies wat, hoe en hoeveel) met uitslag
-- [x] In ritten en toetsen komt oude stof tussen de nieuwe door
+- [x] Flashcards: eigen stapels flitskaarten (kies wat, hoe en hoeveel) met uitslag
+- [x] In de rit van vandaag komt oude stof tussen de nieuwe door; een lijn oefenen is alleen die lijn
 - [x] Alles wissen geldt op al je apparaten
 - [x] Instellingen blijven bij je account, ook na uitloggen en op een nieuw apparaat
 - [x] Gesprek voeren met je stem (nog niet op een echte telefoon geprobeerd)

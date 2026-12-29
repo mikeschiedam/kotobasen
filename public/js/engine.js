@@ -173,11 +173,7 @@ export function toetsStappen(stId, s = get(), { ttsOk = kanLuisteren(s) } = {}) 
   // Niet twee keer achter elkaar hetzelfde item op de naad tussen de rondes.
   if (rondes[0].length > 1 && rondes[0].at(-1).id === rondes[1][0].id) rondes[1].push(rondes[1].shift());
   const stappen = [...rondes[0], ...rondes[1]];
-  const aantal = stappen.length;
-  // Tussendoor oude stof die niet meetelt: anders weet je dat het antwoord uit deze rij moet komen.
-  const oud = meeherhalen(plek.st.ids, Math.min(6, Math.floor(aantal / 3)), s);
-  for (let i = oud.length - 1; i >= 0; i--) stappen.splice(i * 3 + 2, 0, { kind: 'ex', id: oud[i] });
-  return [{ kind: 'toetsStart', toets: stId, lijnId: plek.lijnId, aantal, oud: oud.length }, ...stappen];
+  return [{ kind: 'toetsStart', toets: stId, lijnId: plek.lijnId, aantal: stappen.length }, ...stappen];
 }
 export function markeerBehaald(stId) {
   update((s) => {
@@ -557,11 +553,9 @@ export function buildSession(opts = {}, s = get()) {
       if (ITEMS[id].type === 'grammar') { for (const exIdx of shuffle(ITEMS[id].lesson.oefeningen.map((_, i) => i)).slice(0, bekend.length > 1 ? 3 : 6)) ex.push({ kind: 'ex', id, exIdx }); }
       else for (let k = ITEMS[id].type === 'kana' && bekend.length <= 6 ? 3 : 2; k; k--) ex.push({ kind: 'ex', id });
     }
-    // Een klein groepje oefen je nooit alleen.
-    if (!nieuw.length && bekend.length <= 6) ex.push(...meeherhalen(bekend, Math.min(8, bekend.length * 2), s).map((id) => ({ kind: 'ex', id })));
     steps.push(...nieuw.map((id) => ({ kind: 'intro', id })), ...nieuw.map((id) => ({ kind: 'ex', id, trap: 0 })), ...spreid(ex));
     for (const c of topConfusions(s, 2)) if (opts.ids.includes(c.id)) steps.push({ kind: 'contrast', id: c.id, other: c.kana });
-    return geefMee(steps, nieuw, s);
+    return steps; // een lijn oefenen is alleen die lijn; alles door elkaar doe je in de rit van vandaag en bij Flashcards
   }
   // Herhalingen: wat het meest wegzakt eerst.
   const due = dueCards(s, now)
@@ -589,7 +583,7 @@ export function buildSession(opts = {}, s = get()) {
   for (const t of toetsKlaar(s).slice(0, 2)) steps.push(...toetsStappen(t.st.id, s, { ttsOk }));
   return geefMee(steps, fresh, s, due);
 }
-// Oude stof om nieuwe stof heen: wat het minst stevig zit, met wat toeval. Zelfde soort, en niet wat al in de rit zit.
+// Oude stof om nieuwe stof heen, in de rit van vandaag: wat het minst stevig zit, met wat toeval. Zelfde soort, en niet wat al in de rit zit.
 export function meeherhalen(ids, n, s = get(), niet = []) {
   const soorten = new Set(ids.map((id) => ITEMS[id]?.type).filter((t) => t && t !== 'grammar'));
   const weg = new Set([...ids, ...niet]), open = inOpenLijn(s);

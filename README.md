@@ -13,7 +13,7 @@ Het ontwerp volgt een Japans spoorwegnet: elk leerpad is een lijn, elke les een 
 3. **Stationstoets.** Heb je alles van een station gezien, dan volgt aan het eind van de rit een toets: elk item twee keer, in twee richtingen (bij kana: horen en het teken bedenken, met twee tekens die je echt schrijft, en het teken zien en de klank typen). Pas bij 100% is het station behaald: dan rijdt de trein het perron op en gaat het volgende station open. Niet gehaald? Je oefent wat fout ging en doet de toets opnieuw, nu of in een volgende rit.
 4. **Hoofdstukken: één ding tegelijk.** Eerst alle hiragana, dan de eerste 40 woorden, dan alle katakana, dan zinnen (grammatica, met weer nieuwe woorden) en vanaf 100 woorden kanji. Een hoofdstuk gaat open als het vorige af is; wat bij een dicht hoofdstuk hoort, staat stil.
 5. **Herhalen over dagen en weken.** Alles wat je leerde, komt terug vlak voordat je het vergeet (FSRS): eerst na een dag, dan na een paar dagen, dan na weken. Elke rit begint met die herhalingen; nieuwe stof komt er in kleine porties tussendoor.
-Bij **Oefenen → Door elkaar** maak je je eigen stapel flitskaarten uit wat je al hebt geleerd: je kiest wat (hiragana, katakana, woorden, kanji), hoe (lezen, andersom, luisteren, schrijven, dictee, zoeken) en hoeveel.
+Bij **Flashcards** (op Vandaag en bij Oefenen) maak je je eigen stapel flitskaarten uit wat je al hebt geleerd: je kiest wat (hiragana, katakana, woorden, kanji), hoe (lezen, andersom, luisteren, schrijven, dictee, zoeken) en hoeveel.
 
 6. **Stevig.** Weet je een station na weken nog, dan krijgt het de status Stevig.
 

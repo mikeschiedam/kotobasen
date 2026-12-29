@@ -115,11 +115,19 @@ export function kaartjeSVG(datum, { titel = 'Rit van vandaag', regel = '', kleur
   <text x="18" y="76" font-family="var(--f-fun)" font-size="34" fill="var(--inkt)" letter-spacing="1">${d}.${m}.${y.slice(2)}</text>
   <text x="18" y="102" font-family="var(--f-ui)" font-weight="800" font-size="16" fill="var(--inkt)">${e(titel)}</text>
   <text x="18" y="124" font-family="var(--f-ui)" font-weight="600" font-size="13" fill="var(--inkt-2)">${e(regel)}</text>
-  <circle class="kj-gat" cx="288" cy="62" r="9" fill="var(--bord)" stroke="var(--inkt)" stroke-width="2.5"/>
-  <g class="kj-stempel" transform="rotate(-14 288 112)">
-    <circle cx="288" cy="112" r="24" fill="none" stroke="var(--fout)" stroke-width="3.5"/>
-    <circle cx="288" cy="112" r="19" fill="none" stroke="var(--fout)" stroke-width="1.2"/>
-    <text x="288" y="121" text-anchor="middle" font-family="var(--f-jp)" font-weight="700" font-size="24" fill="var(--fout)">済</text>
+  <circle class="kj-gat" cx="287" cy="56" r="9" fill="var(--bord)" stroke="var(--inkt)" stroke-width="2.5"/>
+  <g transform="translate(287 104)">
+    <g class="kj-stempel">
+      <circle r="24" fill="none" stroke="var(--fout)" stroke-width="3.5"/>
+      <circle r="19" fill="none" stroke="var(--fout)" stroke-width="1.2"/>
+      <text y="9" text-anchor="middle" font-family="var(--f-jp)" font-weight="700" font-size="24" fill="var(--fout)">済</text>
+    </g>
+    <g class="kj-hand" aria-hidden="true">
+      <path d="M-7 -20c2-14-7-22-7-34a14 14 0 0 1 28 0c0 12-9 20-7 34z" fill="var(--fout)" stroke="var(--inkt)" stroke-width="2.5"/>
+      <rect x="-20" y="-22" width="40" height="12" rx="4" fill="var(--inkt)"/>
+      <rect x="-27" y="-12" width="54" height="16" rx="4" fill="#fff" stroke="var(--inkt)" stroke-width="2.5"/>
+      <path d="M-25 2h50" stroke="var(--fout)" stroke-width="4"/>
+    </g>
   </g>
 </svg>`;
 }

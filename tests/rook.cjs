@@ -190,7 +190,7 @@ async function hoofdstukken(p, toestel) {
   ok(r.dag1 > 0 && r.dag1 < 0.15, `${toestel}: een net geleerd teken staat niet meteen vol (${Math.round(r.dag1 * 100)}%)`);
 }
 
-// Door elkaar, meeherhalen en alles wissen.
+// Flashcards, meeherhalen in de dagrit, en alles wissen.
 async function doorElkaar(p, toestel) {
   const r = await p.evaluate(async () => {
     const [m, e, srs] = await Promise.all([import('/js/store.js'), import('/js/engine.js'), import('/js/srs.js')]);
@@ -200,11 +200,12 @@ async function doorElkaar(p, toestel) {
     m.update((s) => { s.cards = {}; s.behaald = {}; s.conf = {}; s.log = []; const st = e.stations('hira')[0]; s.behaald[st.id] = { t: 1 }; for (const id of st.ids) s.cards[id] = srs.review(srs.newCard(), 3, nu - 5 * 864e5); });
     const oud = new Set(e.stations('hira')[0].ids), rij = e.stations('hira')[1];
     const les = e.buildSession({ ids: rij.ids });
-    uit.mee = les.filter((x) => x.trap === 0).every((x) => x.mee?.length === 2 && x.mee.every((id) => oud.has(id)));
+    uit.lijn = les.every((x) => rij.ids.includes(x.id) && !x.mee) && e.buildSession({ ids: [...oud] }).every((x) => oud.has(x.id));
+    for (const id of oud) m.get().cards[id].due = nu + 864e5;
+    uit.mee = e.buildSession({ ttsOk: true }).filter((x) => x.trap === 0).every((x) => x.mee?.length === 2 && x.mee.every((id) => oud.has(id)));
     for (const id of rij.ids) m.get().cards[id] = srs.review(srs.newCard(), 3, nu);
     const toets = e.buildSession({ toets: rij.id });
-    uit.vul = toets.filter((x) => x.kind === 'ex' && !x.toets).map((x) => x.id);
-    uit.toetsOk = uit.vul.length > 0 && uit.vul.every((id) => oud.has(id)) && toets.filter((x) => x.toets && x.id).length === toets[0].aantal && Boolean(toets.at(-1).toets);
+    uit.toetsOk = toets.slice(1).every((x) => x.toets && rij.ids.includes(x.id)) && toets.length - 1 === toets[0].aantal;
     for (const id of rij.ids) delete m.get().cards[id];
     // Na alles wissen mag een ander apparaat met een oude kopie niets terugzetten.
     const voor = structuredClone(m.get());
@@ -215,12 +216,13 @@ async function doorElkaar(p, toestel) {
     uit.terug = Object.keys(m.merge(m.get(), samen).cards).length === Object.keys(voor.cards).length;
     return uit;
   });
-  ok(r.mee, `${toestel}: bij een nieuwe rij komt oude stof tussendoor`);
-  ok(r.toetsOk, `${toestel}: de stationstoets heeft oude tekens ertussen die niet meetellen`);
+  ok(r.lijn, `${toestel}: een lijn oefenen geeft alleen stof van die lijn`);
+  ok(r.mee, `${toestel}: in de rit van vandaag komt oude stof tussen de nieuwe`);
+  ok(r.toetsOk, `${toestel}: de stationstoets gaat alleen over dat station`);
   ok(r.wis, `${toestel}: na alles wissen zet een ander apparaat niets terug, en je instellingen blijven`);
   ok(r.terug, `${toestel}: alles wissen ongedaan maken houdt stand`);
 
-  await naarPagina(p, 'mix');
+  await naarPagina(p, 'flashcards');
   ok(await p.getByRole('button', { name: /Kanji/ }).first().isDisabled() && await p.getByRole('button', { name: /Katakana/ }).isDisabled(), `${toestel}: kanji en katakana kies je pas als je ze hebt geleerd`);
   for (const naam of ['Andersom', 'Luisteren']) { const k = p.locator('.mix-knop', { hasText: naam }); if (await k.count() && await k.getAttribute('aria-pressed') === 'true') await k.click(); }
   await p.locator('.mix-knop', { hasText: /^10$/ }).click();
@@ -228,6 +230,15 @@ async function doorElkaar(p, toestel) {
   await p.locator('.mix-knop', { hasText: 'Zoeken' }).click();
   ok(/10 kaarten/.test(await p.locator('.mix-start .knop').innerText()), `${toestel}: een tweede manier geeft een grotere stapel`);
   await p.locator('.mix-knop', { hasText: 'Zoeken' }).click();
+  const aan = () => p.locator('.mix-knop[data-k^="hoe-"][aria-pressed="true"]').count(), alle = await p.locator('.mix-knop[data-k^="hoe-"]').count();
+  await p.getByRole('button', { name: 'Alles aan' }).click(); const na = await aan();
+  await p.getByRole('button', { name: 'Alles uit' }).click();
+  ok(na === alle && await aan() === 0, `${toestel}: alles aan en alles uit (${na} van ${alle})`);
+  await p.locator('.mix-knop[data-k^="hoe-"]').nth(0).click();
+  await p.locator('.mix-knop[data-k^="hoe-"]').nth(alle - 1).click({ modifiers: ['Shift'] });
+  ok(await aan() === alle, `${toestel}: met Shift kies je een hele reeks`);
+  await p.getByRole('button', { name: 'Alles uit' }).click();
+  await p.locator('.mix-knop[data-k="hoe-lezen"]').click();
   await p.locator('.mix-start .knop').click();
   const vormen = new Set();
   for (let i = 0; i < 8 && await p.locator('.mix-uitslag').count() === 0; i++) {
@@ -246,6 +257,15 @@ async function doorElkaar(p, toestel) {
   ok(/4 van 5 goed/.test(await p.locator('.mix-uitslag h1').innerText()) && await p.locator('.mix-fouten li').count() === 1, `${toestel}: de uitslag telt de eerste poging en noemt de fout`);
   await p.locator('.mix-uitslag .knop.hoofd').click();
   ok(await p.locator('.rit-scherm .kaart').count() === 1 && /1$/.test((await p.locator('.rit-balk .teller').innerText()).trim()), `${toestel}: de fouten kun je meteen nog eens doen`);
+  // Eindscherm: de stempel valt op zijn plek in het kaartje, onder de kop.
+  await naarPagina(p, 'vandaag');
+  ok(await p.locator('.hoofdkolom .vertrek + .mix-tegel').count() === 1, `${toestel}: Flashcards staat onder de rit van vandaag`);
+  await startRit(p, [{ kind: 'ex', id: 'h:a', forceFmt: 'kana-type' }]);
+  await p.locator('.invoer').fill('a'); await p.keyboard.press('Enter');
+  await p.locator('.fb-verder .knop.hoofd').click();
+  await p.waitForSelector('.rit-kaartje'); await p.waitForTimeout(2300);
+  const plek = await p.evaluate(() => { const v = (q) => document.querySelector(q).getBoundingClientRect(); const k = v('.rit-kaartje svg'), z = v('.kj-stempel circle'), t = v('.einde h1'); return { in: z.left > k.left + k.width * 0.7 && z.right < k.right && z.top > k.top && z.bottom < k.bottom, midden: Math.abs((z.left + z.width / 2 - k.left) / k.width - 287 / 340), onder: t.bottom <= k.top, hand: getComputedStyle(document.querySelector('.kj-hand')).opacity }; });
+  ok(plek.in && plek.midden < 0.01 && plek.onder && plek.hand === '0', `${toestel}: de stempel staat recht op het kaartje, onder de kop`);
   await naarPagina(p, 'oefenen');
   await p.evaluate(async () => { const m = await import('/js/store.js'); const b = window.__bewaar; m.update((s) => { Object.assign(s, b); }, { silent: true }); });
 }

@@ -1,4 +1,4 @@
-// Door elkaar: je eigen stapel flitskaarten. Jij kiest wat (alleen stof die je al hebt geleerd), hoe en hoeveel.
+// Flashcards: je eigen stapel flitskaarten. Jij kiest wat (alleen stof die je al hebt geleerd), hoe en hoeveel.
 import { get } from '../store.js';
 import { item, inOpenLijn, isIntroduced, kanSchrijven, kanaWoorden, stevig, spreid, shuffle, lijnOpen, HOOFDSTUKKEN } from '../engine.js';
 import { KANA } from '../data/kana.js';
@@ -69,14 +69,17 @@ export function renderMix(root) {
   const scherm = h('div', { class: 'mix' });
   root.append(scherm);
 
+  let laatste = null; // laatst aangeklikte manier, voor een reeks met Shift
   const teken = () => {
+    const had = document.activeElement?.dataset?.k;
     scherm.innerHTML = '';
-    scherm.append(terugLink(), h('h1', { class: 'pagina-kop' }, 'Door elkaar'));
+    scherm.append(terugLink(), h('h1', { class: 'pagina-kop' }, 'Flashcards'));
     if (!kan.length) {
       scherm.append(h('p', { class: 'melding' }, 'Je stapel is nog leeg. Doe eerst je eerste rit, dan kun je hier stampen.'), knop('Naar Vandaag', () => naar('vandaag'), 'hoofd'));
       return;
     }
-    const chip = (aan, inhoud, klik, uit = false) => h('button', { type: 'button', class: 'mix-knop', 'aria-pressed': String(aan), disabled: uit || null, onclick: () => { sfx.tap(); klik(); bewaar(keuze); teken(); } }, inhoud);
+    const doe = (klik) => (e) => { sfx.tap(); klik(e); bewaar(keuze); teken(); };
+    const chip = (id, aan, inhoud, klik, uit = false) => h('button', { type: 'button', class: 'mix-knop', 'data-k': id, 'aria-pressed': String(aan), disabled: uit || null, onclick: doe(klik) }, inhoud);
     const wissel = (lijst, id) => (lijst.includes(id) ? lijst.filter((x) => x !== id) : [...lijst, id]);
     const dicht = (id) => (lijnOpen(id, s) ? 'nog niets geleerd' : `hoofdstuk ${HOOFDSTUKKEN.find((x) => x.lijn === id).n}`);
     // Alleen manieren die bij je gekozen stof passen.
@@ -84,14 +87,25 @@ export function renderMix(root) {
     const passend = MANIEREN.filter((m) => [...soorten].some((t) => m[t]) && (!m.geluid || geluid(s)));
     const aantal = stapel(keuze, s).length;
     scherm.append(
-      h('section', {}, h('h2', {}, 'Wat'), h('div', { class: 'mix-keuzes' }, SETS.map((x) => chip(keuze.wat.includes(x.id),
+      h('section', {}, h('h2', {}, 'Wat'), h('div', { class: 'mix-keuzes' }, SETS.map((x) => chip('wat-' + x.id, keuze.wat.includes(x.id),
         [h('b', {}, x.naam), h('span', {}, per[x.id].length ? `${per[x.id].length} geleerd` : dicht(x.id))],
         () => { keuze.wat = wissel(keuze.wat, x.id); }, !per[x.id].length)))),
-      h('section', {}, h('h2', {}, 'Hoe'), h('div', { class: 'mix-keuzes' }, passend.map((m) => chip(keuze.hoe.includes(m.id),
-        [h('b', {}, m.naam), h('span', {}, m.sub)], () => { keuze.hoe = wissel(keuze.hoe, m.id); })))),
-      h('section', {}, h('h2', {}, 'Hoeveel'), h('div', { class: 'mix-keuzes is-klein' }, AANTALLEN.map((n) => chip(keuze.n === n, h('b', {}, n ? String(n) : 'Alles'), () => { keuze.n = n; })))),
+      h('section', {}, h('div', { class: 'mix-kop' }, h('h2', {}, 'Hoe'),
+        h('button', { type: 'button', class: 'tekstknop', 'data-k': 'alles', onclick: doe(() => { keuze.hoe = MANIEREN.map((m) => m.id); }) }, 'Alles aan'),
+        h('button', { type: 'button', class: 'tekstknop', 'data-k': 'niets', onclick: doe(() => { keuze.hoe = []; }) }, 'Alles uit')),
+      h('div', { class: 'mix-keuzes' }, passend.map((m, i) => chip('hoe-' + m.id, keuze.hoe.includes(m.id),
+        [h('b', {}, m.naam), h('span', {}, m.sub)], (e) => {
+          // Met Shift: alles tussen de vorige klik en deze krijgt dezelfde stand.
+          const van = e.shiftKey ? passend.findIndex((x) => x.id === laatste) : -1;
+          const aan = !keuze.hoe.includes(m.id);
+          const reeks = van < 0 ? [m.id] : passend.slice(Math.min(van, i), Math.max(van, i) + 1).map((x) => x.id);
+          keuze.hoe = aan ? [...new Set([...keuze.hoe, ...reeks])] : keuze.hoe.filter((x) => !reeks.includes(x));
+          laatste = m.id;
+        })))),
+      h('section', {}, h('h2', {}, 'Hoeveel'), h('div', { class: 'mix-keuzes is-klein' }, AANTALLEN.map((n) => chip('n-' + n, keuze.n === n, h('b', {}, n ? String(n) : 'Alles'), () => { keuze.n = n; })))),
       h('div', { class: 'mix-start' }, h('button', { type: 'button', class: 'knop hoofd groot', disabled: aantal ? null : true, onclick: () => speel(root, stapel(keuze, get()), keuze) },
         aantal ? `Schud en begin · ${aantal} ${aantal === 1 ? 'kaart' : 'kaarten'}` : 'Kies wat en hoe')));
+    if (had) scherm.querySelector(`[data-k="${had}"]`)?.focus({ preventScroll: true });
   };
   teken();
 }
@@ -99,7 +113,7 @@ export function renderMix(root) {
 function speel(root, stappen, keuze) {
   sfx.tap();
   root.innerHTML = '';
-  startRit(root, stappen, { titel: 'Door elkaar', terug: 'mix', einde: (el, uitslag, ms) => toonUitslag(el, uitslag, ms, keuze) });
+  startRit(root, stappen, { titel: 'Flashcards', terug: 'flashcards', einde: (el, uitslag, ms) => toonUitslag(el, uitslag, ms, keuze) });
 }
 
 // De uitslag: hoe het in één keer ging, per manier en per soort, en wat er fout ging.

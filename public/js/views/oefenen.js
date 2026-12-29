@@ -62,6 +62,10 @@ export function aanraders(s = get(), max = 2) {
 // Alleen tekens uit een hoofdstuk dat open is.
 const bekendeKana = (s = get()) => { const open = inOpenLijn(s); return KANA.filter((k) => isIntroduced(k.id, s) && open(k.id)); };
 
+// De ingang van Flashcards, hier en op Vandaag.
+export const flashTegel = (s = get()) => h('a', { class: 'mix-tegel', href: '#/flashcards', onclick: () => sfx.tap() },
+  h('strong', {}, 'Flashcards'), h('span', {}, Object.keys(s.cards).length ? 'Alles door elkaar: kies wat, hoe en hoeveel' : 'Na je eerste rit oefen je hier alles door elkaar'), h('span', { class: 'mix-vb', lang: 'ja', 'aria-hidden': 'true' }, 'あ ア 語'));
+
 export function renderOefenen(root) {
   const s = get();
   const alle = GROEPEN.flatMap((g) => g.items);
@@ -75,8 +79,7 @@ export function renderOefenen(root) {
       h('span', { class: 'ot-label' }, 'Nu het nuttigst'), h('strong', {}, top.naam), h('span', { class: 'ot-reden' }, top.reden),
       h('span', { class: 'ot-vb', lang: 'ja', 'aria-hidden': 'true', html: rubyHTML(vb) }), h('span', { class: 'ot-knop' }, 'Beginnen')));
   }
-  root.append(h('a', { class: 'mix-tegel', href: '#/mix', onclick: () => sfx.tap() },
-    h('strong', {}, 'Door elkaar'), h('span', {}, 'Je eigen stapel flitskaarten: kies wat, hoe en hoeveel'), h('span', { class: 'mix-vb', lang: 'ja', 'aria-hidden': 'true' }, 'あ ア 語')));
+  root.append(flashTegel(s));
   for (const g of GROEPEN) root.append(h('section', { class: 'oefen-deel' }, h('h2', {}, g.naam), h('div', { class: 'tegels' }, g.items.map((it) => {
     const r = it.soort && (s.oefen || []).filter((o) => o.s === it.soort).pop();
     return h('a', { class: 'tegel', href: '#/' + it.id, onclick: () => sfx.tap() },
