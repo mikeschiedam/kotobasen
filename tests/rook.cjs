@@ -190,6 +190,66 @@ async function hoofdstukken(p, toestel) {
   ok(r.dag1 > 0 && r.dag1 < 0.15, `${toestel}: een net geleerd teken staat niet meteen vol (${Math.round(r.dag1 * 100)}%)`);
 }
 
+// Door elkaar, meeherhalen en alles wissen.
+async function doorElkaar(p, toestel) {
+  const r = await p.evaluate(async () => {
+    const [m, e, srs] = await Promise.all([import('/js/store.js'), import('/js/engine.js'), import('/js/srs.js')]);
+    const nu = Date.now(), uit = {};
+    window.__bewaar = structuredClone(m.get());
+    localStorage.removeItem('kotobasen:mix');
+    m.update((s) => { s.cards = {}; s.behaald = {}; s.conf = {}; s.log = []; const st = e.stations('hira')[0]; s.behaald[st.id] = { t: 1 }; for (const id of st.ids) s.cards[id] = srs.review(srs.newCard(), 3, nu - 5 * 864e5); });
+    const oud = new Set(e.stations('hira')[0].ids), rij = e.stations('hira')[1];
+    const les = e.buildSession({ ids: rij.ids });
+    uit.mee = les.filter((x) => x.trap === 0).every((x) => x.mee?.length === 2 && x.mee.every((id) => oud.has(id)));
+    for (const id of rij.ids) m.get().cards[id] = srs.review(srs.newCard(), 3, nu);
+    const toets = e.buildSession({ toets: rij.id });
+    uit.vul = toets.filter((x) => x.kind === 'ex' && !x.toets).map((x) => x.id);
+    uit.toetsOk = uit.vul.length > 0 && uit.vul.every((id) => oud.has(id)) && toets.filter((x) => x.toets && x.id).length === toets[0].aantal && Boolean(toets.at(-1).toets);
+    for (const id of rij.ids) delete m.get().cards[id];
+    // Na alles wissen mag een ander apparaat met een oude kopie niets terugzetten.
+    const voor = structuredClone(m.get());
+    m.replaceAll({ ...m.defaultState(), settings: { ...voor.settings, retention: 0.95 } }, 'alles wissen');
+    const samen = m.merge(voor, m.get()), andersom = m.merge(m.get(), voor);
+    uit.wis = !Object.keys(samen.cards).length && !Object.keys(andersom.cards).length && samen.settings.retention === 0.95;
+    m.undo();
+    uit.terug = Object.keys(m.merge(m.get(), samen).cards).length === Object.keys(voor.cards).length;
+    return uit;
+  });
+  ok(r.mee, `${toestel}: bij een nieuwe rij komt oude stof tussendoor`);
+  ok(r.toetsOk, `${toestel}: de stationstoets heeft oude tekens ertussen die niet meetellen`);
+  ok(r.wis, `${toestel}: na alles wissen zet een ander apparaat niets terug, en je instellingen blijven`);
+  ok(r.terug, `${toestel}: alles wissen ongedaan maken houdt stand`);
+
+  await naarPagina(p, 'mix');
+  ok(await p.getByRole('button', { name: /Kanji/ }).first().isDisabled() && await p.getByRole('button', { name: /Katakana/ }).isDisabled(), `${toestel}: kanji en katakana kies je pas als je ze hebt geleerd`);
+  for (const naam of ['Andersom', 'Luisteren']) { const k = p.locator('.mix-knop', { hasText: naam }); if (await k.count() && await k.getAttribute('aria-pressed') === 'true') await k.click(); }
+  await p.locator('.mix-knop', { hasText: /^10$/ }).click();
+  ok(/5 kaarten/.test(await p.locator('.mix-start .knop').innerText()), `${toestel}: vijf tekens en alleen lezen is vijf kaarten`);
+  await p.locator('.mix-knop', { hasText: 'Zoeken' }).click();
+  ok(/10 kaarten/.test(await p.locator('.mix-start .knop').innerText()), `${toestel}: een tweede manier geeft een grotere stapel`);
+  await p.locator('.mix-knop', { hasText: 'Zoeken' }).click();
+  await p.locator('.mix-start .knop').click();
+  const vormen = new Set();
+  for (let i = 0; i < 8 && await p.locator('.mix-uitslag').count() === 0; i++) {
+    await p.waitForSelector('.rit-scherm .invoer');
+    vormen.add(await p.locator('.rit-scherm .kaart').getAttribute('data-vorm'));
+    const k = (await p.locator('.kana-groot').innerText()).trim();
+    const goed = await p.evaluate(async (x) => (await import('/js/kana-util.js')).kanaToRomaji(x), k);
+    await p.locator('.invoer').fill(i === 0 ? 'zzz' : goed);
+    await p.keyboard.press('Enter');
+    await p.waitForSelector('.terugkoppeling');
+    await p.locator('.terugkoppeling .fb-verder .knop.hoofd').click();
+    await p.waitForTimeout(80);
+  }
+  await p.waitForSelector('.mix-uitslag');
+  ok([...vormen].join() === 'kana-type', `${toestel}: alleen de gekozen manier komt langs (${[...vormen]})`);
+  ok(/4 van 5 goed/.test(await p.locator('.mix-uitslag h1').innerText()) && await p.locator('.mix-fouten li').count() === 1, `${toestel}: de uitslag telt de eerste poging en noemt de fout`);
+  await p.locator('.mix-uitslag .knop.hoofd').click();
+  ok(await p.locator('.rit-scherm .kaart').count() === 1 && /1$/.test((await p.locator('.rit-balk .teller').innerText()).trim()), `${toestel}: de fouten kun je meteen nog eens doen`);
+  await naarPagina(p, 'oefenen');
+  await p.evaluate(async () => { const m = await import('/js/store.js'); const b = window.__bewaar; m.update((s) => { Object.assign(s, b); }, { silent: true }); });
+}
+
 // Pop-ups zijn van de app zelf, en het balkje van een teken toont dezelfde kans als de pop-up.
 async function popups(p, toestel) {
   await naarPagina(p, 'lijnen/hira/' + encodeURIComponent(await p.evaluate(async () => (await import('/js/engine.js')).stations('hira')[0].id)));
@@ -607,7 +667,7 @@ const DELEN = {
   async basis(browser, basis, toestel) {
     const { ctx, p, js } = await nieuweTab(browser, toestel, basis);
     for (const test of [paginas, heleRit]) await test(p, js, toestel);
-    await proeven(p, js, toestel, basis, [bovenrand, ritBalk, leertrapVolgorde, schrijven, kanaVormen, popups, hoofdstukken]);
+    await proeven(p, js, toestel, basis, [bovenrand, ritBalk, leertrapVolgorde, schrijven, kanaVormen, popups, hoofdstukken, doorElkaar]);
     await ctx.close();
   },
   async nieuw(browser, basis, toestel) {

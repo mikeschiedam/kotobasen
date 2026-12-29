@@ -1748,3 +1748,28 @@ body[data-toegang="nee"] .top { grid-template-columns: auto 1fr; }
 .raster-uitleg { display: flex; align-items: center; gap: var(--s4); }
 .leg::before { content: ''; display: inline-block; width: 18px; height: 4px; margin-right: 6px; border-radius: 9px; background: var(--lijn); vertical-align: middle; }
 .leg.is-schrijf::before { background: var(--inkt); }
+
+/* Door elkaar */
+.mix section { margin-bottom: var(--s5); }
+.mix h2 { font-size: var(--t-m); margin-bottom: var(--s3); }
+.mix-keuzes { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--s3); }
+.mix-keuzes.is-klein { grid-template-columns: repeat(4, 1fr); max-width: 420px; }
+.mix-knop { display: grid; gap: 2px; align-content: start; text-align: left; padding: var(--s3) var(--s4); border: var(--rand); border-radius: 12px; background: var(--bord); color: inherit; font: inherit; cursor: pointer; }
+.mix-knop b { font-size: var(--t-s); } .mix-knop span { font-size: var(--t-xs); color: var(--grijs); }
+.mix-keuzes.is-klein .mix-knop { text-align: center; }
+.mix-knop[aria-pressed="true"] { background: var(--inkt); border-color: var(--inkt); color: #fff; }
+.mix-knop[aria-pressed="true"] span { color: #ccc; }
+.mix-knop:disabled { opacity: .45; cursor: default; }
+.mix-start { margin-top: var(--s4); justify-content: flex-start; }
+/* De startknop blijft in beeld, ook op een telefoon. */
+div.mix-start:not(.rij) { position: sticky; bottom: var(--s3); }
+div.mix-start:not(.rij) .knop { width: 100%; }
+.mix-stand, .mix-fouten { list-style: none; padding: 0; margin: 0; }
+.mix-stand li { display: grid; grid-template-columns: 9em 1fr 5em; gap: var(--s3); align-items: center; padding: 4px 0; font-size: var(--t-s); }
+.mix-stand b { text-align: right; }
+.mix-balk { height: 6px; border-radius: 9px; background: var(--perron-2); overflow: hidden; } .mix-balk span { display: block; height: 100%; background: var(--inkt); }
+.mix-fouten li { display: grid; grid-template-columns: 4.5em 1fr auto; gap: var(--s3); align-items: baseline; padding: 6px 0; border-bottom: var(--rand); font-size: var(--t-s); }
+.mix-fouten .jp { font-size: var(--t-l); }
+.mix-tegel { display: grid; grid-template-columns: 1fr auto; column-gap: var(--s4); align-items: center; padding: var(--s4) var(--s5); margin-bottom: var(--s5); border: 2px solid var(--inkt); border-radius: 16px; background: var(--bord); color: inherit; text-decoration: none; }
+.mix-tegel span { font-size: var(--t-s); color: var(--grijs); }
+.mix-tegel .mix-vb { grid-column: 2; grid-row: 1 / 3; font-size: 1.4rem; color: var(--inkt); white-space: nowrap; }

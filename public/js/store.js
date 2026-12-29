@@ -109,7 +109,9 @@ export function undo() {
   const item = undoStack.pop();
   if (!item) return null;
   const nu = JSON.stringify(state.settings);
+  const gewist = state.gewist;
   state = item.state;
+  if (state.gewist !== gewist) state.gewist = Date.now();
   // Een teruggedraaide instelling is ook een keuze: die moet het winnen van de kopie op de server.
   if (JSON.stringify(state.settings) !== nu) state.settings = { ...state.settings, updatedAt: Date.now() };
   state.updatedAt = Date.now();
@@ -122,7 +124,7 @@ export function undo() {
 export function replaceAll(next, label) {
   if (label) undoStack.push({ label, state: structuredClone(state), at: Date.now() });
   state = upgrade(next);
-  state.updatedAt = Date.now();
+  state.updatedAt = state.gewist = Date.now();
   saveLocal();
   emit();
   schedulePush();
@@ -132,6 +134,8 @@ export function replaceAll(next, label) {
 export function merge(a, b) {
   if (!a) return upgrade(b);
   if (!b) return upgrade(a);
+  // Is op een apparaat alles gewist (of een back-up teruggezet), dan komen de oude kaarten van een ander apparaat niet terug.
+  if ((a.gewist || 0) !== (b.gewist || 0)) return upgrade((a.gewist || 0) > (b.gewist || 0) ? a : b);
   const out = upgrade(a);
   const newer = (x, y) => ((x?.updatedAt || 0) >= (y?.updatedAt || 0) ? x : y);
   out.profile = { ...newer(a.profile, b.profile) };
@@ -230,7 +234,7 @@ async function adoptUser_(id) {
   sessionStorage.removeItem(GAST);
   loadLocal(id, { stil: true });
   let merged = state;
-  for (const g of gasten) merged = merge(merged, g);
+  for (const g of gasten) merged = merge(merged, { ...g, gewist: merged.gewist });
   if (gasten.length) { sessionStorage.removeItem(key('gast')); localStorage.removeItem(key('local')); }
   setSync('bezig');
   opgehaald = false;

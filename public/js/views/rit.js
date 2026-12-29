@@ -26,8 +26,9 @@ const schrijfTeken = (it) => (it.type === 'kanji' ? it.jp : it.kana);
 const schriftNaam = (it) => (it.type === 'kanji' ? 'kanji' : it.script === 'h' ? 'hiragana' : 'katakana');
 const soortNaam = { 'kana-mc': 'Lezen', 'kana-type': 'Lezen en typen', 'kana-reverse': 'Herkennen', 'kana-listen': 'Luisteren', 'vocab-mc': 'Betekenis', 'vocab-rev': 'Welk woord?', 'vocab-listen': 'Luisteren', 'vocab-read': 'Lezing typen', 'vocab-prod': 'Zelf zeggen', 'vocab-speak': 'Uitspreken', 'gram-kies': 'Grammatica', 'gram-zin': 'Zin bouwen', 'gram-bet': 'Grammatica', contrast: 'Verschil zien', 'kana-schrijf': 'Schrijven', 'kana-dictee': 'Dictee', 'kana-overtrek': 'Natekenen', 'kana-zoek': 'Zoeken', 'kana-woord': 'Woord lezen', 'vocab-bedenk': 'Betekenis', 'vocab-hoor': 'Luisteren', 'gram-typ': 'Grammatica', 'gram-bedenk': 'Grammatica', 'gram-vorm': 'Vorm maken', 'kanji-mc': 'Betekenis', 'kanji-bedenk': 'Betekenis', 'kanji-lees': 'Lezen in een woord', 'kanji-overtrek': 'Natekenen', 'kanji-schrijf': 'Schrijven' };
 
-export function startRit(root, steps, { titel = 'Rit van vandaag', terug = 'vandaag' } = {}) {
-  rit = { root, steps: [...steps], i: 0, titel, terug, start: Date.now(), goed: 0, fout: 0, nieuw: 0, herhaal: {}, geschiedenis: [], klaar: false, reeks: 0, besteReeks: 0, wachtrij: [], gevierd: new Set(), toetsen: {} };
+// Met `einde` is het een stapel flitskaarten (Door elkaar): fout komt één keer terug in dezelfde vorm, en de uitslag is van die pagina.
+export function startRit(root, steps, { titel = 'Rit van vandaag', terug = 'vandaag', einde = null } = {}) {
+  rit = { root, steps: [...steps], i: 0, titel, terug, einde, uitslag: [], start: Date.now(), goed: 0, fout: 0, nieuw: 0, herhaal: {}, geschiedenis: [], klaar: false, reeks: 0, besteReeks: 0, wachtrij: [], gevierd: new Set(), toetsen: {} };
   telToetsen();
   if (!steps.length) { rit.klaar = true; renderEinde(); return; }
   document.addEventListener('keydown', toetsen);
@@ -59,7 +60,7 @@ function renderToetsStart(card, step) {
     h('div', { class: 'kaart-midden' },
       h('div', { class: 'toets-bord', lang: 'ja' }, st?.naam || ''),
       tip('toets'),
-      h('p', { class: 'toets-uitleg' }, `${step.aantal} vragen. Alles goed = station behaald${volgendSt ? ` en ${volgendSt.naam} gaat open` : ''}.`),
+      h('p', { class: 'toets-uitleg' }, `${step.aantal} vragen. Alles goed = station behaald${volgendSt ? ` en ${volgendSt.naam} gaat open` : ''}.${step.oud ? ' Tussendoor komt oude stof; die telt niet mee.' : ''}`),
       h('div', { class: 'rij', style: { justifyContent: 'center' } }, knop(['Start de toets', h('span', { class: 'toets' }, 'Enter')], volgende_, 'hoofd')))));
   rit.onEnter = volgende_;
   function volgende_() { volgende(); }
@@ -113,12 +114,13 @@ export function ritUndo() {
   for (let n = 0; n < vorige.storeStappen; n++) storeUndo();
   Object.assign(rit, { i: vorige.i, steps: vorige.steps, goed: vorige.goed, fout: vorige.fout, nieuw: vorige.nieuw, herhaal: vorige.herhaal, reeks: vorige.reeks, toetsen: vorige.toetsen || {} });
   rit.wachtrij = [];
+  rit.uitslag.length = vorige.uitslag;
   sfx.terug();
   toast('Laatste antwoord ongedaan gemaakt. Probeer het opnieuw.');
   render();
 }
 function bewaarGeschiedenis(storeStappen) {
-  rit.geschiedenis.push({ i: rit.i, steps: [...rit.steps], goed: rit.goed, fout: rit.fout, nieuw: rit.nieuw, herhaal: { ...rit.herhaal }, reeks: rit.reeks, toetsen: structuredClone(rit.toetsen), storeStappen });
+  rit.geschiedenis.push({ i: rit.i, steps: [...rit.steps], goed: rit.goed, fout: rit.fout, nieuw: rit.nieuw, herhaal: { ...rit.herhaal }, reeks: rit.reeks, toetsen: structuredClone(rit.toetsen), uitslag: rit.uitslag.length, storeStappen });
   if (rit.geschiedenis.length > 30) rit.geschiedenis.shift();
 }
 
@@ -814,7 +816,9 @@ function beantwoord(ctx, ok, info = {}) {
   recordAnswer({ id: it.id, fmt, ok, ms, given: info.gegeven, grade: info.grade ?? (info.weetNiet ? Rating.Again : null) });
   ok ? rit.goed++ : rit.fout++;
   const stap = rit.steps[rit.i];
-  if (plek) {
+  let regel = null; // deze kaart in de uitslag van een stapel
+  if (rit.einde && !stap.nogEens) rit.uitslag.push(regel = { id: it.id, fmt, ok });
+  if (plek && !rit.einde) {
     const stId = plek.sts[plek.idx].id;
     const na = stationProgress(plek.sts[plek.idx].ids);
     const sleutel = plek.lijn.id + plek.idx;
@@ -852,10 +856,16 @@ function beantwoord(ctx, ok, info = {}) {
   const zet = (afstand, stapNieuw) => rit.steps.splice(Math.min(grens(), rit.i + 1 + afstand + Math.floor(Math.random() * 2)), 0, stapNieuw);
   const c = get().cards[it.id];
   const n = rit.herhaal[it.id] || 0;
-  if (stap?.trap != null) {
+  if (rit.einde) {
+    if (!ok && !stap.nogEens) zet(3, { ...stap, nogEens: true });
+  } else if (stap?.trap != null) {
     const treden = leertrap(it.id, { ttsOk: ttsSupported() && hasJapaneseVoice() && get().settings.tts, meerkeuze: Boolean(get().settings.meerkeuze) }).length;
-    if (ok && stap.trap + 1 < treden) zet(3, { kind: 'ex', id: it.id, trap: stap.trap + 1 });
-    else if (!ok && n < 4) { rit.herhaal[it.id] = n + 1; zet(2, { kind: 'ex', id: it.id, trap: stap.trap }); }
+    if (ok && stap.trap + 1 < treden) {
+      const [oud, ...rest] = stap.mee || [];
+      zet(3, { kind: 'ex', id: it.id, trap: stap.trap + 1, mee: rest });
+      if (oud) zet(1, { kind: 'ex', id: oud });
+    }
+    else if (!ok && n < 4) { rit.herhaal[it.id] = n + 1; zet(2, { ...stap }); }
   } else if (c && (c.due - Date.now() < 25 * 60000 || (!ok && isSchrijven(fmt))) && n < 3 && !stap?.toets) {
     // Herhaling die fout ging: in dezelfde rit nog eens terug (kort na elkaar ophalen helpt bij het vastleggen).
     rit.herhaal[it.id] = n + 1;
@@ -933,6 +943,7 @@ function beantwoord(ctx, ok, info = {}) {
     // Hoort bij dezelfde stap: bij ongedaan maken worden antwoord én aanpassing teruggedraaid.
     rit.geschiedenis[rit.geschiedenis.length - 1].storeStappen += 1;
     regrade(it.id, fmt, okNieuw, ms, grade, ctx.prevCard);
+    if (regel && okNieuw) regel.ok = true;
     if (okNieuw && !ok) {
       rit.goed++; rit.fout--;
       // In een toets telt een tikfout die je zelf goedkeurt als goed.
@@ -969,6 +980,7 @@ function renderEinde(vroeg = false) {
   stop();
   const { root } = rit;
   root.innerHTML = '';
+  if (rit.einde) { rit.einde(root, rit.uitslag, Date.now() - rit.start); return; }
   const s = get();
   const totaal = rit.goed + rit.fout;
   const dag = s.daily[today()] || { reviews: 0 };

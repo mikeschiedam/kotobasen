@@ -173,7 +173,11 @@ export function toetsStappen(stId, s = get(), { ttsOk = kanLuisteren(s) } = {}) 
   // Niet twee keer achter elkaar hetzelfde item op de naad tussen de rondes.
   if (rondes[0].length > 1 && rondes[0].at(-1).id === rondes[1][0].id) rondes[1].push(rondes[1].shift());
   const stappen = [...rondes[0], ...rondes[1]];
-  return [{ kind: 'toetsStart', toets: stId, lijnId: plek.lijnId, aantal: stappen.length }, ...stappen];
+  const aantal = stappen.length;
+  // Tussendoor oude stof die niet meetelt: anders weet je dat het antwoord uit deze rij moet komen.
+  const oud = meeherhalen(plek.st.ids, Math.min(6, Math.floor(aantal / 3)), s);
+  for (let i = oud.length - 1; i >= 0; i--) stappen.splice(i * 3 + 2, 0, { kind: 'ex', id: oud[i] });
+  return [{ kind: 'toetsStart', toets: stId, lijnId: plek.lijnId, aantal, oud: oud.length }, ...stappen];
 }
 export function markeerBehaald(stId) {
   update((s) => {
@@ -553,9 +557,11 @@ export function buildSession(opts = {}, s = get()) {
       if (ITEMS[id].type === 'grammar') { for (const exIdx of shuffle(ITEMS[id].lesson.oefeningen.map((_, i) => i)).slice(0, bekend.length > 1 ? 3 : 6)) ex.push({ kind: 'ex', id, exIdx }); }
       else for (let k = ITEMS[id].type === 'kana' && bekend.length <= 6 ? 3 : 2; k; k--) ex.push({ kind: 'ex', id });
     }
+    // Een klein groepje oefen je nooit alleen.
+    if (!nieuw.length && bekend.length <= 6) ex.push(...meeherhalen(bekend, Math.min(8, bekend.length * 2), s).map((id) => ({ kind: 'ex', id })));
     steps.push(...nieuw.map((id) => ({ kind: 'intro', id })), ...nieuw.map((id) => ({ kind: 'ex', id, trap: 0 })), ...spreid(ex));
     for (const c of topConfusions(s, 2)) if (opts.ids.includes(c.id)) steps.push({ kind: 'contrast', id: c.id, other: c.kana });
-    return steps;
+    return geefMee(steps, nieuw, s);
   }
   // Herhalingen: wat het meest wegzakt eerst.
   const due = dueCards(s, now)
@@ -581,7 +587,21 @@ export function buildSession(opts = {}, s = get()) {
   for (const c of topConfusions(s, 2)) if (isIntroduced(c.id, s)) steps.splice(Math.min(steps.length, 4 + Math.floor(Math.random() * 6)), 0, { kind: 'contrast', id: c.id, other: c.kana });
   // Stations die klaar zijn voor de toets: aan het eind van de rit, als laatste halte.
   for (const t of toetsKlaar(s).slice(0, 2)) steps.push(...toetsStappen(t.st.id, s, { ttsOk }));
-  return steps;
+  return geefMee(steps, fresh, s, due);
+}
+// Oude stof om nieuwe stof heen: wat het minst stevig zit, met wat toeval. Zelfde soort, en niet wat al in de rit zit.
+export function meeherhalen(ids, n, s = get(), niet = []) {
+  const soorten = new Set(ids.map((id) => ITEMS[id]?.type).filter((t) => t && t !== 'grammar'));
+  const weg = new Set([...ids, ...niet]), open = inOpenLijn(s);
+  return Object.keys(s.cards).filter((id) => !weg.has(id) && open(id) && isIntroduced(id, s) && soorten.has(ITEMS[id].type))
+    .map((id) => ({ id, w: stevig(s.cards[id]) + Math.random() * 0.5 })).sort((a, b) => a.w - b.w).slice(0, n).map((x) => x.id);
+}
+// Elk nieuw item krijgt twee oude mee; de rit voegt die in als je de volgende trede van de leertrap haalt.
+function geefMee(steps, nieuw, s, niet = []) {
+  const pool = meeherhalen(nieuw, nieuw.length * 2, s, niet);
+  if (!pool.length) return steps;
+  let i = 0;
+  return steps.map((x) => (x.trap === 0 && ITEMS[x.id].type !== 'grammar' ? { ...x, mee: [pool[i++ % pool.length], pool[i++ % pool.length]] } : x));
 }
 function shuffleKeepingFront(ids) { const head = ids.slice(0, 5); return [...head, ...shuffle(ids.slice(5))]; }
 function groupNew(ids) {
@@ -600,7 +620,7 @@ function groupSteps(g) {
   return [...g.ids.map((id) => ({ kind: 'intro', id })), ...shuffle(g.ids).map((id) => ({ kind: 'ex', id, trap: 0 }))];
 }
 // Door elkaar, maar nooit hetzelfde item twee keer achter elkaar.
-function spreid(steps) {
+export function spreid(steps) {
   const out = [];
   const rest = shuffle(steps);
   while (rest.length) {

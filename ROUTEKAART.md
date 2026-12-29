@@ -15,6 +15,9 @@ Bijgewerkt op 28 december 2026.
 - [x] Kana: meer herkennen voor je schrijft (kiezen op gehoor, zoeken, woorden lezen), plus vier tekenoefeningen bij Oefenen, waaronder vlot lezen op tijd
 - [x] Vijf hoofdstukken na elkaar (hiragana, eerste woorden, katakana, zinnen, kanji); wat later komt staat stil
 - [x] Lezen en schrijven van kana apart bijgehouden, met een strenger cijfer voor hoe stevig het zit
+- [x] Door elkaar: eigen stapels flitskaarten (kies wat, hoe en hoeveel) met uitslag
+- [x] In ritten en toetsen komt oude stof tussen de nieuwe door
+- [x] Alles wissen geldt op al je apparaten
 - [x] Instellingen blijven bij je account, ook na uitloggen en op een nieuw apparaat
 - [x] Gesprek voeren met je stem (nog niet op een echte telefoon geprobeerd)
 - [x] N5-meter op Voortgang en Vandaag, met een schatting van wanneer je de stof gehad hebt
@@ -42,7 +45,8 @@ Op volgorde van wat het meest oplevert.
 6. [ ] **Fouten uit AI-lessen meenemen.** Wat de leraar of het dagboek verbetert, komt dan terug in je rit.
 7. [ ] **Luisteren op tempo.** Van langzaam naar examentempo, en zonder tekst terug te zien.
 8. [ ] **Toonhoogte-accent** tonen bij woorden en laten horen in paren.
-9. [ ] **N4.** Ongeveer 700 woorden, 200 kanji en 60 grammaticapunten erbij. Pas zinvol als het proefexamen een paar keer boven de 120 komt.
+9. [ ] **Woordenschat naar ongeveer 2500 woorden.** Je uiteindelijke doel; nu zijn het er 783.
+10. [ ] **N4.** Ongeveer 700 woorden, 200 kanji en 60 grammaticapunten erbij. Pas zinvol als het proefexamen een paar keer boven de 120 komt.
 
 ## Zo haal je N5 met de app
 

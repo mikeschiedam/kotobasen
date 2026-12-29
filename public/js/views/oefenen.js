@@ -75,6 +75,8 @@ export function renderOefenen(root) {
       h('span', { class: 'ot-label' }, 'Nu het nuttigst'), h('strong', {}, top.naam), h('span', { class: 'ot-reden' }, top.reden),
       h('span', { class: 'ot-vb', lang: 'ja', 'aria-hidden': 'true', html: rubyHTML(vb) }), h('span', { class: 'ot-knop' }, 'Beginnen')));
   }
+  root.append(h('a', { class: 'mix-tegel', href: '#/mix', onclick: () => sfx.tap() },
+    h('strong', {}, 'Door elkaar'), h('span', {}, 'Je eigen stapel flitskaarten: kies wat, hoe en hoeveel'), h('span', { class: 'mix-vb', lang: 'ja', 'aria-hidden': 'true' }, 'あ ア 語')));
   for (const g of GROEPEN) root.append(h('section', { class: 'oefen-deel' }, h('h2', {}, g.naam), h('div', { class: 'tegels' }, g.items.map((it) => {
     const r = it.soort && (s.oefen || []).filter((o) => o.s === it.soort).pop();
     return h('a', { class: 'tegel', href: '#/' + it.id, onclick: () => sfx.tap() },

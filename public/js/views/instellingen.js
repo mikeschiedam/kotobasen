@@ -106,9 +106,10 @@ export function renderInstellingen(root) {
       toast('Back-up gedownload.');
     }, 'klein')),
     rij('Back-up terugzetten', 'Vervangt je huidige voortgang. Je kunt dit direct ongedaan maken.', h('span', {}, bestand, knop('Kies bestand', () => bestand.click(), 'klein'))),
-    rij('Opnieuw beginnen', 'Wist alle voortgang. Direct daarna kun je dit nog ongedaan maken.', knop('Alles wissen', () => {
+    rij('Opnieuw beginnen', 'Wist wat je geleerd hebt, op al je apparaten. Je instellingen blijven.', knop('Alles wissen', () => {
       if (!confirm('Alle voortgang wissen? Je kunt dit direct daarna nog ongedaan maken.')) return;
-      replaceAll(defaultState(), 'alles wissen');
+      const leeg = defaultState();
+      replaceAll({ ...leeg, settings: { ...get().settings }, profile: { ...leeg.profile, name: get().profile.name, updatedAt: Date.now() } }, 'alles wissen');
       toast('Alle voortgang is gewist.', { actie: () => import('../app.js').then((m) => m.doUndo()), ms: 12000 });
     }, 'klein')),
     rij('Plaatsingstoets opnieuw doen', 'Handig als je buiten de app veel geleerd hebt.', knop('Naar de start', () => {
