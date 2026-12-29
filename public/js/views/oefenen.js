@@ -1,37 +1,45 @@
 // Oefenen: alles naast de dagelijkse rit. Trainers, een leraar, lezen, luisteren en het proefexamen, op één pagina.
 import { get } from '../store.js';
-import { h, knop, naar } from '../ui.js';
+import { h, knop, naar, rubyHTML } from '../ui.js';
 import { sfx, ttsSupported, hasJapaneseVoice, stemKlaar } from '../audio.js';
-import { isIntroduced, knownWordsCount } from '../engine.js';
+import { isIntroduced, knownWordsCount, kanSchrijven, kanaWoorden, shuffle } from '../engine.js';
+import { KANA } from '../data/kana.js';
+import { currentR } from '../srs.js';
+import { startRit } from './rit.js';
+import { startVlot } from './vlot.js';
 import { TEKSTEN } from '../data/teksten.js';
 import { startReeks } from '../reeks.js';
 import { VORMEN, standaardVormen, vervoegVragen, GETAL_SOORTEN, getalVragen, partikelVragen, zinVragen, nazegVragen } from '../trainers.js';
 import { laatsteExamen } from '../n5.js';
 
-// Laatste resultaat van een soort oefening, als korte regel.
-const laatst = (soort, s = get()) => { const r = (s.oefen || []).filter((o) => o.s === soort).pop(); return r ? `Laatst ${r.ok} van ${r.n}` : null; };
 const sinds = (soort, s) => { const r = (s.oefen || []).filter((o) => o.s === soort).pop(); return r ? (Date.now() - r.t) / 864e5 : 99; };
 
+// Elke tegel laat zien wat je gaat doen: een stukje Japans uit de oefening zelf (vb).
 const GROEPEN = [
-  { naam: 'Met AI', items: [
-    { id: 'leraar', naam: 'Les van een leraar', sub: 'Uitleg, vragen en verbetering, op jouw tempo', soort: 'les' },
-    { id: 'praten', naam: 'Gesprek voeren', sub: 'Praat hardop: bestellen, de weg vragen, kennismaken', soort: 'praten' },
-    { id: 'vertalen', naam: 'Zelf zinnen maken', sub: 'Van Nederlands naar Japans, wordt nagekeken', soort: 'vertalen' },
-    { id: 'dagboek', naam: 'Dagboek', sub: 'Schrijf een paar zinnen en krijg ze verbeterd terug', soort: 'dagboek' },
+  { naam: 'Tekens', items: [
+    { id: 'train/vlot', naam: 'Vlot lezen', sub: 'Eén minuut, zoveel mogelijk tekens', soort: 'vlot', vb: 'あ か さ', eenheid: 'per minuut' },
+    { id: 'train/dictee', naam: 'Horen en schrijven', sub: 'Je hoort de klank en tekent het teken', vb: '♪ → す' },
+    { id: 'train/zoek', naam: 'Lijkende tekens', sub: 'Vind het goede teken tussen de rest', vb: 'は ほ ま' },
+    { id: 'train/woord', naam: 'Woordjes lezen', sub: 'Echte woorden met tekens die je kent', vb: 'ねこ' },
   ] },
-  { naam: 'Trainen', items: [
-    { id: 'train/vervoegen', naam: 'Vervoegen', sub: 'ます, て, ない en de andere vormen', soort: 'vervoegen' },
-    { id: 'train/getallen', naam: 'Getallen en tijd', sub: 'Prijzen, klok, datums en tellen', soort: 'getallen' },
-    { id: 'train/partikels', naam: 'Partikels', sub: 'は, が, を, に, で', soort: 'partikels' },
-    { id: 'train/zinnen', naam: 'Zinnen bouwen', sub: 'De goede volgorde', soort: 'zinnen' },
-    { id: 'train/nazeggen', naam: 'Nazeggen', sub: 'Luisteren en hardop herhalen', soort: 'nazeggen' },
+  { naam: 'Met AI', items: [
+    { id: 'praten', naam: 'Gesprek voeren', sub: 'Praat hardop, de AI praat terug', soort: 'praten', vb: 'もしもし？' },
+    { id: 'leraar', naam: 'Les van een leraar', sub: 'Uitleg, vragen en verbetering', soort: 'les', vb: 'なぜ？' },
+    { id: 'vertalen', naam: 'Zelf zinnen maken', sub: 'Van Nederlands naar Japans', soort: 'vertalen', vb: 'ik → わたし' },
+    { id: 'dagboek', naam: 'Dagboek', sub: 'Schrijf iets en krijg het verbeterd terug', soort: 'dagboek', vb: 'きょうは…' },
+  ] },
+  { naam: 'Zinnen en vormen', items: [
+    { id: 'train/vervoegen', naam: 'Vervoegen', sub: 'ます, て, ない en meer', soort: 'vervoegen', vb: 'たべます' },
+    { id: 'train/getallen', naam: 'Getallen en tijd', sub: 'Prijzen, klok, datums, tellen', soort: 'getallen', vb: '3時[じ]半[はん]' },
+    { id: 'train/partikels', naam: 'Partikels', sub: 'は, が, を, に, で', soort: 'partikels', vb: '水[みず]＿のむ' },
+    { id: 'train/zinnen', naam: 'Zinnen bouwen', sub: 'De goede volgorde', soort: 'zinnen', vb: 'ねこ・が' },
+    { id: 'train/nazeggen', naam: 'Nazeggen', sub: 'Luisteren en hardop herhalen', soort: 'nazeggen', vb: 'どうぞ' },
   ] },
   { naam: 'Lezen en luisteren', items: [
-    { id: 'teksten', naam: 'Teksten', sub: `${TEKSTEN.length} teksten van makkelijk naar examenniveau`, soort: 'lezen' },
-    { id: 'luisteren', naam: 'Luisteren', sub: 'Gesprekken met twee stemmen', soort: 'luister' },
-    { id: 'lezen', naam: 'Eigen verhaal', sub: 'AI schrijft een verhaal met jouw woorden' },
+    { id: 'teksten', naam: 'Teksten', sub: `${TEKSTEN.length} teksten, van makkelijk naar examen`, soort: 'lezen', vb: '読[よ]む' },
+    { id: 'luisteren', naam: 'Luisteren', sub: 'Gesprekken met twee stemmen', soort: 'luister', vb: '聞[き]く' },
+    { id: 'lezen', naam: 'Eigen verhaal', sub: 'AI schrijft met jouw woorden', vb: 'むかし…' },
   ] },
-  { naam: 'Examen', items: [{ id: 'examen', naam: 'Proefexamen N5', sub: 'Kort of volledig, met uitslag per onderdeel', soort: 'examen' }] },
 ];
 
 // Wat is nu het nuttigst naast je rit? Hooguit twee tips, met de reden erbij. Ook gebruikt op Vandaag.
@@ -51,21 +59,65 @@ export function aanraders(s = get(), max = 2) {
   return uit.sort((a, b) => b.nood - a.nood).slice(0, max);
 }
 
+const bekendeKana = (s = get()) => KANA.filter((k) => isIntroduced(k.id, s));
+
 export function renderOefenen(root) {
   const s = get();
-  const ex = laatsteExamen(s);
+  const alle = GROEPEN.flatMap((g) => g.items);
+  // Eén voorstel bovenaan: wat nu het meest oplevert. In het begin is dat vlot leren lezen.
+  const n = bekendeKana(s).length;
+  const top = aanraders(s, 1)[0] || (n >= 5 ? { id: 'train/vlot', naam: 'Vlot lezen', reden: `Je kent ${n} tekens. Lees ze tot je niet meer hoeft na te denken.` } : null);
   root.append(h('h1', { class: 'pagina-kop' }, 'Oefenen'));
-  root.append(h('div', { class: 'oefen-groepen' }, GROEPEN.map((g) => h('section', { class: 'bord oefen-groep' },
-    h('h2', {}, g.naam),
-    h('ul', { class: 'oefen-lijst' }, g.items.map((it) => {
-      const stand = it.id === 'examen' ? (ex ? `Laatst ${ex.totaal} van 180` : null) : laatst(it.soort, s);
-      return h('li', {}, h('a', { href: '#/' + it.id, onclick: () => sfx.tap() },
-        h('span', { class: 'ol-naam' }, it.naam), h('span', { class: 'ol-sub' }, it.sub), stand ? h('span', { class: 'ol-stand' }, stand) : null));
-    }))))));
+  if (top) {
+    const vb = alle.find((x) => x.id === top.id)?.vb || '';
+    root.append(h('a', { class: 'oefen-top', href: '#/' + top.id, onclick: () => sfx.tap() },
+      h('span', { class: 'ot-label' }, 'Nu het nuttigst'), h('strong', {}, top.naam), h('span', { class: 'ot-reden' }, top.reden),
+      h('span', { class: 'ot-vb', lang: 'ja', 'aria-hidden': 'true', html: rubyHTML(vb) }), h('span', { class: 'ot-knop' }, 'Beginnen')));
+  }
+  for (const g of GROEPEN) root.append(h('section', { class: 'oefen-deel' }, h('h2', {}, g.naam), h('div', { class: 'tegels' }, g.items.map((it) => {
+    const r = it.soort && (s.oefen || []).filter((o) => o.s === it.soort).pop();
+    return h('a', { class: 'tegel', href: '#/' + it.id, onclick: () => sfx.tap() },
+      h('span', { class: 'tegel-vb', lang: 'ja', 'aria-hidden': 'true', html: rubyHTML(it.vb) }),
+      h('span', { class: 'tegel-naam' }, it.naam), h('span', { class: 'tegel-sub' }, it.sub),
+      r ? h('span', { class: 'tegel-stand' }, it.eenheid ? `Laatst ${r.ok} ${it.eenheid}` : `Laatst ${r.ok} van ${r.n}`) : null);
+  }))));
+  const ex = laatsteExamen(s);
+  root.append(h('section', { class: 'oefen-deel' }, h('h2', {}, 'Examen'), h('a', { class: 'tegel examen-tegel', href: '#/examen', onclick: () => sfx.tap() },
+    h('span', { class: 'tegel-naam' }, 'Proefexamen N5'), h('span', { class: 'tegel-sub' }, 'Kort of volledig, met uitslag per onderdeel'),
+    h('span', { class: 'ex-balk', 'aria-hidden': 'true' }, h('span', { class: 'ex-vol', style: { width: ((ex?.totaal || 0) / 180) * 100 + '%' } }), h('span', { class: 'ex-grens' })),
+    h('span', { class: 'tegel-stand' }, ex ? `Laatst ${ex.totaal} van 180, geslaagd vanaf 80` : 'Geslaagd vanaf 80 van 180'))));
 }
 
 // ---------- Trainers ----------
 const keuze = { vormen: null, getallen: null };
+
+// Tekens oefenen in één vaste vorm. De tekens die het verst zijn weggezakt komen het eerst.
+const KANA_OEFENING = {
+  vlot: { titel: 'Vlot lezen' },
+  dictee: { titel: 'Horen en schrijven', vorm: 'kana-dictee', mag: kanSchrijven },
+  zoek: { titel: 'Lijkende tekens', vorm: 'kana-zoek' },
+  woord: { titel: 'Woordjes lezen', vorm: 'kana-woord', mag: (k) => kanaWoorden(k).length > 0 },
+};
+function kanaOefening(root, soort) {
+  const { titel, vorm, mag = () => true } = KANA_OEFENING[soort];
+  const s = get();
+  const ken = bekendeKana(s).filter(mag);
+  if (ken.length < 3) {
+    root.append(terugLink(), h('h1', {}, titel), h('p', { class: 'melding' }, 'Hiervoor moet je eerst een paar tekens kennen. Leer de eerste rij hiragana, dan kun je hier oefenen.'), knop('Naar de hiragana', () => naar('lijnen/hira'), 'hoofd'));
+    return;
+  }
+  if (soort === 'vlot') { startVlot(root, ken); return; }
+  const kiesTien = [...ken].sort((a, b) => currentR(s.cards[a.id]) - currentR(s.cards[b.id])).slice(0, 10);
+  const gehad = new Set();
+  const stappen = shuffle(kiesTien).map((k) => {
+    if (soort !== 'woord') return { kind: 'ex', id: k.id, forceFmt: vorm };
+    const w = shuffle(kanaWoorden(k, s)).find((x) => !gehad.has(x.kana));
+    if (!w) return null;
+    gehad.add(w.kana);
+    return { kind: 'ex', id: k.id, forceFmt: vorm, woord: w };
+  }).filter(Boolean);
+  startRit(root, stappen, { titel, terug: 'oefenen' });
+}
 
 export function renderTrain(root, [soort]) {
   const s = get();
@@ -73,6 +125,7 @@ export function renderTrain(root, [soort]) {
     const ga = () => startReeks(root, { titel, soort, variant, vragen: maak(), opnieuw: ga });
     ga();
   };
+  if (KANA_OEFENING[soort]) return kanaOefening(root, soort);
   if (soort === 'partikels') return draai('Partikels', () => partikelVragen(10));
   if (soort === 'zinnen') return draai('Zinnen bouwen', () => zinVragen(8));
   if (soort === 'nazeggen') {

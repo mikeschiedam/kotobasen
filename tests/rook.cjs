@@ -79,6 +79,7 @@ async function heleRit(p, js, toestel) {
     if (await p.locator('.tekenvak').count()) await p.getByRole('button', { name: 'Weet ik niet' }).click();
     else if (await p.locator('.invoer').count()) { await p.locator('.invoer').first().fill('xx'); await p.keyboard.press('Enter'); }
     else if (await p.locator('.bedenk-blok .knop.hoofd').count()) { await p.locator('.bedenk-blok .knop.hoofd').first().click(); await p.locator('.oordeel-knop').last().click(); }
+    else if (await knop(p, 'Weet ik niet').count()) await knop(p, 'Weet ik niet').click();
     else await p.keyboard.press('Enter');
     await p.waitForTimeout(150);
     const verder = p.locator('.terugkoppeling .knop.hoofd');
@@ -112,14 +113,66 @@ async function ritBalk(p, toestel) {
 }
 
 // Schrijven: het goede teken tekenen telt als goed, één streep als fout.
-// De leertrap: eerst lezen, dan overtrekken, dan ophalen; uit je hoofd schrijven en dictee pas bij het herhalen.
+// De leertrap: eerst veel herkennen, dan overtrekken; uit je hoofd schrijven en dictee pas bij het herhalen.
 async function leertrapVolgorde(p, toestel) {
   const r = await p.evaluate(async () => {
     const e = await import('/js/engine.js');
     return { met: e.leertrap('h:ka', { ttsOk: true, meerkeuze: false }), zonder: e.leertrap('h:ka', { ttsOk: false, meerkeuze: false }) };
   });
-  ok(JSON.stringify(r.met) === JSON.stringify(['kana-type', 'kana-overtrek', 'kana-hoor']), `${toestel}: nieuw teken: lezen, overtrekken, horen en bedenken (${r.met})`);
+  ok(JSON.stringify(r.met) === JSON.stringify(['kana-type', 'kana-listen', 'kana-zoek', 'kana-type', 'kana-overtrek']), `${toestel}: nieuw teken: vier keer herkennen, dan pas overtrekken (${r.met})`);
   ok(!r.met.includes('kana-dictee') && !r.zonder.includes('kana-dictee'), `${toestel}: geen dictee bij een teken dat je net leert`);
+}
+
+// De vormen voor kana: zoeken, een woord lezen, en vlot lezen op tijd.
+async function kanaVormen(p, toestel) {
+  await p.evaluate(async () => {
+    const [m, e, srs] = await Promise.all([import('/js/store.js'), import('/js/engine.js'), import('/js/srs.js')]);
+    m.update((s) => { for (const st of e.stations('hira').slice(0, 2)) for (const id of st.ids) s.cards[id] = srs.review(srs.newCard(), 3, Date.now()); });
+  });
+  await startRit(p, [{ kind: 'ex', id: 'h:a', forceFmt: 'kana-zoek' }]);
+  await p.waitForSelector('.zoek-vak');
+  await past(p, toestel, 'tekens zoeken');
+  for (const b of await p.locator('.zoek-vak').all()) if ((await b.innerText()) === 'あ') await b.click();
+  await p.waitForSelector('.terugkoppeling');
+  ok(!(await p.locator('.terugkoppeling.fout').count()), `${toestel}: alle tekens gevonden is goed`);
+  await startRit(p, [{ kind: 'ex', id: 'h:a', forceFmt: 'kana-zoek' }]);
+  for (const b of await p.locator('.zoek-vak').all()) if ((await b.innerText()) !== 'あ') { await b.click(); break; }
+  ok(await p.locator('.terugkoppeling.fout').count() === 1, `${toestel}: een ander teken aanwijzen is fout`);
+  await startRit(p, [{ kind: 'ex', id: 'h:a', forceFmt: 'kana-woord' }]);
+  const w = await p.locator('.woord-groot').innerText();
+  await p.locator('.invoer').fill(await p.evaluate(async (x) => (await import('/js/kana-util.js')).kanaToRomaji(x), w));
+  await p.keyboard.press('Enter');
+  ok(await p.locator('.terugkoppeling:not(.fout)').count() === 1, `${toestel}: een echt woord lezen in romaji (${w})`);
+  for (const soort of ['dictee', 'zoek', 'woord']) { await naarPagina(p, 'train/' + soort); ok(await p.locator('.rit-scherm .kaart').count() === 1, `${toestel}: tekens oefenen, ${soort} opent`); }
+  await naarPagina(p, 'train/vlot');
+  await past(p, toestel, 'vlot lezen');
+  const typ = async () => { const k = await p.locator('.kana-groot').innerText(); await p.locator('.invoer').pressSequentially(await p.evaluate(async (x) => (await import('/js/kana-util.js')).kanaToRomaji(x), k)); };
+  for (let i = 0; i < 4; i++) await typ();
+  await p.locator('.invoer').pressSequentially('q');
+  ok(/ is /.test(await p.locator('.invoer-hulp').innerText()), `${toestel}: vlot lezen laat bij een fout de klank zien`);
+  await typ();
+  ok(/^4 goed/.test(await p.locator('.teller').innerText()), `${toestel}: vlot lezen gaat vanzelf door en telt een fout niet als goed`);
+}
+
+// Pop-ups zijn van de app zelf, en het balkje van een teken toont dezelfde kans als de pop-up.
+async function popups(p, toestel) {
+  await naarPagina(p, 'lijnen/hira/' + encodeURIComponent(await p.evaluate(async () => (await import('/js/engine.js')).stations('hira')[0].id)));
+  const vak = p.locator('.kana-vak').nth(1);
+  const balk = await vak.locator('.sterk span').evaluate((el) => el.style.width);
+  await vak.click();
+  await p.waitForSelector('.pop');
+  ok((await p.locator('.pop').innerText()).includes(balk), `${toestel}: balkje en pop-up tonen dezelfde kans (${balk})`);
+  ok(await vak.locator('.sterk span').evaluate((el) => el.getBoundingClientRect().width >= 4), `${toestel}: elk geleerd teken heeft een zichtbaar balkje`);
+  await p.keyboard.press('Escape');
+  ok(!(await p.locator('.pop').count()), `${toestel}: Escape sluit de pop-up`);
+  await naarPagina(p, 'instellingen');
+  const n = await p.locator('.info-knop').count();
+  await p.locator('.info-knop').nth(1).click();
+  const b = await p.locator('.pop').boundingBox(), v = p.viewportSize();
+  ok(n >= 7 && b.x >= 0 && b.x + b.width <= v.width && b.y >= 0 && b.y + b.height <= v.height, `${toestel}: elke instelling heeft een i met uitleg die in beeld past (${n})`);
+  const los = [];
+  for (const r of ['vandaag', 'lijnen', 'voortgang', 'oefenen', 'instellingen', 'praten']) { await naarPagina(p, r); if (await p.locator('body [title]').count()) los.push(r); }
+  ok(!los.length, `${toestel}: nergens een pop-up van de browser ${los.join(', ')}`);
 }
 
 async function schrijven(p, toestel) {
@@ -152,7 +205,7 @@ async function schrijven(p, toestel) {
   ok(!(await p.locator('.terugkoppeling.fout').count()), `${toestel}: か goed geschreven wordt goed gerekend`);
   ok(!(await p.locator('.rit-vak .schrijf-blok').isVisible()), `${toestel}: na het nakijken staat het tekenvak niet meer in de weg`);
   await p.waitForTimeout(700);
-  const verder = await p.locator('.terugkoppeling .rij .knop.hoofd').last().boundingBox();
+  const verder = await p.locator('.terugkoppeling .fb-verder .knop.hoofd').last().boundingBox();
   ok(verder && verder.y + verder.height <= p.viewportSize().height + 400, `${toestel}: Verder staat (bijna) meteen in beeld`);
   ok(await p.locator('.terugkoppeling .vergelijk .vg-vak').count() === 2, `${toestel}: jij en het voorbeeld staan naast elkaar`);
   // De oefenlus: streken in de verkeerde volgorde worden afgekeurd, met uitleg.
@@ -253,7 +306,7 @@ async function accounts(browser, basis, toestel) {
   await ctx2.addInitScript(() => {
     if (localStorage.getItem('nep-rij')) return;
     const nu = Date.now();
-    localStorage.setItem('nep-rij', JSON.stringify({ data: { v: 1, profile: { name: '', onboarded: true, path: 'hira', createdAt: nu - 9e8, updatedAt: nu - 9e8 }, settings: {}, cards: {}, log: [], updatedAt: nu - 9e8 } }));
+    localStorage.setItem('nep-rij', JSON.stringify({ data: { v: 1, profile: { name: '', onboarded: true, path: 'hira', createdAt: nu - 9e8, updatedAt: nu - 9e8 }, settings: { retention: 0.95, newPerDay: 14, updatedAt: nu - 9e8 }, cards: {}, log: [], updatedAt: nu - 9e8 } }));
   });
   const p2 = await ctx2.newPage();
   p2.setDefaultTimeout(5000);
@@ -273,6 +326,22 @@ async function accounts(browser, basis, toestel) {
     await p2.waitForSelector('.vertrek');
     await p2.waitForTimeout(300);
     ok(!startGezien && p2.url().endsWith('#/vandaag'), `${toestel}: inloggen op een nieuw apparaat vraagt niet opnieuw hoe ver je bent`);
+    // Instellingen horen bij je account: ook op een nieuw apparaat, en na uitloggen en weer inloggen.
+    const inst = () => p2.evaluate(async () => { const s = (await import('/js/store.js')).get().settings; return `${s.retention}/${s.newPerDay}`; });
+    ok(await inst() === '0.95/14', `${toestel}: je instellingen gelden ook op een nieuw apparaat (${await inst()})`);
+    await naarPagina(p2, 'instellingen');
+    await p2.getByRole('button', { name: '85%' }).click();
+    await p2.getByRole('button', { name: 'Uitloggen' }).click();
+    await p2.waitForSelector('.welkom');
+    await p2.evaluate(() => localStorage.removeItem('kotobasen:v1:u1')); // ook als de browser zelf niets bewaart
+    const tab2 = p2.getByRole('tab', { name: /Inloggen/ });
+    if (await tab2.count()) await tab2.click();
+    await p2.locator('.welkom input[type=email]').fill('test@example.com');
+    await p2.locator('.welkom input[type=password]').fill('geheim-wachtwoord');
+    await p2.locator('.welkom .account-form button[type=submit]').click();
+    await p2.waitForSelector('.vertrek');
+    await p2.waitForTimeout(300);
+    ok(await inst() === '0.85/14', `${toestel}: na uitloggen en inloggen staan je instellingen er nog (${await inst()})`);
   } catch (e) { ok(false, `${toestel}: inloggen op nieuw apparaat liep vast: ${e.message.split('\n')[0]}`); }
   ok(js2.length === 0, `${toestel}: geen JavaScript-fouten bij inloggen op een nieuw apparaat ${js2.join(' | ')}`);
   await ctx2.close();
@@ -502,7 +571,7 @@ const DELEN = {
   async basis(browser, basis, toestel) {
     const { ctx, p, js } = await nieuweTab(browser, toestel, basis);
     for (const test of [paginas, heleRit]) await test(p, js, toestel);
-    await proeven(p, js, toestel, basis, [bovenrand, ritBalk, leertrapVolgorde, schrijven]);
+    await proeven(p, js, toestel, basis, [bovenrand, ritBalk, leertrapVolgorde, schrijven, kanaVormen, popups]);
     await ctx.close();
   },
   async nieuw(browser, basis, toestel) {

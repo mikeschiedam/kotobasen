@@ -1,8 +1,8 @@
 // Lijnen: de leerpaden met hun stations. Tik op een station: het klapt open met de stof en wat je nu kunt doen.
 import { get } from '../store.js';
 import { KANJI_VANAF, LINES, stations, stationProgress, stationStatus, item, isIntroduced, knownWordsCount, buildSession, vocabReady } from '../engine.js';
-import { currentR } from '../srs.js';
-import { h, knop, code, wordHTML, toast, naar } from '../ui.js';
+import { currentR, DAY_MS } from '../srs.js';
+import { h, knop, code, wordHTML, toast, naar, infoKnop } from '../ui.js';
 import { tip } from '../tips.js';
 import { startRit } from './rit.js';
 import { speak } from '../audio.js';
@@ -36,7 +36,8 @@ export function renderLijnen(root, [lijnId = 'hira', stationId] = []) {
       h('span', {}, h('span', { class: 'station-naam', lang: lijn.id === 'gram' ? 'ja' : null }, st.naam), info ? h('span', { class: 'station-info' }, info) : null),
       status[i] === 'behaald' || status[i] === 'stevig' ? h('span', { class: 'station-vink', title: status[i] === 'stevig' ? 'Behaald en stevig' : 'Behaald', html: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' }) : null,
       h('span', { class: 'station-pijl', 'aria-hidden': 'true' }));
-    const li = h('li', { class: isOpen ? 'is-open' : null, 'data-station': st.id }, knopEl, isOpen ? stationDetail(root, lijn, st, i, sts, s, status[i]) : null);
+    const gehad = (x) => x === 'behaald' || x === 'stevig';
+    const li = h('li', { class: [isOpen ? 'is-open' : '', gehad(status[i]) ? 'is-gehad' : '', gehad(status[i - 1]) ? 'na-gehad' : ''].join(' ').trim() || null, 'data-station': st.id }, knopEl, isOpen ? stationDetail(root, lijn, st, i, sts, s, status[i]) : null);
     if (isOpen) open = li;
     return li;
   }));
@@ -47,6 +48,22 @@ export function renderLijnen(root, [lijnId = 'hira', stationId] = []) {
     if (li) window.scrollBy(0, li.getBoundingClientRect().top - anker.top);
     anker = null;
   } else if (open && stationId && stationId !== '~') requestAnimationFrame(() => open.scrollIntoView({ block: 'nearest' }));
+}
+
+// Wat er in de pop-up van een teken staat: de kans, hoe lang het blijft hangen en wanneer het terugkomt.
+function kanaPop(it, c, s) {
+  const kop = h('div', { class: 'kp-kop' }, h('span', { class: 'jp', lang: 'ja' }, it.kana), h('b', {}, it.romaji));
+  if (!c?.reps) return h('div', { class: 'kana-pop' }, kop, h('p', {}, 'Nog niet geleerd'));
+  const kans = Math.round(currentR(c) * 100);
+  const dagen = (n) => (n < 1 ? 'minder dan een dag' : n < 1.5 ? '1 dag' : n < 60 ? `${Math.round(n)} dagen` : `${Math.round(n / 30)} maanden`);
+  const over = Math.ceil((c.due - Date.now()) / DAY_MS);
+  const log = s.log.filter((e) => e.id === it.id);
+  const regel = (a, b) => h('div', {}, h('dt', {}, a), h('dd', {}, b));
+  return h('div', { class: 'kana-pop' }, kop,
+    h('div', { class: 'kp-kans' }, h('span', { class: 'kp-balk' }, h('span', { style: { width: kans + '%' } })), h('b', {}, kans + '%')),
+    h('p', {}, 'kans dat je het nu weet'),
+    h('dl', {}, regel('Blijft hangen', dagen(c.s)), regel('Komt terug', c.due <= Date.now() ? 'nu' : over <= 1 ? 'binnen een dag' : `over ${over} dagen`),
+      log.length ? regel('Goed', `${log.filter((e) => e.ok).length} van ${log.length} keer`) : null));
 }
 
 const STATUS_LABEL = { dicht: 'Dicht', open: 'Open', leren: 'Bezig', toets: 'Toets klaar', behaald: 'Behaald', stevig: 'Stevig' };
@@ -89,10 +106,14 @@ function stationDetail(root, lijn, st, idx, sts, s, status) {
     inhoud.append(h('div', { class: 'kana-raster' }, st.ids.map((id) => {
       const it = item(id); const c = s.cards[id];
       const r = c?.reps ? currentR(c) : 0;
-      return h('button', { type: 'button', class: 'kana-vak' + (c?.reps ? ' is-geleerd' : ' is-nieuw'), title: c?.reps ? `Kans dat je het nu weet: ${Math.round(r * 100)}%` : 'Nog niet geleerd', 'aria-label': `${it.kana}, ${it.romaji}${c?.reps ? '' : ', nog niet geleerd'}`, onclick: () => speak(it.kana) },
+      return h('button', { type: 'button', class: 'kana-vak' + (c?.reps ? ' is-geleerd' : ' is-nieuw'), pop: () => kanaPop(it, c, s), 'aria-label': `${it.kana}, ${it.romaji}${c?.reps ? '' : ', nog niet geleerd'}`, onclick: () => speak(it.kana) },
         h('span', { class: 'k', lang: 'ja' }, it.kana), h('span', { class: 'r' }, it.romaji),
-        c?.reps ? h('span', { class: 'sterk', style: { width: Math.round(Math.min(1, c.s / 21) * 100) + '%' } }) : null);
+        c?.reps ? h('span', { class: 'sterk' }, h('span', { style: { width: Math.round(r * 100) + '%' } })) : null);
     })));
+    if (bekend.length) inhoud.append(h('p', { class: 'raster-uitleg klein-tekst zacht' }, 'Het balkje is de kans dat je het teken nu nog weet.', infoKnop('Kans dat je het weet', [
+      'De app schat voor elk teken hoe goed het nog in je geheugen zit. Vlak na het oefenen is dat 100%, daarna zakt het langzaam.',
+      'Elke keer dat je het goed hebt, zakt het minder snel. Voordat het te ver wegzakt, komt het teken terug in je rit.',
+      'Wijs een teken aan of tik erop om te zien wanneer dat is.'])));
   } else if (lijn.id === 'kanji') {
     inhoud.append(h('ul', { class: 'woordlijst' }, st.ids.map((id) => {
       const it = item(id); const c = s.cards[id];

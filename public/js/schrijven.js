@@ -546,13 +546,12 @@ export function vergelijking(teken, getekend, uitslag, { grootte = 132 } = {}) {
   for (const st of getekend || []) laagInkt.append(svgEl('path', { d: dPad(st) }));
   if (uitslag) kleurStreken(laagInkt, laagNr, getekend || [], uitslag);
   const voorbeeld = streekVolgorde(teken, { grootte });
-  const speel = h('button', { type: 'button', class: 'knop klein stil vg-speel', onclick: () => voorbeeld.speel() }, '↻ Opnieuw afspelen');
+  const speel = h('button', { type: 'button', class: 'vg-speel', 'aria-label': 'Speel de streken opnieuw af', title: 'Opnieuw afspelen', onclick: () => voorbeeld.speel(), html: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12a7 7 0 1 1-2.2-5.1M19 4v4h-4"/></svg>' });
   const lijst = uitslag?.punten?.length ? h('ul', { class: 'vg-punten' }, uitslag.punten.map((p) => h('li', { class: 'is-' + p.soort }, p.tekst))) : null;
   return h('div', { class: 'vergelijk' },
     h('div', { class: 'vg-paar' },
-      h('figure', { class: 'vg-vak' }, getekend?.length ? jij : h('div', { class: 'vg-leeg', style: { width: grootte + 'px', height: grootte + 'px' } }, 'Niets geschreven'), h('figcaption', {}, 'Jij')),
-      h('figure', { class: 'vg-vak' }, voorbeeld, h('figcaption', {}, 'Zo schrijf je het', speel))),
-    getekend?.length ? h('p', { class: 'vg-legenda klein-tekst zacht' }, h('span', { class: 'vg-stip is-goed' }), 'goed ', h('span', { class: 'vg-stip is-bijna' }), 'bijna ', h('span', { class: 'vg-stip is-mis' }), 'nog niet goed') : null,
+      h('figure', { class: 'vg-vak' }, h('div', { class: 'vg-beeld' }, getekend?.length ? jij : h('div', { class: 'vg-leeg' }, 'Niets geschreven')), h('figcaption', {}, 'Jij')),
+      h('figure', { class: 'vg-vak' }, h('div', { class: 'vg-beeld' }, voorbeeld, speel), h('figcaption', {}, 'Zo hoort het'))),
     lijst);
 }
 

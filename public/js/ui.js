@@ -1,5 +1,6 @@
 // Kleine hulpmiddelen voor de interface.
 import { sfx } from './audio.js';
+import { zetPop } from './pop.js';
 
 // Naar een pagina gaan, ook als je er al bent (dan wordt hij opnieuw opgebouwd).
 export function naar(path) {
@@ -15,6 +16,8 @@ export function h(tag, attrs = {}, ...kids) {
     if (v == null || v === false) continue;
     if (k === 'class') el.className = v;
     else if (k === 'html') el.innerHTML = v;
+    else if (k === 'title') zetPop(el, v); // eigen pop-up, niet die van de browser
+    else if (k === 'pop') zetPop(el, v, { tik: true }); // ook te openen met een tik
     else if (k === 'style' && typeof v === 'object') {
       for (const [sk, sv] of Object.entries(v)) {
         if (sk.startsWith('--')) el.style.setProperty(sk, sv); else el.style[sk] = sv;
@@ -66,6 +69,14 @@ export function rondLuister(onclick, label = 'Luister') {
   b.addEventListener('click', () => onclick(b));
   return b;
 }
+
+// De kop van de terugkoppeling: een vinkje of kruisje met het oordeel.
+export const oordeelRegel = (ok, tekst) => h('div', { class: 'oordeel' },
+  h('span', { class: 'oordeel-stempel', 'aria-hidden': 'true', html: `<svg viewBox="0 0 24 24"><path d="${ok ? 'M5 12.5l4.5 4.5L19 7.5' : 'M7 7l10 10M17 7 7 17'}"/></svg>` }), h('span', { class: 'oordeel-tekst' }, tekst));
+
+// Een i'tje met uitgebreide uitleg.
+export const infoKnop = (over, alineas) => h('button', { type: 'button', class: 'info-knop', 'aria-label': 'Uitleg: ' + over,
+  pop: () => h('div', { class: 'pop-uitleg' }, h('strong', {}, over), alineas.map((t) => h('p', {}, t))) }, 'i');
 
 // Lijncode-rondje zoals bij Japanse stationsnummering (bv. H 03).
 export function code(letter, nr, kleur, groot = false) {

@@ -4,6 +4,7 @@ import { nextNewItems, item, zetGeluid, buildSession } from './engine.js';
 import { sfx, ttsSupported, hasJapaneseVoice } from './audio.js';
 zetGeluid(() => ttsSupported() && hasJapaneseVoice());
 import { toast } from './ui.js';
+import { zetPop } from './pop.js';
 import { renderVandaag } from './views/vandaag.js';
 import { renderLijnen } from './views/lijnen.js';
 import { renderLastig } from './views/lastig.js';
@@ -98,12 +99,12 @@ function updateLED() {
   const next = nextNewItems(1, s)[0];
   const led = document.getElementById('led');
   let jp, nl;
-  if (!s.profile.onboarded) { jp = 'まもなく 発車します'; nl = matchMedia('(max-width: 720px)').matches ? 'Kies je start' : 'Kies hieronder waar je instapt'; led.title = 'Kies waar je instapt'; }
+  if (!s.profile.onboarded) { jp = 'まもなく 発車します'; nl = matchMedia('(max-width: 720px)').matches ? 'Kies je start' : 'Kies hieronder waar je instapt'; zetPop(led, 'Kies waar je instapt'); }
   else if (next) {
     const naam = haltenaam(item(next));
     jp = `次は ${naam}`; nl = `Volgende halte: ${naam}`;
-    led.title = `Tik om meteen naar ${naam} te rijden`;
-  } else { jp = '終点です'; nl = 'Eindstation: alles geïntroduceerd'; led.title = 'Bekijk je lijnen'; }
+    zetPop(led, `Tik om meteen naar ${naam} te rijden`);
+  } else { jp = '終点です'; nl = 'Eindstation: alles geïntroduceerd'; zetPop(led, 'Bekijk je lijnen'); }
   led.setAttribute('aria-label', next && s.profile.onboarded ? `${nl}. Meteen beginnen.` : nl);
   const frames = [jp, nl];
   let i = 0;
@@ -139,7 +140,7 @@ function renderSync(st) {
   const labels = { lokaal: 'Alleen deze browser', uitgelogd: 'Niet ingelogd', gast: 'Wordt niet bewaard', bezig: 'Opslaan…', ok: 'Opgeslagen', fout: 'Niet opgeslagen', offline: 'Offline' };
   b.dataset.state = st.state;
   b.querySelector('.sync-tekst').textContent = labels[st.state] || st.state;
-  b.title = st.msg || (st.state === 'lokaal' ? 'Je voortgang staat in deze browser. Koppel Supabase om in te loggen en op meerdere apparaten te leren.' : labels[st.state]);
+  zetPop(b, st.msg || (st.state === 'lokaal' ? 'Je voortgang staat in deze browser. Koppel Supabase om in te loggen en op meerdere apparaten te leren.' : labels[st.state]));
 }
 
 // Globaal ongedaan maken (Ctrl/Cmd+Z), behalve in tekstvelden.

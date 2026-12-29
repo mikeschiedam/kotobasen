@@ -27,7 +27,7 @@ export function renderVandaag(root) {
 
   const leeg = !regels.length;
   const dag = s.daily[today()] || { reviews: 0, nieuw: 0, correct: 0, ms: 0 };
-  const min = Math.max(1, Math.round((due.length * 8 + nieuw.length * 25 + conf.length * 30) / 60));
+  const min = Math.max(1, Math.round((due.length * 8 + nieuw.length * 40 + conf.length * 30) / 60));
 
   // Eén ding valt op: de grote knop. Erboven in één regel wat je te wachten staat, eronder de haltes onderweg.
   const samen = [due.length ? `${due.length} herhalen` : null, nieuw.length ? `${nieuw.length} nieuw` : null, leeg ? null : `ongeveer ${min} min`].filter(Boolean).join(' · ');

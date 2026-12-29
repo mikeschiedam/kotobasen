@@ -108,7 +108,7 @@ function toonGesprek(root) {
     if (!bezig && laatste?.rol === 'ai' && laatste.suggestions?.length) {
       // Eerst zelf bedenken: de voorbeelden staan achter een knop.
       kansen.append(h('details', { class: 'kansen-hulp' }, h('summary', {}, 'Ik weet niet wat ik moet zeggen'), h('div', { class: 'kansen' }, laatste.suggestions.map((x) => h('button', {
-        type: 'button', class: 'kans', lang: 'ja', title: x.nl,
+        type: 'button', class: 'kans', lang: 'ja',
         onclick: () => { sfx.tap(); invoer.zet(plainJP(x.jp)); },
       }, h('span', { html: rubyHTML(x.jp) }), h('small', {}, x.nl))))));
     }

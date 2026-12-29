@@ -12,6 +12,8 @@ Bijgewerkt op 28 december 2026.
 - [x] Zestien teksten met vragen en 56 luisteropgaven met twee stemmen
 - [x] Proefexamen, kort en volledig, met uitslag per onderdeel
 - [x] AI: les van een leraar, gesprekken met doelen en verslag, eigen zinnen nakijken, dagboek
+- [x] Kana: meer herkennen voor je schrijft (kiezen op gehoor, zoeken, woorden lezen), plus vier tekenoefeningen bij Oefenen, waaronder vlot lezen op tijd
+- [x] Instellingen blijven bij je account, ook na uitloggen en op een nieuw apparaat
 - [x] Gesprek voeren met je stem (nog niet op een echte telefoon geprobeerd)
 - [x] N5-meter op Voortgang en Vandaag, met een schatting van wanneer je de stof gehad hebt
 - [x] Automatische controle van alle lesstof, van de AI-taken en van alle pagina's

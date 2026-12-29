@@ -20,10 +20,11 @@ export function defaultState() {
     profile: { name: '', onboarded: false, path: null, createdAt: now, updatedAt: 0 },
     settings: {
       newPerDay: 10, retention: 0.9, sound: true, volume: 0.6, tts: true, mic: false,
-      furigana: 'altijd', handschrift: false, focus: 'gebalanceerd', maxReviews: 120, meerkeuze: false, updatedAt: now,
+      furigana: 'altijd', handschrift: false, focus: 'gebalanceerd', maxReviews: 120, meerkeuze: false,
+      updatedAt: 0, // standaardwaarden zijn nooit "nieuwer" dan wat je zelf koos (zie merge)
     },
     cards: {},         // id -> FSRS-kaart
-    skill: { theta: { kana: 0, vocab: 0, kanji: 0, grammar: 0 }, n: { kana: 0, vocab: 0, kanji: 0, grammar: 0 }, b: {}, updatedAt: now },
+    skill: { theta: { kana: 0, vocab: 0, kanji: 0, grammar: 0 }, n: { kana: 0, vocab: 0, kanji: 0, grammar: 0 }, b: {}, updatedAt: 0 },
     conf: {},          // verwarringen: id -> { gegeven teken: aantal }
     log: [],           // { t, id, g, ok, ms, f }
     daily: {},         // 'YYYY-MM-DD' -> { reviews, correct, nieuw, ms }
@@ -107,7 +108,10 @@ export function peekUndo() { return undoStack[undoStack.length - 1] || null; }
 export function undo() {
   const item = undoStack.pop();
   if (!item) return null;
+  const nu = JSON.stringify(state.settings);
   state = item.state;
+  // Een teruggedraaide instelling is ook een keuze: die moet het winnen van de kopie op de server.
+  if (JSON.stringify(state.settings) !== nu) state.settings = { ...state.settings, updatedAt: Date.now() };
   state.updatedAt = Date.now();
   saveLocal();
   emit();
@@ -206,6 +210,7 @@ export async function initBackend() {
 // Zolang je voortgang na het inloggen nog van de server komt, weet de app niet of je al begonnen bent.
 // Dan toont hij geen startscherm ("Hoe ver ben je al?"), maar wacht hij even.
 let laden = false;
+let opgehaald = false; // is de voortgang van de server al samengevoegd? Eerder mogen we er niets overheen schrijven.
 export const isLaden = () => laden;
 
 // Bij inloggen: lokale gastvoortgang + opgeslagen accountvoortgang + server samenvoegen.
@@ -216,18 +221,22 @@ async function adoptUser(id) {
 async function adoptUser_(id) {
   // Wat je als gast deed (deze tab) en oude voortgang van vóór de accounts (deze browser) neem je mee.
   const lees = (opsl, k) => { try { return JSON.parse(opsl.getItem(k) || 'null'); } catch { return null; } };
-  const gasten = [lees(sessionStorage, key('gast')), lees(localStorage, key('local'))].filter((g) => g && (Object.keys(g.cards || {}).length || g.profile?.onboarded));
+  const gasten = [lees(sessionStorage, key('gast')), lees(localStorage, key('local'))].filter((g) => g && (Object.keys(g.cards || {}).length || g.profile?.onboarded))
+    // Instellingen van het rondkijken tellen alleen als je account er zelf nog geen heeft.
+    .map((g) => ({ ...g, settings: { ...g.settings, updatedAt: Math.min(1, g.settings?.updatedAt || 0) }, skill: { ...g.skill, updatedAt: Math.min(1, g.skill?.updatedAt || 0) } }));
   sessionStorage.removeItem(GAST);
   loadLocal(id, { stil: true });
   let merged = state;
   for (const g of gasten) merged = merge(merged, g);
   if (gasten.length) { sessionStorage.removeItem(key('gast')); localStorage.removeItem(key('local')); }
   setSync('bezig');
+  opgehaald = false;
   try {
     const { data, error } = await sb.from('progress').select('data, updated_at').eq('user_id', id).maybeSingle();
     if (error) throw error;
     if (data?.data) merged = merge(merged, data.data);
     state = upgrade(merged);
+    opgehaald = true;
     saveLocal();
     laden = false;
     emit();
@@ -247,9 +256,16 @@ function schedulePush() {
 
 export async function pushNow() {
   clearTimeout(pushTimer);
-  if (!sb || !session || !state) return;
+  if (!sb || !session || !state || laden || uid !== session.user.id) return;
   if (!navigator.onLine) { setSync('offline', 'Je bent offline. Je voortgang wordt verstuurd zodra je weer verbinding hebt.'); return; }
   setSync('bezig');
+  // Lukte het ophalen bij het inloggen niet? Dan eerst alsnog samenvoegen, anders wis je wat er op de server staat.
+  if (!opgehaald) {
+    const { data, error } = await sb.from('progress').select('data, updated_at').eq('user_id', uid).maybeSingle();
+    if (error) { console.warn(error); setSync('fout', 'Opslaan in je account lukt nu niet. Je voortgang staat veilig in deze browser.'); return; }
+    if (data?.data) { state = merge(state, data.data); saveLocal(); emit(); }
+    opgehaald = true;
+  }
   const { error } = await sb.from('progress').upsert({ user_id: session.user.id, data: state, updated_at: new Date().toISOString() });
   if (error) { console.warn(error); setSync('fout', 'Opslaan in je account mislukte: ' + error.message); }
   else setSync('ok');

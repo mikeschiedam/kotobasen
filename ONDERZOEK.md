@@ -46,7 +46,7 @@ Conclusie: ezelsbruggetjes helpen je over de eerste drempel, en daarna doet herh
 **Wat de app doet.**
 - Elk kana heeft een Nederlands ezelsbruggetje en een uitspraakuitleg voor Nederlandstaligen. De ezelsbruggetjes volgen de beelden uit de boeken *Learn Hiragana* en *Learn Katakana* van Tofugu, in eigen Nederlandse woorden; de tekeningen erbij zijn zelf gemaakt (het echte teken, met eromheen het beeld en het belangrijke deel in rood). Beeld plus klank is precies wat Matsunaga onderzocht.
 - Bij de introductie kun je meteen je eigen ezelsbruggetje opschrijven; dat zie je daarna in plaats van het standaardbeeld, omdat zelf bedachte beelden beter blijven hangen.
-- Je leert elk kana ook schrijven, in de goede streekvolgorde (animatie bij de introductie, daarna schrijven en dictee in de leertrap). Schrijven dwingt je de vorm zelf op te halen in plaats van te herkennen, en die moeite is wat het geheugen versterkt (zie "ophalen versterkt" hierboven).
+- Je leert elk kana ook schrijven, in de goede streekvolgorde (animatie bij de introductie, daarna overtrekken, en schrijven en dictee bij het herhalen, als je de klank al herkent). Schrijven dwingt je de vorm zelf op te halen in plaats van te herkennen, en die moeite is wat het geheugen versterkt (zie "ophalen versterkt" hierboven).
 - Kana komen per rij binnen (あいうえお, dan かきくけこ), in kleine porties.
 - Je kunt kana ook in handschriftstijl laten zien, zodat je niet alleen het computerlettertype herkent.
 - Bij "Lastig" kun je je eigen ezelsbruggetje schrijven, of de AI om een voorstel vragen.

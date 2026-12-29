@@ -2,7 +2,7 @@
 // Elke vraag haal je zelf op (typen, bouwen of hardop zeggen). Wat fout ging, komt aan het eind nog één keer terug.
 import { update, today } from './store.js';
 import { sfx, speak, ttsSupported } from './audio.js';
-import { h, knop, luisterKnop, rubyHTML, plainJP, formatDuur, naar } from './ui.js';
+import { h, knop, luisterKnop, oordeelRegel, rubyHTML, plainJP, formatDuur, naar } from './ui.js';
 import { romajiToKana, kanaMatches } from './kana-util.js';
 
 export const schud = (a) => { const b = [...a]; for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [b[i], b[j]] = [b[j], b[i]]; } return b; };
@@ -84,14 +84,14 @@ export function startReeks(root, { titel, soort, variant = '', vragen, terug = '
       kaart.classList.toggle('is-fout', !ok);
       const verderKnop = knop(['Verder', h('span', { class: 'toets' }, 'Enter')], verder, 'hoofd');
       const fb = h('div', { class: 'terugkoppeling' + (ok ? '' : ' fout'), role: 'status' },
-        h('div', { class: 'oordeel' }, h('span', { class: 'oordeel-stempel', 'aria-hidden': 'true' }, ok ? '正' : '誤'), h('span', { class: 'oordeel-tekst' }, ok ? 'Goed' : 'Nog niet goed')),
+        oordeelRegel(ok, ok ? 'Goed' : 'Nog niet goed'),
         juist ? h('p', { class: 'juist-antwoord' }, ok ? '' : 'Goed is: ', h('b', { class: 'jp', lang: 'ja', html: juist }), !ok && gegeven ? h('span', { class: 'zacht' }, `. Jij gaf "${gegeven}".`) : null) : null,
         uitleg ? h('p', { class: 'reeks-uitleg', html: rubyHTML(uitleg) }) : null,
         sterk ? h('p', { class: 'klein-tekst zacht' }, 'Voorbeeld: ', h('span', { class: 'jp', lang: 'ja', html: sterk })) : null,
         v.nl ? h('p', { class: 'zacht klein-tekst' }, v.nl) : null,
         v.spreek && ttsSupported() ? luisterKnop(() => speak(v.spreek)) : null,
-        h('div', { class: 'rij fb-verder' }, verderKnop,
-          !ok && gegeven ? knop('Was een tikfout', () => { if (!v.herkansing) { goed++; missers.pop(); lijst.pop(); } else return verder(); verder(); }, 'stil') : null));
+        h('div', { class: 'fb-voet' }, h('div', { class: 'fb-verder' }, verderKnop,
+          !ok && gegeven ? knop('Was een tikfout', () => { if (!v.herkansing) { goed++; missers.pop(); lijst.pop(); } else return verder(); verder(); }) : null)));
       if (ok && v.spreek && !v.hoor) speak(v.spreek);
       onder.replaceChildren(fb);
       zetEnter(root, verder);
@@ -119,7 +119,7 @@ export function startReeks(root, { titel, soort, variant = '', vragen, terug = '
           if (r.goed != null) { klaar(r.goed, r); return; }
           onder.replaceChildren(h('div', { class: 'terugkoppeling', role: 'status' }, r.melding ? h('p', { class: 'klein-tekst' }, r.melding) : null,
             h('p', { class: 'juist-antwoord' }, 'Voorbeeld: ', h('b', { class: 'jp', lang: 'ja', html: v.juist })), h('p', { class: 'bedenk-vraag' }, 'Klopt jouw zin ook?'),
-            h('div', { class: 'rij fb-verder' }, knop('Ja', () => klaar(true), 'hoofd'), knop('Nee', () => klaar(false)))));
+            h('div', { class: 'fb-voet' }, h('div', { class: 'fb-verder' }, knop('Ja', () => klaar(true), 'hoofd'), knop('Nee', () => klaar(false))))));
         });
       };
       kaart.append(h('div', { class: 'invoer-blok' }, inp, hulp, h('div', { class: 'rij knoppen-midden', style: { marginTop: '12px' } },
