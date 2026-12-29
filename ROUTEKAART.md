@@ -17,6 +17,7 @@ Bijgewerkt op 28 december 2026.
 - [x] Lezen en schrijven van kana apart bijgehouden, met een strenger cijfer voor hoe stevig het zit
 - [x] Flashcards: eigen stapels flitskaarten (kies wat, hoe en hoeveel) met uitslag
 - [x] In de rit van vandaag komt oude stof tussen de nieuwe door; een lijn oefenen is alleen die lijn
+- [x] Bij kiezen tussen tekens komen de foute antwoorden uit het hele schrift, niet alleen uit de rij
 - [x] Alles wissen geldt op al je apparaten
 - [x] Instellingen blijven bij je account, ook na uitloggen en op een nieuw apparaat
 - [x] Gesprek voeren met je stem (nog niet op een echte telefoon geprobeerd)

@@ -217,6 +217,18 @@ async function doorElkaar(p, toestel) {
     return uit;
   });
   ok(r.lijn, `${toestel}: een lijn oefenen geeft alleen stof van die lijn`);
+  const keuze = await p.evaluate(async () => {
+    const [e, { KANA }, m] = await Promise.all([import('/js/engine.js'), import('/js/data/kana.js'), import('/js/store.js')]);
+    const kl = (k) => (k.romaji === 'wo' ? 'o' : k.romaji), fout = [], gezien = new Set(), leeg = { ...m.defaultState() };
+    const vol = { ...leeg, cards: Object.fromEntries(KANA.map((k) => [k.id, { state: 2, s: 9 }])) };
+    for (const s of [leeg, vol]) for (const it of KANA) for (const n of [3, 5]) for (let i = 0; i < 12; i++) {
+      const d = e.kanaDistractors(it, n, s);
+      if (it.id === 'h:a') d.forEach((k) => gezien.add(k.row));
+      if (d.length !== n || new Set([it, ...d].map(kl)).size !== n + 1 || d.some((k) => k.script !== it.script) || d.filter((k) => k.row === it.row).length > 1) fout.push(it.kana);
+    }
+    return { fout: [...new Set(fout)], rijen: gezien.size };
+  });
+  ok(!keuze.fout.length && keuze.rijen >= 8, `${toestel}: foute antwoorden komen uit het hele schrift, hooguit één uit de eigen rij (${keuze.rijen} rijen) ${keuze.fout}`);
   ok(r.mee, `${toestel}: in de rit van vandaag komt oude stof tussen de nieuwe`);
   ok(r.toetsOk, `${toestel}: de stationstoets gaat alleen over dat station`);
   ok(r.wis, `${toestel}: na alles wissen zet een ander apparaat niets terug, en je instellingen blijven`);

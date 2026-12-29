@@ -334,19 +334,33 @@ const confusionMap = (() => {
 const shuffle = (arr) => { const a = [...arr]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 export { shuffle };
 
+// Foute antwoorden bij tekens: uit het hele schrift, met hooguit één uit de eigen rij. Anders weet je
+// door welke rij je oefent al bijna welk teken het is. Nooit twee tekens die hetzelfde klinken.
+const klank = (k) => (k.romaji === 'wo' ? 'o' : k.romaji);
+const zonderPuntjes = (kana) => kana.normalize('NFD').replace(/[\u3099\u309a]/g, '');
+const GEWONE_RIJEN = new Set(['a', 'k', 's', 't', 'n', 'h', 'm', 'y', 'r', 'w']);
 export function kanaDistractors(it, n = 3, s = get()) {
-  const pool = new Map();
-  // 1) Persoonlijke verwarringen (wat jij eerder koos)
-  for (const [k, cnt] of Object.entries(s.conf[it.id] || {})) pool.set(k, 10 + cnt);
-  // 2) Bekende lijkende tekens
-  for (const k of confusionMap[it.kana] || []) if (!pool.has(k)) pool.set(k, 5);
-  // 3) Zelfde rij en willekeurig uit wat je al kent
-  const sameScript = KANA.filter((k) => k.script === it.script && k.id !== it.id && k.kana !== it.kana);
-  for (const k of shuffle(sameScript.filter((k) => k.row === it.row))) if (!pool.has(k.kana)) pool.set(k.kana, 2);
-  for (const k of shuffle(sameScript.filter((k) => isIntroduced(k.id, s)))) if (!pool.has(k.kana)) pool.set(k.kana, 1);
-  for (const k of shuffle(sameScript)) if (!pool.has(k.kana)) pool.set(k.kana, 0);
-  const ranked = [...pool.entries()].sort((a, b) => b[1] - a[1] + (Math.random() - 0.5)).map(([k]) => k);
-  return ranked.filter((k) => k !== it.kana).slice(0, n).map((k) => KANA.find((x) => x.kana === k && x.script === it.script) || KANA.find((x) => x.kana === k)).filter(Boolean);
+  const gewoon = GEWONE_RIJEN.has(it.row);
+  const pool = shuffle(KANA.filter((k) => k.script === it.script && klank(k) !== klank(it) && k.kana.length === it.kana.length
+    && (!gewoon || GEWONE_RIJEN.has(k.row) || isIntroduced(k.id, s)))); // tekens met puntjes pas als je ze kent
+  const uit = [];
+  const neem = (lijst, max) => {
+    for (const k of lijst) {
+      if (max <= 0 || uit.length >= n) return;
+      if (uit.some((x) => klank(x) === klank(k)) || (k.row === it.row && uit.some((x) => x.row === it.row))) continue;
+      uit.push(k); max--;
+    }
+  };
+  // 1) Wat jij eerder verwarde, en daarna tekens die erop lijken.
+  const conf = s.conf[it.id] || {};
+  const lijkt = (k) => confusionMap[it.kana]?.has(k.kana) || zonderPuntjes(k.kana) === zonderPuntjes(it.kana);
+  neem([...pool.filter((k) => conf[k.kana]).sort((a, b) => conf[b.kana] - conf[a.kana]), ...pool.filter(lijkt)], n > 3 ? 2 : 1);
+  // 2) Eén uit de eigen rij, 3) één uit een andere rij die je al kent, 4) de rest uit alles.
+  const ander = pool.filter((k) => k.row !== it.row);
+  neem(pool.filter((k) => k.row === it.row), 1);
+  neem(ander.filter((k) => isIntroduced(k.id, s)), 1);
+  neem(ander, n);
+  return uit;
 }
 
 export function vocabDistractors(it, n = 3, s = get()) {
