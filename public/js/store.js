@@ -20,7 +20,7 @@ export function defaultState() {
     profile: { name: '', onboarded: false, path: null, createdAt: now, updatedAt: 0 },
     settings: {
       newPerDay: 10, retention: 0.9, sound: true, volume: 0.6, tts: true, mic: false,
-      furigana: 'altijd', handschrift: false, focus: 'gebalanceerd', maxReviews: 120, meerkeuze: false,
+      furigana: 'altijd', handschrift: false, maxReviews: 120, meerkeuze: false,
       updatedAt: 0, // standaardwaarden zijn nooit "nieuwer" dan wat je zelf koos (zie merge)
     },
     cards: {},         // id -> FSRS-kaart
@@ -146,6 +146,9 @@ export function merge(a, b) {
   for (const [id, cb] of Object.entries(b.cards || {})) {
     const ca = out.cards[id];
     if (!ca || (cb.last || 0) > (ca.last || 0) || ((cb.last || 0) === (ca.last || 0) && (cb.reps || 0) > (ca.reps || 0))) out.cards[id] = cb;
+    // Schrijven heeft een eigen kaart (w): ook daarvan de laatste.
+    const w = [ca?.w, cb.w].filter(Boolean).sort((x, y) => (y.last || 0) - (x.last || 0))[0];
+    if (w && out.cards[id].w !== w) out.cards[id] = { ...out.cards[id], w };
   }
   const seen = new Set();
   out.log = [...(a.log || []), ...(b.log || [])]

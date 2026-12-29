@@ -2,7 +2,7 @@
 import { get } from '../store.js';
 import { h, knop, naar, rubyHTML } from '../ui.js';
 import { sfx, ttsSupported, hasJapaneseVoice, stemKlaar } from '../audio.js';
-import { isIntroduced, knownWordsCount, kanSchrijven, kanaWoorden, shuffle } from '../engine.js';
+import { inOpenLijn, isIntroduced, knownWordsCount, kanSchrijven, kanaWoorden, shuffle } from '../engine.js';
 import { KANA } from '../data/kana.js';
 import { currentR } from '../srs.js';
 import { startRit } from './rit.js';
@@ -59,7 +59,8 @@ export function aanraders(s = get(), max = 2) {
   return uit.sort((a, b) => b.nood - a.nood).slice(0, max);
 }
 
-const bekendeKana = (s = get()) => KANA.filter((k) => isIntroduced(k.id, s));
+// Alleen tekens uit een hoofdstuk dat open is.
+const bekendeKana = (s = get()) => { const open = inOpenLijn(s); return KANA.filter((k) => isIntroduced(k.id, s) && open(k.id)); };
 
 export function renderOefenen(root) {
   const s = get();
@@ -107,7 +108,8 @@ function kanaOefening(root, soort) {
     return;
   }
   if (soort === 'vlot') { startVlot(root, ken); return; }
-  const kiesTien = [...ken].sort((a, b) => currentR(s.cards[a.id]) - currentR(s.cards[b.id])).slice(0, 10);
+  const kaart = (k) => (soort === 'dictee' ? s.cards[k.id].w : s.cards[k.id]);
+  const kiesTien = [...ken].sort((a, b) => currentR(kaart(a)) - currentR(kaart(b))).slice(0, 10);
   const gehad = new Set();
   const stappen = shuffle(kiesTien).map((k) => {
     if (soort !== 'woord') return { kind: 'ex', id: k.id, forceFmt: vorm };

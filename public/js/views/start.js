@@ -125,7 +125,7 @@ function plaatsingstoets(root, path) {
       ['Woorden', `${state.bekend.filter((id) => id.startsWith('v:')).length} woorden`],
       ['Grammatica', `${r.Grammatica} lessen`],
     ];
-    const instap = r.Grammatica ? 'Grammatica-lijn' : r.Woorden ? 'Woorden-lijn' : r.Katakana >= 8 ? 'Woorden-lijn' : r.Hiragana >= 8 ? 'Katakana-lijn' : 'Hiragana-lijn';
+    const instap = r.Hiragana < fases[0].units.length && r.Woorden < 5 ? 'Hiragana-lijn' : r.Katakana < fases[1].units.length && r.Woorden < 5 ? 'Katakana-lijn' : r.Grammatica ? 'Grammatica-lijn' : 'Woorden-lijn';
     root.append(h('div', { class: 'rit' }, h('div', { class: 'bord' },
       h('h1', {}, 'Je instappunt'),
       h('p', {}, `Je stapt in op de ${instap}. Wat je al kende, komt de komende dagen een keer langs ter controle. Weet je het dan nog, dan zie je het daarna veel minder vaak.`),

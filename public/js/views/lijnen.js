@@ -1,7 +1,7 @@
 // Lijnen: de leerpaden met hun stations. Tik op een station: het klapt open met de stof en wat je nu kunt doen.
 import { get } from '../store.js';
-import { KANJI_VANAF, LINES, stations, stationProgress, stationStatus, item, isIntroduced, knownWordsCount, buildSession, vocabReady } from '../engine.js';
-import { currentR, DAY_MS } from '../srs.js';
+import { HOOFDSTUKKEN, LINES, stevig, lijnOpen, kanSchrijven, stations, stationProgress, stationStatus, item, isIntroduced, knownWordsCount, buildSession, vocabReady } from '../engine.js';
+import { DAY_MS } from '../srs.js';
 import { h, knop, code, wordHTML, toast, naar, infoKnop } from '../ui.js';
 import { tip } from '../tips.js';
 import { startRit } from './rit.js';
@@ -33,7 +33,7 @@ export function renderLijnen(root, [lijnId = 'hira', stationId] = []) {
     const knopEl = h('button', { type: 'button', class: 'station-knop is-' + status[i], 'aria-expanded': String(isOpen), 'aria-current': String(isOpen),
       onclick: (e) => { anker = { id: st.id, top: e.currentTarget.getBoundingClientRect().top }; naar(`lijnen/${lijn.id}/${isOpen ? '~' : encodeURIComponent(st.id)}`); } },
       code(lijn.code, i + 1, lijn.kleur),
-      h('span', {}, h('span', { class: 'station-naam', lang: lijn.id === 'gram' ? 'ja' : null }, st.naam), info ? h('span', { class: 'station-info' }, info) : null),
+      h('span', {}, h('span', { class: 'station-naam', lang: lijn.id === 'gram' ? 'ja' : null }, st.naam), info && !(isOpen && status[i] === 'dicht') ? h('span', { class: 'station-info' }, info) : null),
       status[i] === 'behaald' || status[i] === 'stevig' ? h('span', { class: 'station-vink', title: status[i] === 'stevig' ? 'Behaald en stevig' : 'Behaald', html: '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>' }) : null,
       h('span', { class: 'station-pijl', 'aria-hidden': 'true' }));
     const gehad = (x) => x === 'behaald' || x === 'stevig';
@@ -50,21 +50,22 @@ export function renderLijnen(root, [lijnId = 'hira', stationId] = []) {
   } else if (open && stationId && stationId !== '~') requestAnimationFrame(() => open.scrollIntoView({ block: 'nearest' }));
 }
 
-// Wat er in de pop-up van een teken staat: de kans, hoe lang het blijft hangen en wanneer het terugkomt.
+// Wat er in de pop-up van een teken staat: hoe stevig lezen en schrijven elk zitten, en wanneer het terugkomt.
 function kanaPop(it, c, s) {
   const kop = h('div', { class: 'kp-kop' }, h('span', { class: 'jp', lang: 'ja' }, it.kana), h('b', {}, it.romaji));
   if (!c?.reps) return h('div', { class: 'kana-pop' }, kop, h('p', {}, 'Nog niet geleerd'));
-  const kans = Math.round(currentR(c) * 100);
   const dagen = (n) => (n < 1 ? 'minder dan een dag' : n < 1.5 ? '1 dag' : n < 60 ? `${Math.round(n)} dagen` : `${Math.round(n / 30)} maanden`);
   const over = Math.ceil((c.due - Date.now()) / DAY_MS);
   const log = s.log.filter((e) => e.id === it.id);
   const regel = (a, b) => h('div', {}, h('dt', {}, a), h('dd', {}, b));
   return h('div', { class: 'kana-pop' }, kop,
-    h('div', { class: 'kp-kans' }, h('span', { class: 'kp-balk' }, h('span', { style: { width: kans + '%' } })), h('b', {}, kans + '%')),
-    h('p', {}, 'kans dat je het nu weet'),
+    balkRegel('Lezen', c), kanSchrijven(it) ? balkRegel('Schrijven', c.w) : null,
     h('dl', {}, regel('Blijft hangen', dagen(c.s)), regel('Komt terug', c.due <= Date.now() ? 'nu' : over <= 1 ? 'binnen een dag' : `over ${over} dagen`),
       log.length ? regel('Goed', `${log.filter((e) => e.ok).length} van ${log.length} keer`) : null));
 }
+
+const pct = (c) => Math.round(stevig(c) * 100) + '%';
+const balkRegel = (naam, c) => h('div', { class: 'kp-kans' }, h('span', { class: 'kp-naam' }, naam), h('span', { class: 'kp-balk' }, h('span', { style: { width: pct(c) } })), h('b', {}, c?.reps ? pct(c) : 'nog niet'));
 
 const STATUS_LABEL = { dicht: 'Dicht', open: 'Open', leren: 'Bezig', toets: 'Toets klaar', behaald: 'Behaald', stevig: 'Stevig' };
 function statusTekst(st, p, lijn, station, i, sts, s) {
@@ -80,10 +81,10 @@ function statusTekst(st, p, lijn, station, i, sts, s) {
 const STATUS_DICHT = (st, lijn, s) => stationStatus(lijn.id, st, s) === 'dicht';
 
 function slotReden(lijnId, st, s, vorige) {
+  if (!lijnOpen(lijnId, s)) { const x = HOOFDSTUKKEN.find((y) => y.lijn === lijnId); return `Hoofdstuk ${x.n}. Opent ${x.opent}`; }
   if (vorige && stationStatus(lijnId, vorige, s) !== 'behaald' && stationStatus(lijnId, vorige, s) !== 'stevig') return `Haal eerst de toets van ${vorige.naam}`;
-  if (lijnId === 'kata') return 'Opent na de basis-hiragana';
   if (lijnId === 'woord') return 'Opent als je de kana in deze woorden kent';
-  if (lijnId === 'kanji') return `Opent bij ${KANJI_VANAF} woorden (nu ${knownWordsCount(s)})`;
+  if (lijnId === 'kanji') return 'Opent als je de woorden met deze kanji kunt lezen';
   if (lijnId === 'gram') return `Opent bij ${st.minWoorden} woorden (nu ${knownWordsCount(s)})`;
   return '';
 }
@@ -105,27 +106,26 @@ function stationDetail(root, lijn, st, idx, sts, s, status) {
   if (lijn.id === 'hira' || lijn.id === 'kata') {
     inhoud.append(h('div', { class: 'kana-raster' }, st.ids.map((id) => {
       const it = item(id); const c = s.cards[id];
-      const r = c?.reps ? currentR(c) : 0;
       return h('button', { type: 'button', class: 'kana-vak' + (c?.reps ? ' is-geleerd' : ' is-nieuw'), pop: () => kanaPop(it, c, s), 'aria-label': `${it.kana}, ${it.romaji}${c?.reps ? '' : ', nog niet geleerd'}`, onclick: () => speak(it.kana) },
         h('span', { class: 'k', lang: 'ja' }, it.kana), h('span', { class: 'r' }, it.romaji),
-        c?.reps ? h('span', { class: 'sterk' }, h('span', { style: { width: Math.round(r * 100) + '%' } })) : null);
+        c?.reps ? [h('span', { class: 'sterk' }, h('span', { style: { width: pct(c) } })), kanSchrijven(it) ? h('span', { class: 'sterk is-schrijf' }, c.w?.reps ? h('span', { style: { width: pct(c.w) } }) : null) : null] : null);
     })));
-    if (bekend.length) inhoud.append(h('p', { class: 'raster-uitleg klein-tekst zacht' }, 'Het balkje is de kans dat je het teken nu nog weet.', infoKnop('Kans dat je het weet', [
-      'De app schat voor elk teken hoe goed het nog in je geheugen zit. Vlak na het oefenen is dat 100%, daarna zakt het langzaam.',
-      'Elke keer dat je het goed hebt, zakt het minder snel. Voordat het te ver wegzakt, komt het teken terug in je rit.',
-      'Wijs een teken aan of tik erop om te zien wanneer dat is.'])));
+    if (bekend.length) inhoud.append(h('p', { class: 'raster-uitleg klein-tekst zacht' }, h('span', { class: 'leg' }, 'Lezen'), h('span', { class: 'leg is-schrijf' }, 'Schrijven'), infoKnop('Hoe stevig het zit', [
+      'De balkjes laten zien hoe goed een teken in je geheugen zit. Lezen en schrijven zijn apart: een teken herkennen is iets anders dan het uit je hoofd schrijven.',
+      'Een vol balkje betekent dat je het ongeveer een maand onthoudt zonder te herhalen. Na de eerste dag is het dus nog kort, ook als je alles goed had. Het groeit als je het na een paar dagen nog weet.',
+      'Overtrekken telt niet mee voor schrijven. Alleen uit je hoofd schrijven telt.'])));
   } else if (lijn.id === 'kanji') {
     inhoud.append(h('ul', { class: 'woordlijst' }, st.ids.map((id) => {
       const it = item(id); const c = s.cards[id];
       return h('li', { class: c?.reps ? 'is-geleerd' : 'is-nieuw' }, h('span', {}, h('span', { class: 'jp', lang: 'ja' }, it.jp), ' ', it.nl, ' ', h('span', { class: 'zacht jp klein-tekst', lang: 'ja' }, it.woorden.map((w) => w.jp).join('、'))),
-        h('span', { class: 'pct' }, c?.reps ? Math.round(currentR(c) * 100) + '%' : 'nieuw'));
+        h('span', { class: 'pct' }, c?.reps ? pct(c) : 'nieuw'));
     })));
   } else if (lijn.id === 'woord') {
     inhoud.append(h('ul', { class: 'woordlijst' }, st.ids.map((id) => {
       const it = item(id); const c = s.cards[id];
       const klaar = vocabReady(it, s);
       return h('li', { class: c?.reps ? 'is-geleerd' : 'is-nieuw' }, h('span', {}, h('span', { class: 'jp', lang: 'ja', html: wordHTML(it) }), ' ', h('span', { class: 'zacht' }, it.nl)),
-        h('span', { class: 'pct' }, c?.reps ? Math.round(currentR(c) * 100) + '%' : klaar ? 'nieuw' : 'kana eerst'));
+        h('span', { class: 'pct' }, c?.reps ? pct(c) : klaar ? 'nieuw' : 'kana eerst'));
     })));
   } else {
     const g = item(st.ids[0]).lesson;

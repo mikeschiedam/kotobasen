@@ -154,22 +154,52 @@ async function kanaVormen(p, toestel) {
   ok(/^4 goed/.test(await p.locator('.teller').innerText()), `${toestel}: vlot lezen gaat vanzelf door en telt een fout niet als goed`);
 }
 
+// Hoofdstukken: eerst alle hiragana, dan katakana. En schrijven is iets anders dan lezen.
+async function hoofdstukken(p, toestel) {
+  const r = await p.evaluate(async () => {
+    const [m, e, srs] = await Promise.all([import('/js/store.js'), import('/js/engine.js'), import('/js/srs.js')]);
+    const nu = Date.now(), bewaar = structuredClone(m.get()), uit = {};
+    const zet = (hira, kata, los = []) => m.update((s) => {
+      s.cards = {}; s.behaald = {}; s.conf = {}; s.log = []; s.profile.path = 'test';
+      for (const [lijn, n] of [['hira', hira], ['kata', kata]]) for (const st of e.stations(lijn).slice(0, n)) { s.behaald[st.id] = { t: 1 }; for (const id of st.ids) s.cards[id] = srs.review(srs.newCard(), 3, nu - 5 * 864e5); }
+      for (const id of los) s.cards[id] = srs.review(srs.newCard(), 1, nu - 5 * 864e5);
+    });
+    const soorten = () => [...new Set(e.buildSession({ ttsOk: true }).filter((x) => x.id).map((x) => x.id.slice(0, 2)))].sort().join();
+    // Bezig met hiragana, terwijl er al katakana en woorden begonnen waren.
+    zet(2, 0, [...e.stations('kata')[0].ids, ...e.stations('woord')[0].ids]);
+    uit.een = soorten(); uit.status = e.stationStatus('kata', e.stations('kata')[0]);
+    zet(99, 0); uit.twee = [...new Set(e.nextNewItems(8).map((x) => x.slice(0, 2)))].join();
+    zet(99, 99); uit.drie = e.nextNewItems(8).map((x) => x.slice(0, 2)); uit.n = e.hoofdstuk().n;
+    zet(1, 0); const id = e.stations('hira')[0].ids[0], voor = m.get().cards[id];
+    e.recordAnswer({ id, fmt: 'kana-overtrek', ok: true, ms: 3000 }); uit.overtrek = JSON.stringify(m.get().cards[id]) === JSON.stringify(voor);
+    e.recordAnswer({ id, fmt: 'kana-dictee', ok: false, ms: 3000 }); const na = m.get().cards[id]; uit.fout = na.s === voor.s && na.lapses === voor.lapses && na.w.reps === 1;
+    zet(1, 0); m.update((s) => { s.cards[id] = srs.review(srs.newCard(), 3, nu); }); uit.dag1 = e.stevig(m.get().cards[id]);
+    m.update((s) => { Object.assign(s, bewaar); }, { silent: true });
+    return uit;
+  });
+  ok(r.een === 'h:' && r.status === 'dicht', `${toestel}: tijdens hiragana komt er niets anders langs, ook niet wat al begonnen was (${r.een})`);
+  ok(r.twee === 'k:', `${toestel}: na alle hiragana komt katakana, nog geen woorden (${r.twee})`);
+  ok(r.n === 3 && r.drie.length > 0 && r.drie.every((x) => x === 'v:'), `${toestel}: na alle kana komen de eerste woorden (${r.drie.length})`);
+  ok(r.overtrek && r.fout, `${toestel}: overtrekken en fout schrijven veranderen niets aan hoe goed je leest`);
+  ok(r.dag1 > 0 && r.dag1 < 0.15, `${toestel}: een net geleerd teken staat niet meteen vol (${Math.round(r.dag1 * 100)}%)`);
+}
+
 // Pop-ups zijn van de app zelf, en het balkje van een teken toont dezelfde kans als de pop-up.
 async function popups(p, toestel) {
   await naarPagina(p, 'lijnen/hira/' + encodeURIComponent(await p.evaluate(async () => (await import('/js/engine.js')).stations('hira')[0].id)));
   const vak = p.locator('.kana-vak').nth(1);
-  const balk = await vak.locator('.sterk span').evaluate((el) => el.style.width);
+  const balk = await vak.locator('.sterk span').first().evaluate((el) => el.style.width);
   await vak.click();
   await p.waitForSelector('.pop');
-  ok((await p.locator('.pop').innerText()).includes(balk), `${toestel}: balkje en pop-up tonen dezelfde kans (${balk})`);
-  ok(await vak.locator('.sterk span').evaluate((el) => el.getBoundingClientRect().width >= 4), `${toestel}: elk geleerd teken heeft een zichtbaar balkje`);
+  ok((await p.locator('.pop').innerText()).includes(balk), `${toestel}: balkje en pop-up tonen hetzelfde cijfer (${balk})`);
+  ok(await vak.locator('.sterk span').first().evaluate((el) => el.getBoundingClientRect().width >= 4), `${toestel}: elk geleerd teken heeft een zichtbaar balkje`);
   await p.keyboard.press('Escape');
   ok(!(await p.locator('.pop').count()), `${toestel}: Escape sluit de pop-up`);
   await naarPagina(p, 'instellingen');
   const n = await p.locator('.info-knop').count();
   await p.locator('.info-knop').nth(1).click();
   const b = await p.locator('.pop').boundingBox(), v = p.viewportSize();
-  ok(n >= 7 && b.x >= 0 && b.x + b.width <= v.width && b.y >= 0 && b.y + b.height <= v.height, `${toestel}: elke instelling heeft een i met uitleg die in beeld past (${n})`);
+  ok(n >= 6 && b.x >= 0 && b.x + b.width <= v.width && b.y >= 0 && b.y + b.height <= v.height, `${toestel}: elke instelling heeft een i met uitleg die in beeld past (${n})`);
   const los = [];
   for (const r of ['vandaag', 'lijnen', 'voortgang', 'oefenen', 'instellingen', 'praten']) { await naarPagina(p, r); if (await p.locator('body [title]').count()) los.push(r); }
   ok(!los.length, `${toestel}: nergens een pop-up van de browser ${los.join(', ')}`);
@@ -571,7 +601,7 @@ const DELEN = {
   async basis(browser, basis, toestel) {
     const { ctx, p, js } = await nieuweTab(browser, toestel, basis);
     for (const test of [paginas, heleRit]) await test(p, js, toestel);
-    await proeven(p, js, toestel, basis, [bovenrand, ritBalk, leertrapVolgorde, schrijven, kanaVormen, popups]);
+    await proeven(p, js, toestel, basis, [bovenrand, ritBalk, leertrapVolgorde, schrijven, kanaVormen, popups, hoofdstukken]);
     await ctx.close();
   },
   async nieuw(browser, basis, toestel) {

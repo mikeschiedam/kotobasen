@@ -2,7 +2,7 @@
 // directe terugkoppeling, zelf bijstellen ("toch goed") en ongedaan maken.
 import { get, update, undo as storeUndo, today } from '../store.js';
 import {
-  item, oefenvorm, kanaDistractors, vocabDistractors, kanjiDistractors, kanjiWoorden, kanaWoorden, recordAnswer, regrade, shuffle, isIntroduced, LINES, Rating, State, KANA_BY_ID,
+  item, oefenvorm, kanaDistractors, vocabDistractors, kanjiDistractors, kanjiWoorden, kanaWoorden, isSchrijven, recordAnswer, regrade, shuffle, isIntroduced, LINES, Rating, State, KANA_BY_ID,
   stations, stationProgress, toetsStappen, markeerBehaald, isBehaald, leertrap,
 } from '../engine.js';
 import { toonAankomst, blaadjes } from '../aankomst.js';
@@ -856,7 +856,7 @@ function beantwoord(ctx, ok, info = {}) {
     const treden = leertrap(it.id, { ttsOk: ttsSupported() && hasJapaneseVoice() && get().settings.tts, meerkeuze: Boolean(get().settings.meerkeuze) }).length;
     if (ok && stap.trap + 1 < treden) zet(3, { kind: 'ex', id: it.id, trap: stap.trap + 1 });
     else if (!ok && n < 4) { rit.herhaal[it.id] = n + 1; zet(2, { kind: 'ex', id: it.id, trap: stap.trap }); }
-  } else if (c && c.due - Date.now() < 25 * 60000 && n < 3 && !stap?.toets) {
+  } else if (c && (c.due - Date.now() < 25 * 60000 || (!ok && isSchrijven(fmt))) && n < 3 && !stap?.toets) {
     // Herhaling die fout ging: in dezelfde rit nog eens terug (kort na elkaar ophalen helpt bij het vastleggen).
     rit.herhaal[it.id] = n + 1;
     zet(ok ? 5 : 3, { kind: 'ex', id: it.id });

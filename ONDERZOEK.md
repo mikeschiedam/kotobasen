@@ -46,6 +46,7 @@ Conclusie: ezelsbruggetjes helpen je over de eerste drempel, en daarna doet herh
 **Wat de app doet.**
 - Elk kana heeft een Nederlands ezelsbruggetje en een uitspraakuitleg voor Nederlandstaligen. De ezelsbruggetjes volgen de beelden uit de boeken *Learn Hiragana* en *Learn Katakana* van Tofugu, in eigen Nederlandse woorden; de tekeningen erbij zijn zelf gemaakt (het echte teken, met eromheen het beeld en het belangrijke deel in rood). Beeld plus klank is precies wat Matsunaga onderzocht.
 - Bij de introductie kun je meteen je eigen ezelsbruggetje opschrijven; dat zie je daarna in plaats van het standaardbeeld, omdat zelf bedachte beelden beter blijven hangen.
+- Hiragana en katakana leer je na elkaar, niet door elkaar. Afwisselen helpt om dingen uit elkaar te houden die je al een beetje kent, maar twee tekens voor dezelfde klank tegelijk leren geeft vooral verwarring en meer werk per dag. Dat is een keuze van de app, geen harde uitkomst uit onderzoek.
 - Je leert elk kana ook schrijven, in de goede streekvolgorde (animatie bij de introductie, daarna overtrekken, en schrijven en dictee bij het herhalen, als je de klank al herkent). Schrijven dwingt je de vorm zelf op te halen in plaats van te herkennen, en die moeite is wat het geheugen versterkt (zie "ophalen versterkt" hierboven).
 - Kana komen per rij binnen (あいうえお, dan かきくけこ), in kleine porties.
 - Je kunt kana ook in handschriftstijl laten zien, zodat je niet alleen het computerlettertype herkent.
@@ -107,7 +108,7 @@ Sinds 2010 bestaat er geen officiële lijst meer. Gangbare schattingen voor N5 z
 
 **Wat de app doet.**
 - De lijnen dekken die schattingen: 783 woorden, 104 kanji en 56 grammaticalessen.
-- De N5-meter telt niet wat je ooit zag, maar wat je nu waarschijnlijk nog weet. Lezen en luisteren tellen pas mee als je het doet.
+- De N5-meter telt niet wat je ooit zag of net nog wist, maar hoe stevig het zit: vol telt iets pas als je het ongeveer een maand onthoudt. Lezen en schrijven van kana worden apart bijgehouden. Lezen en luisteren tellen pas mee als je het doet.
 - Het proefexamen heeft dezelfde drie delen en vraagvormen. Het aantal vragen per vorm is gekozen naar hoe het examen bekendstaat en is niet bij de bron nagekeken.
 - De uitslag is een schatting: het echte examen gebruikt een eigen puntenschaal.
 - Spreken en schrijven staan niet op het examen, maar zitten er wel in: zelf iets formuleren laat zien wat je nog niet kunt (zie 6).

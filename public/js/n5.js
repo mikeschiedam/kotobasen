@@ -1,13 +1,12 @@
 // Hoe ver ben je op weg naar JLPT N5, en wanneer ben je er ongeveer?
 // Dit is een schatting op basis van wat je in de app hebt laten zien, geen belofte. Zie ONDERZOEK.md.
 import { get, today } from './store.js';
-import { ITEMS, isIntroduced, KANA_BY_ID, VOCAB_BY_ID, KANJI_BY_ID } from './engine.js';
+import { ITEMS, isIntroduced, stevig, KANA_BY_ID, VOCAB_BY_ID, KANJI_BY_ID } from './engine.js';
 import { GRAMMAR } from './data/grammar.js';
-import { currentR } from './srs.js';
 
 const DAG = 864e5;
-// Een item telt voor hoeveel je er op dit moment van zou weten (de kans dat je het nu goed hebt), niet voor "ooit gezien".
-const kent = (ids, s) => ids.reduce((n, id) => n + (isIntroduced(id, s) ? currentR(s.cards[id]) : 0), 0) / ids.length;
+// Een item telt voor hoe stevig het zit, niet voor "ooit gezien" of "net nog geweten".
+const kent = (ids, s) => ids.reduce((n, id) => n + stevig(s.cards[id]), 0) / ids.length;
 
 export function n5Stand(s = get()) {
   const delen = [

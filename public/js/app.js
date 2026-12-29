@@ -1,6 +1,6 @@
 // Opstarten, navigatie, kopbalk en ongedaan maken.
 import { initBackend, get, subscribe, onSync, getSyncStatus, undo, canUndo, peekUndo, hasBackend, getSession, isGast, isLaden } from './store.js';
-import { nextNewItems, item, zetGeluid, buildSession } from './engine.js';
+import { nextNewItems, toetsKlaar, item, zetGeluid, buildSession } from './engine.js';
 import { sfx, ttsSupported, hasJapaneseVoice } from './audio.js';
 zetGeluid(() => ttsSupported() && hasJapaneseVoice());
 import { toast } from './ui.js';
@@ -104,7 +104,8 @@ function updateLED() {
     const naam = haltenaam(item(next));
     jp = `次は ${naam}`; nl = `Volgende halte: ${naam}`;
     zetPop(led, `Tik om meteen naar ${naam} te rijden`);
-  } else { jp = '終点です'; nl = 'Eindstation: alles geïntroduceerd'; zetPop(led, 'Bekijk je lijnen'); }
+  } else if (toetsKlaar(s)[0]) { const t = toetsKlaar(s)[0].st.naam; jp = `次は ${t}`; nl = `Toets: ${t}`; zetPop(led, `De toets van ${t} staat klaar`); }
+  else { jp = '終点です'; nl = 'Eindstation: alles geïntroduceerd'; zetPop(led, 'Bekijk je lijnen'); }
   led.setAttribute('aria-label', next && s.profile.onboarded ? `${nl}. Meteen beginnen.` : nl);
   const frames = [jp, nl];
   let i = 0;

@@ -8,18 +8,13 @@ import { sfx, speak, ttsSupported, hasJapaneseVoice, stemSoort, stemNaam, micSup
 const UITLEG = {
   'Nieuwe stof per dag': [
     'Zoveel nieuwe tekens, woorden en lessen krijg je ongeveer per dag, boven op je herhalingen.',
-    'De app stuurt bij. Heb je veel fout of liggen er veel herhalingen, dan komt er minder bij. Gaat het heel goed, dan iets meer. Zolang je de hiragana leert zijn het er 10 tot 15 per dag, omdat je die eerst nodig hebt.',
+    'De app stuurt bij. Heb je veel fout of liggen er veel herhalingen, dan komt er minder bij. Gaat het heel goed, dan iets meer. Tekens krijg je per hele rij, dus soms een paar meer.',
     'Elk nieuw ding komt de weken erna een aantal keer terug. Meer nieuw betekent dus ook langere ritten. Begin rustig en verhoog het als je tijd over hebt.',
   ],
   'Hoe goed wil je het onthouden?': [
     'Hoe groot moet de kans zijn dat je iets nog weet op het moment dat het terugkomt?',
     'Bij 90% herhaal je iets als je er nog 9 van de 10 zou weten. Bij 95% komt alles eerder terug: je vergeet minder, maar je herhaalt ruim twee keer zo vaak. Bij 85% herhaal je minder en vergeet je vaker iets.',
     'Een nieuwe keuze geldt voor alles wat je vanaf nu oefent.',
-  ],
-  'Voorkeur bij nieuwe stof': [
-    'Bepaalt wat voorrang krijgt als er nieuwe stof bij komt.',
-    'Gemengd wisselt kana en woorden af. Kana eerst is handig als je snel alles wilt kunnen lezen. Woorden eerst geeft je sneller iets om te zeggen, maar alleen woorden waarvan je de tekens al kent.',
-    'Grammatica en kanji lopen er altijd naast.',
   ],
   'Furigana boven kanji': [
     'Furigana zijn de kleine kana boven een kanji. Ze laten zien hoe je hem uitspreekt.',
@@ -70,8 +65,6 @@ export function renderInstellingen(root) {
       bereik(5, 20, 1, st.newPerDay, (v) => zet('newPerDay', v, 'Nieuwe stof per dag'))),
     rij('Hoe goed wil je het onthouden?', 'Hoger is vaker herhalen.',
       segment([[0.85, '85%'], [0.9, '90%'], [0.95, '95%']], st.retention, (v) => zet('retention', v, 'Onthoudpercentage'))),
-    rij('Voorkeur bij nieuwe stof', 'Wat voorrang krijgt.',
-      segment([['gebalanceerd', 'Gemengd'], ['kana', 'Kana eerst'], ['woorden', 'Woorden eerst']], st.focus, (v) => zet('focus', v, 'Voorkeur'))),
     rij('Furigana boven kanji', 'De kleine leestekens boven een kanji.',
       segment([['altijd', 'Altijd'], ['hover', 'Aanwijzen'], ['nooit', 'Nooit']], st.furigana, (v) => zet('furigana', v, 'Furigana'))),
     rij('Antwoordkeuzes tonen', 'Uit is beter om te onthouden.',

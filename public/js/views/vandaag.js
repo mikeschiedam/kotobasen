@@ -1,6 +1,6 @@
 // Vandaag: één grote knop om in te stappen, met in één regel wat je te wachten staat. Opzij: waar je bent en je week.
 import { get, today } from '../store.js';
-import { buildSession, newQuota, dueCards, nextNewItems, item, levelEstimate, streak, topConfusions, troubleItems, LINES, stations, isBehaald, stationStatus } from '../engine.js';
+import { buildSession, newQuota, dueCards, nextNewItems, item, streak, topConfusions, troubleItems, LINES, HOOFDSTUKKEN, hoofdstuk, toetsKlaar, schrijfDue, stations, isBehaald, stationStatus } from '../engine.js';
 import { h, knop, code } from '../ui.js';
 import { startRit } from './rit.js';
 import { tip } from '../tips.js';
@@ -23,11 +23,15 @@ export function renderVandaag(root) {
   if (due.length) regels.push(['Herhalen', bestemming([[dueKana, 'kana'], [dueWoord, 'woorden'], [dueKanji, 'kanji'], [dueGram, 'grammatica']]), due.length, 'Klaar om te vertrekken']);
   const groepen = groepeerNieuw(nieuw);
   for (const g of groepen) regels.push(['Nieuw', g.naam, g.n, due.length ? 'Tussen de herhalingen door' : 'Klaar om te vertrekken']);
+  const schrijf = schrijfDue(s);
+  if (schrijf.length) regels.push(['Schrijven', schrijf.map((id) => item(id).kana).join(' '), schrijf.length]);
+  const toetsen = toetsKlaar(s).slice(0, 2);
+  if (toetsen.length) regels.push(['Toets', toetsen.map((t) => t.st.naam).join(', '), toetsen.length]);
   if (conf.length) regels.push(['Verschil zien', conf.map((c) => `${item(c.id).kana} en ${c.kana}`).join(', '), conf.length, 'Onderweg ingevoegd']);
 
   const leeg = !regels.length;
   const dag = s.daily[today()] || { reviews: 0, nieuw: 0, correct: 0, ms: 0 };
-  const min = Math.max(1, Math.round((due.length * 8 + nieuw.length * 40 + conf.length * 30) / 60));
+  const min = Math.max(1, Math.round((due.length * 8 + nieuw.length * 40 + conf.length * 30 + schrijf.length * 20 + toetsen.length * 90) / 60));
 
   // Eén ding valt op: de grote knop. Erboven in één regel wat je te wachten staat, eronder de haltes onderweg.
   const samen = [due.length ? `${due.length} herhalen` : null, nieuw.length ? `${nieuw.length} nieuw` : null, leeg ? null : `ongeveer ${min} min`].filter(Boolean).join(' · ');
@@ -51,10 +55,9 @@ export function renderVandaag(root) {
     h('ul', { class: 'oefen-lijst' }, extraDingen.map((x) => h('li', {}, h('a', { href: '#/' + x.id }, h('span', { class: 'ol-naam' }, x.naam), h('span', { class: 'ol-sub' }, x.reden)))))) : null;
 
   // Waar je bent: per lijn het station waar je nu staat.
-  const lv = levelEstimate(s);
   const waar = h('section', { class: 'bord waar-bord' },
     h('h2', {}, 'Waar je bent'),
-    h('div', { class: 'niveau-label' }, lv.label),
+    h('div', { class: 'niveau-label' }, `Hoofdstuk ${hoofdstuk(s).n}: ${hoofdstuk(s).naam}`),
     h('a', { class: 'n5-kort', href: '#/voortgang' }, h('span', {}, 'Klaar voor N5'), h('b', {}, Math.round(n5Stand(s).totaal * 100) + '%')),
     h('ul', { class: 'waar-lijst' }, LINES.map((l) => waarRegel(l, s))));
 
@@ -84,7 +87,7 @@ function waarRegel(l, s) {
     code(l.code, (eind ? sts.length : idx + 1), dicht ? 'var(--lijnkl)' : l.kleur),
     h('span', { class: 'waar-tekst' },
       h('span', { class: 'waar-naam', lang: l.id === 'gram' ? 'ja' : null }, dicht ? l.naam.replace('-lijn', '') : nu.naam),
-      h('span', { class: 'waar-sub' }, dicht ? 'Nog dicht' : eind ? 'Eindstation gehaald' : `${behaald} van ${sts.length} stations`)),
+      h('span', { class: 'waar-sub' }, dicht ? `Hoofdstuk ${HOOFDSTUKKEN.find((x) => x.lijn === l.id).n}` : eind ? 'Eindstation gehaald' : `${behaald} van ${sts.length} stations`)),
     h('span', { class: 'waar-balk', 'aria-hidden': 'true' }, h('span', { style: { width: (behaald / sts.length) * 100 + '%' } }))));
 }
 

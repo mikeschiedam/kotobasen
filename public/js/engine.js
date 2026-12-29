@@ -17,8 +17,8 @@ export const LINES = [
   { id: 'hira', naam: 'Hiragana-lijn', code: 'H', kleur: 'var(--lijn-hira)' },
   { id: 'kata', naam: 'Katakana-lijn', code: 'K', kleur: 'var(--lijn-kata)' },
   { id: 'woord', naam: 'Woorden-lijn', code: 'W', kleur: 'var(--lijn-woord)' },
-  { id: 'kanji', naam: 'Kanji-lijn', code: 'J', kleur: 'var(--lijn-kanji)' },
   { id: 'gram', naam: 'Grammatica-lijn', code: 'G', kleur: 'var(--lijn-gram)' },
+  { id: 'kanji', naam: 'Kanji-lijn', code: 'J', kleur: 'var(--lijn-kanji)' },
 ];
 
 // Stations per lijn: groepjes stof die je samen leert.
@@ -46,10 +46,9 @@ function kanaKlaar(tekst, s) {
   }
   return true;
 }
-// Kanji leer je in woorden. De lijn gaat open als je al wat woorden kent, en een kanji komt pas als je minstens één van zijn woorden kunt lezen.
-export const KANJI_VANAF = 40;
+// Kanji leer je in woorden: een kanji komt pas als je minstens één van zijn woorden kunt lezen.
 export const kanjiWoorden = (k, s = get()) => k.woorden.filter((w) => kanaKlaar(w.kana, s));
-export function kanjiReady(k, s = get()) { return knownWordsCount(s) >= KANJI_VANAF && kanjiWoorden(k, s).length > 0; }
+export function kanjiReady(k, s = get()) { return lijnOpen('kanji', s) && kanjiWoorden(k, s).length > 0; }
 export function grammarReady(g, s = get()) { return knownWordsCount(s) >= g.lesson.minWoorden; }
 
 // Mastery van een station: 0 = nog niets, 1 = alles stevig (stabiliteit > 21 dagen telt als stevig).
@@ -62,9 +61,39 @@ export function stationProgress(ids, s = get()) {
   return { started, total: ids.length, mastery: ids.length ? solid / ids.length : 0 };
 }
 
+// ---------- Hoofdstukken ----------
+// Eén ding tegelijk: elk hoofdstuk voegt één lijn toe, en die gaat pas open als het vorige hoofdstuk af is. Wat bij een
+// dichte lijn hoort staat stil: geen nieuwe stof, geen herhalingen, geen toets. Het gaat verder zodra de lijn opengaat.
+export const HOOFDSTUKKEN = [
+  { n: 1, lijn: 'hira', naam: 'Hiragana' },
+  { n: 2, lijn: 'kata', naam: 'Katakana', opent: 'als je alle hiragana-toetsen hebt gehaald' },
+  { n: 3, lijn: 'woord', naam: 'Eerste woorden', opent: 'als je alle katakana-toetsen hebt gehaald' },
+  { n: 4, lijn: 'gram', naam: 'Zinnen maken', opent: 'bij 40 woorden', woorden: 40 },
+  { n: 5, lijn: 'kanji', naam: 'Kanji', opent: 'bij 100 woorden', woorden: 100 },
+];
+const lijnKlaar = (lijn, s) => { const b = behaaldMap(s); return stations(lijn).every((st) => b[st.id]); };
+export function lijnOpen(lijn, s = get()) {
+  if (lijn === 'hira') return true;
+  // Wie al veel verder is (na de plaatsingstoets, of van vóór de hoofdstukken) hoeft niet terug.
+  const woorden = knownWordsCount(s);
+  if (woorden >= 40 && (lijn === 'kata' || lijn === 'woord' || lijn === 'gram')) return true;
+  if (lijn === 'kata') return lijnKlaar('hira', s);
+  if (lijn === 'woord') return lijnKlaar('hira', s) && lijnKlaar('kata', s);
+  if (lijn === 'kanji') return woorden >= 100 || (woorden >= 40 && KANJI.some((k) => isIntroduced(k.id, s)));
+  return false;
+}
+// Waar je nu bent: het verste hoofdstuk dat open is.
+export const hoofdstuk = (s = get()) => HOOFDSTUKKEN.filter((x) => lijnOpen(x.lijn, s)).at(-1);
+const lijnVan = (id) => { const x = ITEMS[id]; return x.type === 'kana' ? (x.script === 'h' ? 'hira' : 'kata') : { vocab: 'woord', kanji: 'kanji', grammar: 'gram' }[x.type]; };
+// Test voor veel items tegelijk: hoort dit bij een lijn die open is?
+export function inOpenLijn(s = get()) {
+  const open = new Set(LINES.filter((l) => lijnOpen(l.id, s)).map((l) => l.id));
+  return (id) => Boolean(ITEMS[id]) && open.has(lijnVan(id));
+}
+
 export function stationOpen(lineId, st, s = get()) {
-  if (lineId === 'hira') return true;
-  if (lineId === 'kata') return hiraBasicDone(s) || stationProgress(st.ids, s).started > 0 || s.profile.path === 'test';
+  if (!lijnOpen(lineId, s)) return false;
+  if (lineId === 'hira' || lineId === 'kata') return true;
   if (lineId === 'woord') return st.ids.some((id) => vocabReady(VOCAB_BY_ID[id], s));
   if (lineId === 'kanji') return stationProgress(st.ids, s).started > 0 || st.ids.some((id) => kanjiReady(KANJI_BY_ID[id], s));
   return knownWordsCount(s) >= st.minWoorden;
@@ -103,6 +132,7 @@ export function stationStatus(lineId, st, s = get()) {
   const i = sts.findIndex((x) => x.id === st.id);
   const p = stationProgress(st.ids, s);
   if (isBehaald(st.id, s)) return p.mastery > 0.8 ? 'stevig' : 'behaald';
+  if (!lijnOpen(lineId, s)) return 'dicht';
   if (p.total && p.started === p.total) return 'toets';
   if (p.started > 0) return 'leren';
   const vorigeOk = i <= 0 || isBehaald(sts[i - 1].id, s);
@@ -123,13 +153,8 @@ export function toetsStappen(stId, s = get(), { ttsOk = kanLuisteren(s) } = {}) 
   let ids = [...plek.st.ids];
   if (ids.length > 10) ids = ids.map((id) => ({ id, r: s.cards[id] ? currentR(s.cards[id], now) : 0 })).sort((a, b) => a.r - b.r).slice(0, 10).map((x) => x.id);
   // Twee rondes, elk in een andere richting en niet te raden: alles moet twee keer goed.
-  // Zonder meerkeuze: de andere kant op is het teken schrijven bij de klank (twee keer), en anders kiezen uit tekens die erop lijken.
-  const meerkeuze = Boolean(s.settings.meerkeuze);
-  let geschreven = 0;
+  // Bij kana gaat de toets over lezen en horen. Schrijven heeft zijn eigen schema (zie schrijfDue) en houdt je hier niet tegen.
   const richting = (it, ronde) => {
-    if (it.type === 'kana' && ronde === 0 && !meerkeuze) {
-      if (kanSchrijven(it) && geschreven < 2) { geschreven++; return ttsOk ? 'kana-dictee' : 'kana-schrijf'; }
-    }
     if (it.type === 'kana') return ronde === 0 ? (ttsOk ? 'kana-listen' : 'kana-reverse') : 'kana-type';
     if (it.type === 'vocab') return ronde === 0 ? 'vocab-rev' : (ttsOk ? 'vocab-listen' : 'vocab-mc');
     if (it.type === 'kanji') return ronde === 0 ? 'kanji-lees' : 'kanji-mc';
@@ -155,10 +180,6 @@ export function markeerBehaald(stId) {
     s.behaald[stId] ||= { t: Date.now() };
   }, { silent: true, undo: 'station behaald' });
 }
-
-const HIRA_BASIC = KANA.filter((k) => k.script === 'h' && !k.extra).map((k) => k.id);
-const HIRA_ALL = KANA.filter((k) => k.script === 'h').map((k) => k.id);
-export const hiraBasicDone = (s = get()) => HIRA_BASIC.every((id) => isIntroduced(id, s));
 
 // ---------- Vaardigheidsmodel (Elo / Rasch) ----------
 // Kans op een goed antwoord = sigmoid(vaardigheid - moeilijkheid item + gemak van de oefenvorm).
@@ -246,7 +267,7 @@ export function oefenvorm(id, step = {}, s = get(), { ttsOk = kanLuisteren(s), m
   if (['kana-schrijf', 'kana-dictee', 'kana-overtrek'].includes(fmt) && !kanSchrijven(it)) fmt = 'kana-type';
   if (fmt === 'kana-dictee' && !ttsOk) fmt = 'kana-schrijf';
   // Dictee pas als je de klank echt kent (een paar dagen onthouden); daarvoor eerst horen en aanwijzen.
-  if (fmt === 'kana-dictee' && !step.forceFmt && (s.cards[id]?.s || 0) < 1.5) fmt = ttsOk ? 'kana-listen' : 'kana-reverse';
+  if (fmt === 'kana-dictee' && !step.forceFmt && (s.cards[id]?.s || 0) < 3) fmt = ttsOk ? 'kana-listen' : 'kana-reverse';
   if (fmt === 'kana-woord' && !kanaWoorden(it, s).length) fmt = 'kana-type';
   return { fmt, exIdx };
 }
@@ -264,9 +285,11 @@ export function chooseFormat(id, s = get(), opts = {}) {
     // hoef je nog niet uit je hoofd te schrijven. Dat komt erbij als je de klank kent (de rit begrenst het ook nog).
     const terug = tts ? 'kana-listen' : 'kana-reverse';
     const woord = kanaWoorden(it, s).length ? 1 : 0;
-    const kansen = learning || st < 1.5 ? [['kana-type', 5], [terug, 3], ['kana-zoek', 1.5], ['kana-woord', 1.5 * woord]]
+    const kansen = learning || st < 3 ? [['kana-type', 5], [terug, 3], ['kana-zoek', 1.5], ['kana-woord', 1.5 * woord]]
       : st < 6 ? [['kana-type', 4], ['kana-woord', 2 * woord], [terug, 1.5], ['kana-zoek', 0.5], [tts ? 'kana-dictee' : 'kana-schrijf', 2]]
       : [['kana-type', 3], ['kana-woord', 3 * woord], [terug, 1], ['kana-schrijf', 1], [tts ? 'kana-dictee' : 'kana-schrijf', 2]];
+    // Is het schrijven zelf net nog goed gegaan, dan hoeft het nu niet.
+    if (c?.w?.due > Date.now()) for (const x of kansen) if (isSchrijven(x[0])) x[1] *= 0.2;
     let r = Math.random() * kansen.reduce((t, [, w]) => t + w, 0);
     fmt = kansen.find(([, w]) => (r -= w) < 0)?.[0] || 'kana-type';
   } else if (it.type === 'kana') {
@@ -361,6 +384,30 @@ export function autoGrade(id, fmt, ok, ms, s = get()) {
   return Rating.Good;
 }
 
+// Lezen en schrijven zijn bij kana twee dingen, elk met een eigen geheugenkaart: de kaart zelf is lezen, `w` is schrijven.
+// Uit je hoofd goed schrijven telt ook voor lezen (je wist welk teken bij de klank hoort). Fout schrijven zegt niets over
+// lezen, en overtrekken zegt niets over wat je weet.
+export const isSchrijven = (fmt) => fmt === 'kana-schrijf' || fmt === 'kana-dictee';
+function verwerk(prev, fmt, g, now, retention) {
+  if (fmt === 'kana-overtrek' && prev.reps) return prev;
+  if (!isSchrijven(fmt)) return review(prev, g, now, retention);
+  const w = review(prev.w || newCard(), g, now, retention);
+  return { ...(g === Rating.Again && prev.reps ? prev : review(prev, g, now, retention)), w };
+}
+// Hoe stevig zit iets, van 0 tot 1? Vol is: je onthoudt het ongeveer een maand zonder te herhalen. Vlak na het leren is
+// dat dus nog laag, ook als je het op dat moment weet. Is iets ver weggezakt, dan telt het minder mee.
+export const STEVIG_DAGEN = 30;
+export function stevig(c, now = Date.now()) { return c?.reps ? Math.min(1, c.s / STEVIG_DAGEN) * Math.min(1, currentR(c, now) / 0.85) : 0; }
+// Tekens om vandaag uit je hoofd te schrijven: wat aan herhaling toe is, en wat je goed leest maar nog nooit schreef.
+export function schrijfDue(s = get(), now = Date.now(), max = 5) {
+  const open = inOpenLijn(s);
+  const kan = KANA.filter((k) => { const c = s.cards[k.id]; return kanSchrijven(k) && open(k.id) && c?.reps && c.due > now && c.st === State.Review; });
+  const terug = kan.filter((k) => { const w = s.cards[k.id].w; return w && w.due <= now; }).sort((a, b) => currentR(s.cards[a.id].w, now) - currentR(s.cards[b.id].w, now));
+  // Nooit geschreven: pas als het lezen een week blijft hangen.
+  const eerste = kan.filter((k) => !s.cards[k.id].w && s.cards[k.id].s >= 7);
+  return [...terug, ...eerste].slice(0, max).map((k) => k.id);
+}
+
 // Registreer een antwoord. Geeft het label voor 'ongedaan maken' terug via store.update.
 export function recordAnswer({ id, fmt, ok, ms, grade, given }) {
   update((s) => {
@@ -368,7 +415,7 @@ export function recordAnswer({ id, fmt, ok, ms, grade, given }) {
     const prev = s.cards[id] || newCard();
     const g = grade || autoGrade(id, fmt, ok, ms, s);
     const isNew = !prev.reps;
-    s.cards[id] = review(prev, g, now, s.settings.retention);
+    s.cards[id] = verwerk(prev, fmt, g, now, s.settings.retention);
     updateSkill(s, id, fmt, ok);
     if (!ok && given && ITEMS[id]?.type === 'kana') {
       const m = (s.conf[id] ||= {});
@@ -384,7 +431,7 @@ export function recordAnswer({ id, fmt, ok, ms, grade, given }) {
 export function regrade(id, fmt, ok, ms, grade, prevCard) {
   update((s) => {
     const now = Date.now();
-    s.cards[id] = review(prevCard || newCard(), grade, now, s.settings.retention);
+    s.cards[id] = verwerk(prevCard || newCard(), fmt, grade, now, s.settings.retention);
     const last = [...s.log].reverse().find((e) => e.id === id);
     if (last) { last.g = grade; if (ok && !last.ok) { last.ok = 1; const d = s.daily[today()]; if (d) d.correct++; } }
   }, { undo: 'beoordeling', silent: true });
@@ -398,12 +445,12 @@ export function recentAccuracy(s = get(), days = 7) {
   return xs.reduce((n, e) => n + e.ok, 0) / xs.length;
 }
 export function dueCards(s = get(), now = Date.now()) {
-  return Object.entries(s.cards).filter(([id, c]) => c.reps > 0 && c.due <= now && ITEMS[id]).map(([id, c]) => ({ id, c }));
+  const open = inOpenLijn(s);
+  return Object.entries(s.cards).filter(([id, c]) => c.reps > 0 && c.due <= now && open(id)).map(([id, c]) => ({ id, c }));
 }
 export function newQuota(s = get()) {
   const base = s.settings.newPerDay;
-  const kanaPhase = !hiraBasicDone(s);
-  let q = kanaPhase ? Math.max(base, 10) : base;
+  let q = base;
   const acc = recentAccuracy(s);
   let reden = 'Je normale tempo.';
   if (acc != null) {
@@ -414,7 +461,7 @@ export function newQuota(s = get()) {
   const due = dueCards(s).length;
   if (due > 80) { q = 0; reden = 'Er staan veel herhalingen klaar. Eerst die wegwerken, dan pas nieuwe stof.'; }
   else if (due > 40) { q *= 0.5; reden = 'Veel herhalingen open, dus vandaag de helft aan nieuwe stof.'; }
-  q = Math.min(Math.round(q), kanaPhase ? 15 : 20);
+  q = Math.min(Math.round(q), 20);
   const done = s.daily[today()]?.nieuw || 0;
   return { quota: Math.max(0, q - done), total: q, reden, accuracy: acc, due };
 }
@@ -423,60 +470,46 @@ export function newQuota(s = get()) {
 export function nextNewItems(n, s = get()) {
   if (n <= 0) return [];
   const out = [];
-  const take = (id) => { if (out.length < n && !isIntroduced(id, s) && !out.includes(id) && poortOpen(id, s)) out.push(id); };
-  const focus = s.settings.focus;
-  const kanaQueue = () => {
-    const h = HIRA_ALL.filter((id) => !isIntroduced(id, s));
-    const kataOpen = hiraBasicDone(s) || s.profile.path === 'test';
-    const k = kataOpen ? KANA.filter((x) => x.script === 'k').map((x) => x.id).filter((id) => !isIntroduced(id, s)) : [];
-    // Basis-hiragana eerst, daarna katakana-basis, en de varianten daartussen door.
-    const hb = h.filter((id) => !ITEMS[id].extra), hx = h.filter((id) => ITEMS[id].extra);
-    const kb = k.filter((id) => !ITEMS[id].extra), kx = k.filter((id) => ITEMS[id].extra);
-    return [...hb, ...(kb.length ? interleave(kb, hx) : hx), ...kx];
-  };
-  const vocabQueue = () => VOCAB.filter((v) => !isIntroduced(v.id, s) && vocabReady(v, s) && poortOpen(v.id, s)).map((v) => v.id);
-
-  const kq = kanaQueue().filter((id) => poortOpen(id, s));
-  if (!hiraBasicDone(s) && focus !== 'woorden') {
-    // Kana-fase: hele rijen tegelijk (een station), zoals in een kana-boek.
-    for (const id of rowChunk(kq, n)) take(id);
-    for (const id of vocabQueue()) take(id); // eventueel aanvullen met woorden die al leesbaar zijn
-    return out;
-  }
+  const open = inOpenLijn(s);
+  const mag = (id) => !isIntroduced(id, s) && open(id) && poortOpen(id, s);
+  const take = (id) => { if (out.length < n && !out.includes(id) && mag(id)) out.push(id); };
+  // Kana in de volgorde van de stations: eerst alle hiragana, dan alle katakana.
+  const kq = KANA.filter((k) => mag(k.id)).sort((a, b) => (a.script === b.script ? 0 : a.script === 'h' ? -1 : 1)).map((k) => k.id);
+  // Hoofdstuk 1 en 2: alleen tekens, een hele rij tegelijk. De volgende rij komt na de toets van deze.
+  if (!lijnOpen('woord', s)) return rowChunk(kq, n, true);
+  const vocabQueue = () => VOCAB.filter((v) => mag(v.id) && vocabReady(v, s)).map((v) => v.id);
   // Grammatica: hooguit één nieuwe les per dag, zodra er genoeg woorden zijn.
   const gramToday = s.log.some((e) => e.id.startsWith('g:') && e.t > startOfDay() && s.cards[e.id]?.reps === 1);
   if (!gramToday) {
-    const g = GRAM_ITEMS.find((g) => !isIntroduced(g.id, s) && grammarReady(g, s) && poortOpen(g.id, s));
+    const g = GRAM_ITEMS.find((g) => mag(g.id) && grammarReady(g, s));
     if (g) take(g.id);
   }
   // Kanji: een paar per dag, naast de woorden. Zo loop je ze allemaal door in de tijd dat je de woorden leert.
   const kanjiVandaag = s.log.filter((e) => e.id.startsWith('j:') && e.t > startOfDay() && s.cards[e.id]?.reps === 1).length;
   const kanjiN = Math.min(3 - Math.min(3, kanjiVandaag), Math.max(1, Math.round(n * 0.25)));
-  KANJI.filter((k) => !isIntroduced(k.id, s) && kanjiReady(k, s) && poortOpen(k.id, s)).slice(0, kanjiN).forEach((k) => take(k.id));
+  KANJI.filter((k) => mag(k.id) && kanjiReady(k, s)).slice(0, kanjiN).forEach((k) => take(k.id));
   const vq = vocabQueue();
-  const kanaShare = focus === 'kana' ? 0.7 : focus === 'woorden' ? 0.2 : 0.45;
-  const kanaN = kq.length ? Math.max(1, Math.round((n - out.length) * (vq.length ? kanaShare : 1))) : 0;
+  const kanaN = kq.length ? Math.max(1, Math.round((n - out.length) * (vq.length ? 0.45 : 1))) : 0;
   for (const id of rowChunk(kq, kanaN)) take(id);
   for (const id of vq) take(id);
   for (const id of kq) take(id);
   // Niets anders meer nieuw? Dan mag de rest kanji zijn.
-  for (const k of KANJI) if (kanjiReady(k, s)) take(k.id);
+  for (const k of KANJI) if (mag(k.id) && kanjiReady(k, s)) take(k.id);
   return out;
 }
-function interleave(a, b) { const out = []; const m = Math.max(a.length, b.length); for (let i = 0; i < m; i++) { if (a[i]) out.push(a[i]); if (b[i]) out.push(b[i]); } return out; }
 // Neem kana per rij, zodat je een hele rij samen leert.
-function rowChunk(ids, n) {
+function rowChunk(ids, n, heel = false) {
   const out = [];
   let i = 0;
   while (i < ids.length && out.length < n) {
     const row = ITEMS[ids[i]].row, script = ITEMS[ids[i]].script;
     const rowIds = ids.filter((id) => ITEMS[id].row === row && ITEMS[id].script === script && !out.includes(id));
-    if (out.length && out.length + rowIds.length > n + 2) break;
+    if (out.length && out.length + rowIds.length > (heel ? n : n + 2)) break;
     out.push(...rowIds);
     i = ids.findIndex((id) => !out.includes(id));
     if (i < 0) break;
   }
-  return out;
+  return heel ? out.slice(0, Math.max(n, 5)) : out; // een heel lange rij gaat in stukken
 }
 const startOfDay = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d.getTime(); };
 
@@ -496,8 +529,8 @@ export function troubleItems(s = get()) {
   return out.sort((a, b) => b.score - a.score);
 }
 export function topConfusions(s = get(), max = 6) {
-  const pairs = [];
-  for (const [id, m] of Object.entries(s.conf)) for (const [k, n] of Object.entries(m)) if (n >= 2) pairs.push({ id, kana: k, n });
+  const pairs = [], open = inOpenLijn(s);
+  for (const [id, m] of Object.entries(s.conf)) if (open(id)) for (const [k, n] of Object.entries(m)) if (n >= 2) pairs.push({ id, kana: k, n });
   return pairs.sort((a, b) => b.n - a.n).slice(0, max);
 }
 
@@ -540,6 +573,8 @@ export function buildSession(opts = {}, s = get()) {
     steps.push({ kind: 'ex', id });
   });
   while (gi < groups.length) steps.push(...groupSteps(groups[gi++]));
+  // Schrijven heeft zijn eigen schema: een paar tekens verspreid door de rit.
+  schrijfDue(s, now).forEach((id, i) => steps.splice(Math.min(steps.length, 3 + i * 5), 0, { kind: 'ex', id, forceFmt: ttsOk ? 'kana-dictee' : 'kana-schrijf' }));
   // Contrastoefening voor je grootste verwarringen.
   for (const c of topConfusions(s, 2)) if (isIntroduced(c.id, s)) steps.splice(Math.min(steps.length, 4 + Math.floor(Math.random() * 6)), 0, { kind: 'contrast', id: c.id, other: c.kana });
   // Stations die klaar zijn voor de toets: aan het eind van de rit, als laatste halte.

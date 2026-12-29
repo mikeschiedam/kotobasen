@@ -1738,3 +1738,13 @@ body[data-toegang="nee"] .top { grid-template-columns: auto 1fr; }
 
 /* Na het antwoord is er nog maar één grote knop: Verder. */
 .kaart:has(.terugkoppeling) > .invoer-blok > .rij, .kaart:has(.terugkoppeling) > .invoer-blok > .invoer-hulp { display: none; }
+
+/* Lezen en schrijven apart */
+.kana-vak .sterk.is-schrijf { margin-top: 3px; }
+.kana-vak .sterk.is-schrijf span { background: var(--inkt); }
+.kp-naam { width: 4.6em; font-size: var(--t-s); color: var(--grijs); }
+.kp-kans b { min-width: 3em; text-align: right; white-space: nowrap; }
+.kp-kans:nth-of-type(3) .kp-balk span { background: var(--inkt); }
+.raster-uitleg { display: flex; align-items: center; gap: var(--s4); }
+.leg::before { content: ''; display: inline-block; width: 18px; height: 4px; margin-right: 6px; border-radius: 9px; background: var(--lijn); vertical-align: middle; }
+.leg.is-schrijf::before { background: var(--inkt); }

@@ -13,6 +13,8 @@ Bijgewerkt op 28 december 2026.
 - [x] Proefexamen, kort en volledig, met uitslag per onderdeel
 - [x] AI: les van een leraar, gesprekken met doelen en verslag, eigen zinnen nakijken, dagboek
 - [x] Kana: meer herkennen voor je schrijft (kiezen op gehoor, zoeken, woorden lezen), plus vier tekenoefeningen bij Oefenen, waaronder vlot lezen op tijd
+- [x] Vijf hoofdstukken na elkaar (hiragana, katakana, eerste woorden, zinnen, kanji); wat later komt staat stil
+- [x] Lezen en schrijven van kana apart bijgehouden, met een strenger cijfer voor hoe stevig het zit
 - [x] Instellingen blijven bij je account, ook na uitloggen en op een nieuw apparaat
 - [x] Gesprek voeren met je stem (nog niet op een echte telefoon geprobeerd)
 - [x] N5-meter op Voortgang en Vandaag, met een schatting van wanneer je de stof gehad hebt
@@ -48,7 +50,7 @@ Er zijn 1163 dingen te leren. Met 8 nieuwe per dag heb je alles in ongeveer vijf
 
 | Fase | Wat je doet |
 |---|---|
-| Week 1 tot 4 | Elke dag je rit. Eerst alle kana, dan de eerste woorden. Verder niets. |
+| Week 1 tot 4 | Elke dag je rit. Eerst alle hiragana, dan alle katakana, dan de eerste woorden. Verder niets. |
 | Maand 2 en 3 | Rit, plus een paar keer per week een trainer en een les van de leraar. |
 | Maand 4 en 5 | Rit, plus om de dag een tekst of luisteroefening. Elke twee weken een kort proefexamen. |
 | Laatste 6 weken | Rit zonder nieuwe stof, elke week een volledig proefexamen, en oefenen wat daar zwak uitkomt. |
